@@ -1,0 +1,83 @@
+// Shared header + footer, injected on every page.
+import { SITE } from "../../config/site.config.js";
+import { getSession, getClient } from "./supabase.js";
+import { getSettings } from "./data.js";
+import { esc } from "./util.js";
+
+const ROOT = document.documentElement.dataset.root || "";   // "../" for /admin pages
+const NAV = [
+  ["Home","index.html"],["Events","events.html"],["Pitch Your Startup","pitch.html"],
+  ["VIP Club","vip.html"],["Media","media.html"],["Partners","partners.html"],["About","about.html"]
+];
+const ICONS = {
+  instagram:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c3.2 0 3.6 0 4.8.1 3.3.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 3.9 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2zM12 0C8.7 0 8.3 0 7.1.1 2.7.3.3 2.7.1 7.1 0 8.3 0 8.7 0 12s0 3.7.1 4.9c.2 4.4 2.6 6.8 7 7 1.2.1 1.6.1 4.9.1s3.7 0 4.9-.1c4.4-.2 6.8-2.6 7-7 .1-1.2.1-1.6.1-4.9s0-3.7-.1-4.9c-.2-4.4-2.6-6.8-7-7C15.7 0 15.3 0 12 0zm0 5.8a6.2 6.2 0 100 12.4 6.2 6.2 0 000-12.4zM12 16a4 4 0 110-8 4 4 0 010 8zm6.4-11.8a1.4 1.4 0 100 2.9 1.4 1.4 0 000-2.9z"/></svg>',
+  tiktok:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.6 6.7a4.8 4.8 0 01-3.8-4.3V2h-3.4v13.7a2.9 2.9 0 01-5.2 1.7 2.9 2.9 0 013.2-4.5V9.4a6.3 6.3 0 00-5.4 10.7 6.3 6.3 0 0010.8-4.4V8.7a8.2 8.2 0 004.8 1.5V6.8a4.8 4.8 0 01-1-.1z"/></svg>',
+  youtube:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 00.5 6.2 31 31 0 000 12a31 31 0 00.5 5.8 3 3 0 002.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 002.1-2.1A31 31 0 0024 12a31 31 0 00-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>',
+  linkedin:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 20.5h-3.6v-5.6c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9v5.7H9.4V9h3.4v1.6h.1a3.7 3.7 0 013.4-1.9c3.6 0 4.3 2.4 4.3 5.5v6.3zM5.3 7.4a2.1 2.1 0 110-4.1 2.1 2.1 0 010 4.1zM7.1 20.5H3.6V9h3.5v11.5zM22.2 0H1.8C.8 0 0 .8 0 1.7v20.6c0 .9.8 1.7 1.8 1.7h20.4c1 0 1.8-.8 1.8-1.7V1.7C24 .8 23.2 0 22.2 0z"/></svg>'
+};
+const LABEL = { instagram:"Instagram", tiktok:"TikTok", youtube:"YouTube", linkedin:"LinkedIn" };
+
+function current(href){ const p = location.pathname.split("/").pop() || "index.html"; return p === href; }
+
+function header(){
+  const links = NAV.map(([t,h]) => `<li><a href="${ROOT}${h}"${current(h)?' aria-current="page"':""}>${t}</a></li>`).join("");
+  return `<a class="skip" href="#main">Skip to content</a>
+  <header class="site-header"><div class="wrap">
+    <a class="wordmark" href="${ROOT}index.html" aria-label="${esc(SITE.brand)} home">AI Pitch <span class="amp">&amp;</span> Beyond</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Main">
+      <ul class="nav-list">${links}
+        <li id="nav-account"><a href="${ROOT}login.html">Sign in</a></li>
+        <li><a class="btn btn--primary nav-cta" href="${ROOT}events.html#upcoming">Upcoming event</a></li>
+      </ul>
+    </nav></div></header>`;
+}
+
+function footer(settings){
+  const social = Object.entries(settings.social).filter(([,url]) => /^https:\/\//.test(url || ""))
+    .map(([k,url]) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${LABEL[k]} (opens in a new tab)">${ICONS[k]||""}</a>`).join("");
+  const year = new Date().getFullYear();
+  return `<footer class="site-footer"><div class="wrap">
+    <div class="footer-grid">
+      <div><p class="wordmark" style="margin-bottom:.75rem">AI Pitch <span class="amp">&amp;</span> Beyond</p>
+        <p class="muted">${esc(SITE.tagline)}</p>
+        <div class="social">${social}</div></div>
+      <nav aria-label="Footer"><h2>Explore</h2><ul>
+        <li><a href="${ROOT}events.html">Upcoming events</a></li><li><a href="${ROOT}pitch.html">Pitch your startup</a></li>
+        <li><a href="${ROOT}vip.html">VIP Club</a></li><li><a href="${ROOT}media.html">Media</a></li>
+        <li><a href="${ROOT}partners.html">Partners</a></li><li><a href="${ROOT}about.html">About</a></li>
+        <li><a href="${ROOT}contact.html">Contact</a></li></ul></nav>
+      <div><h2>Contact</h2><ul><li><a href="mailto:${esc(settings.contactEmail)}">${esc(settings.contactEmail)}</a></li><li class="muted">Boston, Massachusetts</li></ul></div>
+    </div>
+    <div class="legal">
+      <a href="${ROOT}privacy.html">Privacy Policy</a><a href="${ROOT}terms.html">Terms of Service</a>
+      <a href="${ROOT}refunds.html">Refund Policy</a><a href="${ROOT}membership-terms.html">VIP Membership Terms</a>
+      <a href="${ROOT}community-guidelines.html">Community Guidelines</a><a href="${ROOT}accessibility.html">Accessibility</a>
+      <span style="margin-left:auto">© ${year} ${esc(SITE.brand)}. All rights reserved.</span>
+    </div></div></footer>`;
+}
+
+async function accountMenu(){
+  const session = await getSession().catch(()=>null);
+  if (!session) return;
+  const li = document.getElementById("nav-account");
+  li.innerHTML = `<a href="${ROOT}dashboard.html">My dashboard</a>`;
+  const c = await getClient();
+  const { data } = await c.rpc("is_admin");   // server-side check; RLS still enforces access
+  if (data === true) li.insertAdjacentHTML("afterend", `<li><a href="${ROOT}admin/index.html">Admin</a></li>`);
+}
+
+export async function mountLayout(){
+  document.body.insertAdjacentHTML("afterbegin", header());
+  const settings = await getSettings().catch(() => ({ social:SITE.social, contactEmail:SITE.contactEmail }));
+  document.body.insertAdjacentHTML("beforeend", footer(settings));
+  const btn = document.querySelector(".nav-toggle"), nav = document.getElementById("site-nav");
+  btn.addEventListener("click", () => {
+    const open = nav.classList.toggle("open");
+    btn.setAttribute("aria-expanded", open); btn.textContent = open ? "Close" : "Menu";
+    document.body.classList.toggle("nav-open", open);
+  });
+  addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) btn.click(); });
+  accountMenu();
+}
+mountLayout();

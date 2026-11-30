@@ -1,0 +1,68 @@
+// Public, non-sensitive configuration. Database settings (platform_settings) override these.
+// The Supabase publishable (anon) key is safe to expose: Row Level Security protects all data.
+export const SITE = {
+  brand: "AI Pitch & Beyond",
+  tagline: "More than an event. A network of opportunities.",
+  secondaryTagline: "Discover. Connect. Collaborate.",
+  siteUrl: "https://example.com",
+  contactEmail: "hello@example.com",
+  defaultCity: "boston",
+  defaultTimezone: "America/New_York",
+  supabase: {
+    url: "",            // e.g. https://abcd.supabase.co — empty = static preview mode
+    publishableKey: ""  // anon / publishable key only, never the service-role key
+  },
+  social: {
+    instagram: "https://www.instagram.com/ai_businessmindset/reels/",
+    tiktok: "https://www.tiktok.com/@ai.business.minds",
+    youtube: "https://www.youtube.com/@ai.businessmindset",
+    linkedin: "" // hidden until configured
+  },
+  analytics: { enabled: false, provider: "", siteId: "" },
+  features: {
+    ticketing: false,   // stays off until an admin confirms date + venue
+    vipClub: true,
+    directory: true,
+    beyondConnections: true,
+    multiCity: false,
+    media: true
+  }
+};
+
+// Used only when Supabase is not configured (static preview). Mirrors seed.sql.
+const RAW = [
+  ["2027-01","AI Pitch Night","AI Beyond the Hype"],
+  ["2027-02","AI Pitch Night","AI Agents: The Digital Workforce"],
+  ["2027-03","AI Pitch Night","The One-Person Startup"],
+  ["2027-04","AI Pitch Night","Reinventing Education with AI"],
+  ["2027-04","Beyond Connections","Find Your Next Collaborator"],
+  ["2027-05","AI Pitch Night","AI and the Future of Healthcare"],
+  ["2027-05","Beyond Connections","Connect Across Industries"],
+  ["2027-06","AI Pitch Night","Beyond Software: AI & Robotics"],
+  ["2027-06","Beyond Connections","Meet Your Next Co-Founder"],
+  ["2027-07","AI Pitch Night","Small Business. Big AI."],
+  ["2027-07","Beyond Connections","Business Meets Technology"],
+  ["2027-08","AI Pitch Night","The AI Creator Economy"],
+  ["2027-08","Beyond Connections","Build Your Personal Brand"],
+  ["2027-09","AI Pitch Night","Money Meets AI"],
+  ["2027-09","Beyond Connections","Founders Meet Investors"],
+  ["2027-10","AI Pitch Night","Can We Trust AI?"],
+  ["2027-10","Beyond Connections","Building Trusted Networks"],
+  ["2027-11","AI Pitch Night","The Future of Work"],
+  ["2027-11","Beyond Connections","Your Next Career Opportunity"],
+  ["2027-12","AI Pitch Night","The Annual AI Gathering"],
+  ["2027-12","Beyond Connections","VIP Appreciation Night"]
+];
+export const slugify = s => s.toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+export const FALLBACK_EVENTS = RAW.map(([m,type,theme],i)=>({
+  id:`fallback-${i}`, slug:`${m}-${slugify(theme)}`,
+  planned_month:`${m}-01`, event_type:type, theme, city_name:"Boston, Massachusetts",
+  starts_at:null, venue_name:null, time_label:"6:00–9:00 PM",
+  status: i===0 ? "coming_soon" : "planned", registration_status:"waitlist",
+  expected_attendance: type==="AI Pitch Night" ? 40 : null,
+  startup_slots: type==="AI Pitch Night" ? "4–5" : null,
+  ticket_types: type==="AI Pitch Night"
+    ? [{name:"General Admission",price_cents:2900,planned_standard_cents:4900},
+       {name:"Startup Presenter",price_cents:5900,planned_standard_cents:9900}]
+    : []
+}));

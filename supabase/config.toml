@@ -1,0 +1,12 @@
+project_id = "ai-pitch-and-beyond"
+
+[auth]
+site_url = "http://localhost:8080"
+additional_redirect_urls = ["http://localhost:8080/reset-password.html"]
+enable_signup = true
+
+[auth.email]
+enable_confirmations = true
+
+[functions.join-waitlist]
+verify_jwt = false  # public form; protected by honeypot, rate limit and optional Turnstile

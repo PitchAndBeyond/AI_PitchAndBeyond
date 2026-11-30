@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Events — AI Pitch &amp; Beyond</title>
+<meta name="description" content="AI Pitch Nights and Beyond Connections networking events in Boston. 2027 calendar.">
+<link rel="canonical" href="https://example.com/events.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/events.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="hero"><div class="wrap">
+    <h1>Events</h1>
+    <p class="lede">AI Pitch Nights feature four to five AI startups, live demos and open Q&amp;A. Beyond Connections events are built around introductions and collaboration. Neither is a competition: no judges, no rankings.</p>
+  </div></section>
+  <section id="upcoming" class="section--tight"><div class="wrap"><div id="next-event"></div></div></section>
+  <section class="section"><div class="wrap">
+    <h2>2027 calendar</h2>
+    <p class="muted">These are planned themes. Exact days and venues are announced as each event is confirmed. Two events a month from April depends on how the first three go.</p>
+    <div class="filters" role="group" aria-label="Filter by event type">
+      <button class="chip" aria-pressed="true" data-f="all">All events</button>
+      <button class="chip" aria-pressed="false" data-f="AI Pitch Night">AI Pitch Night</button>
+      <button class="chip" aria-pressed="false" data-f="Beyond Connections">Beyond Connections</button>
+    </div>
+    <div id="calendar" class="cal"></div>
+  </div></section>
+  <section class="section" id="waitlist"><div class="wrap">
+    <h2>Join the waitlist</h2>
+    <form class="form" id="waitlist-form" novalidate>
+          <div class="field"><label for="wl-name">Full name</label><input id="wl-name" name="name" autocomplete="name" required maxlength="120"></div>
+          <div class="field"><label for="wl-email">Email</label><input id="wl-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+          <div class="field"><label for="wl-event">Event</label><select id="wl-event" name="event_slug" required></select></div>
+          <div class="field"><label for="wl-cat">I am attending as</label>
+            <select id="wl-cat" name="category" required><option value="attendee">General attendee</option><option value="founder">Startup founder</option><option value="investor">Investor</option><option value="professional">Business professional</option></select></div>
+          <div class="field"><label for="wl-int">What are you interested in? <span class="hint">(optional)</span></label><input id="wl-int" name="interests" maxlength="300"></div>
+          <label class="check"><input type="checkbox" name="marketing_consent"> Send me occasional news about future events. You can unsubscribe anytime.</label>
+          <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <button class="btn btn--primary" type="submit">Join the waitlist</button>
+          <p class="form-msg" role="status" aria-live="polite" hidden></p>
+        </form>
+  </div></section>
+</main>
+</body></html>
