@@ -33,7 +33,12 @@ window.supabase = { createClient(){ return {
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
     signUp: async (a) => { S.calls.push(["signUp", a]); return { data: { user: { id: "u1" }, session: null }, error: null }; },
     updateUser: async (a) => { S.calls.push(["updateUser", a]); return { data: {}, error: null }; },
-    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1" } }) } },
+    signInWithOAuth: async (a) => { S.calls.push(["signInWithOAuth", a]); return { data: {}, error: S.oauthError || null }; },
+    linkIdentity: async (a) => { S.calls.push(["linkIdentity", a]); return { data: {}, error: S.linkError || null }; },
+    unlinkIdentity: async (i) => { S.calls.push(["unlinkIdentity", i]); return { data: {}, error: null }; },
+    getUserIdentities: async () => ({ data: { identities: S.identities || [{ provider: "email", id: "e1" }] }, error: null }),
+    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1" } }),
+      listFactors: async () => ({ data: { totp: S.factors || [], all: S.factors || [] }, error: null }) } },
   rpc: async (name, args) => { S.calls.push(["rpc", name, args]);
     const e = (S.rpcError || {})[name]; if (e) return { data: null, error: e };
     return { data: next(S.rpc, name) ?? null, error: null }; },
@@ -44,6 +49,7 @@ window.supabase = { createClient(){ return {
 }; } };`;
 
 const failures = []; let checks = 0;
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const ok = (cond, name, msg) => { checks++; if (!cond) failures.push(`${name}: ${msg}`); };
 const browser = await chromium.launch();
 async function open(path, state, viewport = { width: 1280, height: 900 }){
@@ -51,6 +57,14 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   const recorded = [];
   await ctx.exposeBinding("__record", (_s, c) => { recorded.push(c); });
   await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
+  // Supabase public Auth settings (decides whether "Continue with LinkedIn" is shown): provider off unless a test turns it on.
+  await ctx.route("**/auth/v1/settings", r => r.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ external: { email: true, linkedin_oidc: Boolean(state?.linkedin) } }) }));
+  // "next" saved by login.html before the LinkedIn round trip (set once, before the page's scripts run).
+  if (state?.sessionNext) await ctx.addInitScript(n => { if (!sessionStorage.getItem("__t")) { sessionStorage.setItem("__t", "1"); sessionStorage.setItem("aipb_next", n); } }, state.sessionNext);
+  // LinkedIn's image host (directory photos): a real image or a broken/expired link, per test.
+  if (state?.licdn) await ctx.route("https://media.licdn.com/**", r => state.licdn === 200
+    ? r.fulfill({ status: 200, contentType: "image/png", body: PNG }) : r.fulfill({ status: 404, body: "" }));
   await ctx.route("https://checkout.stripe.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>Stripe</title>" }));
   await ctx.route("https://billing.stripe.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>Portal</title>" }));
   await ctx.addInitScript(s => { window.__fake = s; }, { rpc: {}, fn: {}, tables: { public_events: [], public_settings: [], network_categories: [] }, session: null, ...state });
@@ -63,7 +77,7 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   return { page, ctx, errors, calls: () => recorded, rpc: n => recorded.filter(c => c[0] === "rpc" && c[1] === n) };
 }
 const SESSION = { user: { id: "u1", email: "ann@example.org", user_metadata: {} } };
-const OFFER = [{ key: "vip_offer", value: { complimentary_until: "2027-06-01", monthly_price_cents: 500, timezone: "America/New_York" } }];
+const OFFER = [{ key: "vip_offer", value: { complimentary_until: "2027-06-01", monthly_price_cents: 499, timezone: "America/New_York" } }];
 const UNTIL = "2027-06-01T04:00:00+00:00";
 const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "https://www.linkedin.com/in/ann-able/", seeking: ["investors"], offering: ["mentorship"], note: null, ...m });
 
@@ -72,7 +86,7 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
   const { page, ctx, errors, calls } = await open("vip.html", { tables: { public_settings: OFFER, network_categories: [] } });
   const hero = await page.locator(".hero").innerText();
   ok(/Beyond Network/.test(hero) && /Discover people\. Build relationships\. Create opportunities\./.test(hero), "vip", "headline + tagline");
-  ok(/Join FREE until June 1, 2027\. Then just \$5\/month\./.test(hero.replace(/\s+/g, " ")), "vip", `offer text: ${hero}`);
+  ok(/Join FREE until June 1, 2027\. Then just \$4\.99\/month\./.test(hero.replace(/\s+/g, " ")), "vip", `offer text: ${hero}`);
   ok(/No credit card required\. No commitment\./.test(hero), "vip", "no card message");
   ok(/More than an event\. A network of opportunities\./.test(await page.locator("main").innerText()), "vip", "closing tagline");
   ok(await page.locator("#vj-seeking input").count() === 11 && await page.locator("#vj-offering input").count() === 15, "vip", "tag lists");
@@ -88,10 +102,11 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
   await page.click("#join-form button[type=submit]");
   ok(!calls().some(c => c[0] === "signUp"), "vip", "submitted with a company LinkedIn URL");
   await page.fill("#vj-li", "linkedin.com/in/ann-able");
+  await page.fill("#vj-headline", "Founder, AI health startup");
   await page.click("#join-form button[type=submit]"); await page.waitForTimeout(200);
   const su = calls().find(c => c[0] === "signUp")?.[1];
   ok(su?.email === "ann@example.org" && su?.options?.emailRedirectTo?.endsWith("/dashboard.html"), "vip", `sign-up call: ${JSON.stringify(su)}`);
-  ok(JSON.stringify(su?.options?.data?.vip) === JSON.stringify({ full_name: "Ann Able", linkedin_url: "linkedin.com/in/ann-able", seeking: ["investors"], offering: ["mentorship"], note: "", consent: true }), "vip", "answers stored on the account");
+  ok(JSON.stringify(su?.options?.data?.vip) === JSON.stringify({ full_name: "Ann Able", linkedin_url: "linkedin.com/in/ann-able", seeking: ["investors"], offering: ["mentorship"], note: "", headline: "Founder, AI health startup", consent: true }), "vip", "answers stored on the account");
   ok(/confirmation link/.test(await page.locator("#join-status").textContent()), "vip", "check-your-email message");
   ok(errors.length === 0, "vip", errors.join(" | "));
   await ctx.close();
@@ -113,7 +128,7 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
 }
 
 // ---------- dashboard ----------
-const base = { complimentary_until: UNTIL, price_cents: 500, listed: true, profile: { full_name: "Ann Able", linkedin_url: "https://www.linkedin.com/in/ann-able/",
+const base = { complimentary_until: UNTIL, price_cents: 499, listed: true, profile: { full_name: "Ann Able", linkedin_url: "https://www.linkedin.com/in/ann-able/",
   seeking: ["investors"], offering: ["mentorship"], note: null, directory_consent: true, email_reminders: true }, prefill: {} };
 {
   const { page, ctx, errors, calls } = await open("dashboard.html", { session: SESSION,
@@ -133,7 +148,7 @@ const base = { complimentary_until: UNTIL, price_cents: 500, listed: true, profi
 {
   const { page, ctx } = await open("dashboard.html", { session: SESSION, rpc: { my_vip: { ...base, access: "expired", listed: false }, my_tickets: [] } });
   const card = await page.locator("#membership").innerText();
-  ok(/complimentary period has ended/.test(card) && /Subscribe for \$5\/month/.test(card), "dashboard-expired", card);
+  ok(/complimentary period has ended/.test(card) && /Subscribe for \$4\.99\/month/.test(card), "dashboard-expired", card);
   ok(await page.locator('#membership a[href="network.html"]').count() === 0, "dashboard-expired", "expired member offered the directory");
   ok(await page.locator("#prefs-form").isVisible() && await page.locator("#pw-form").isVisible(), "dashboard-expired", "account still manageable");
   await ctx.close();
@@ -192,13 +207,159 @@ const page2 = { total: 14, page: 2, page_size: 12, members: [mem({ id: "m12", fu
   await r.ctx.close();
 }
 
+// ---------- LinkedIn: sign-in, account linking, headline, photo ----------
+const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: {}, app_metadata: { provider: "linkedin_oidc" }, identities: [{ provider: "linkedin_oidc", id: "li1" }] } };
+{ // provider off (current production state): no LinkedIn button anywhere
+  for (const path of ["vip.html", "login.html"]) {
+    const { page, ctx, errors } = await open(path, {});
+    ok(await page.locator("#li-join, #li-login").isHidden(), "linkedin-off", `${path} shows LinkedIn while the provider is off`);
+    ok(errors.length === 0, "linkedin-off", `${path}: ${errors.join(" | ")}`);
+    await ctx.close();
+  }
+}
+{ // vip.html: Continue with LinkedIn
+  const { page, ctx, calls, errors } = await open("vip.html", { linkedin: true }, { width: 390, height: 844 });
+  ok(await page.locator("#li-join-btn").isVisible() && /Continue with LinkedIn/.test(await page.locator("#li-join-btn").innerText()), "linkedin-join", "button shown");
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "linkedin-join", "horizontal scroll on a phone");
+  await page.click("#li-join-btn"); await page.waitForTimeout(100);
+  const o = calls().find(c => c[0] === "signInWithOAuth")?.[1];
+  ok(o?.provider === "linkedin_oidc" && /^http:\/\/localhost:\d+\/vip\.html$/.test(o?.options?.redirectTo), "linkedin-join", `OAuth call: ${JSON.stringify(o)}`);
+  ok(errors.length === 0, "linkedin-join", errors.join(" | "));
+  await ctx.close();
+}
+{ // back from LinkedIn: name prefilled, no email/password, finish with link + headline + preferences
+  const { page, ctx, rpc } = await open("vip.html", { linkedin: true, session: LI_SESSION,
+    rpc: { my_vip: { access: "none", profile: null, linkedin: { connected: true, photo_url: "https://media.licdn.com/dms/image/lia" }, prefill: { full_name: "Lia Lambert" } }, vip_join: { ok: true } } });
+  ok(await page.inputValue("#vj-name") === "Lia Lambert", "linkedin-return", "name from LinkedIn");
+  ok(await page.locator("#vj-email").isHidden() && await page.locator("#vj-pass").isHidden() && await page.locator("#li-join").isHidden(), "linkedin-return", "asked for email/password again");
+  ok(/Signed in with LinkedIn as lia@example\.org/.test(await page.locator("#join-status").innerText()), "linkedin-return", "status");
+  ok(await page.inputValue("#vj-li") === "" && await page.locator("#vj-li").getAttribute("required") !== null, "linkedin-return", "profile link still required");
+  await page.fill("#vj-li", "https://www.linkedin.com/in/lia-lambert"); await page.fill("#vj-headline", "Founder & CEO, Genomics AI");
+  await page.check('#vj-seeking input[value="investors"]', { force: true }); await page.check('#vj-offering input[value="ai_technical"]', { force: true });
+  await page.check('#join-form [name="consent"]');
+  ok(await page.locator("#vj-headline").getAttribute("maxlength") === "160", "linkedin-return", "headline limit");
+  await Promise.all([page.waitForURL(/dashboard\.html/).catch(() => {}), page.click("#join-form button[type=submit]")]);
+  const j = rpc("vip_join")[0]?.[2];
+  ok(j?.p_headline === "Founder & CEO, Genomics AI" && j?.p_full_name === "Lia Lambert" && j?.p_linkedin === "https://www.linkedin.com/in/lia-lambert", "linkedin-return", `vip_join: ${JSON.stringify(j)}`);
+  await ctx.close();
+}
+{ // cancelled at LinkedIn
+  const { page, ctx } = await open("vip.html#error=access_denied&error_description=The+user+cancelled", { linkedin: true });
+  ok(/cancelled\. Nothing was changed/.test(await page.locator("#join-status").innerText()), "linkedin-cancel", "cancel message");
+  await ctx.close();
+}
+{ // directory: headline under the name, LinkedIn photo (CSP allows media.licdn.com), initials otherwise
+  const list = { total: 3, page: 1, page_size: 12, members: [
+    mem({ id: "a", full_name: "Lia Lambert", headline: "Founder <b>&</b> CEO", photo_url: "https://media.licdn.com/dms/image/lia" }),
+    mem({ id: "b", full_name: "Ned Noble", headline: null, photo_url: "https://evil.example/x.png" }),
+    mem({ id: "c", full_name: "Ola Olsen", photo_url: "javascript:alert(1)" })] };
+  const { page, ctx, errors, rpc } = await open("network.html", { licdn: 200, session: SESSION, rpc: { directory_search: list, directory_suggestions: [] } }, { width: 390, height: 844 });
+  const lia = page.locator(".member").nth(0);
+  ok(await lia.locator("img.avatar--photo").count() === 1 && await lia.locator("img.avatar--photo").getAttribute("src") === "https://media.licdn.com/dms/image/lia", "linkedin-dir", "LinkedIn photo shown");
+  ok(await lia.locator("img.avatar--photo").getAttribute("alt") === "", "linkedin-dir", "decorative photo alt");
+  ok(await lia.locator(".member__name + .member__headline").innerText() === "Founder <b>&</b> CEO", "linkedin-dir", "headline under the name, escaped");
+  ok(await page.locator(".member").nth(1).locator("img").count() === 0 && await page.locator(".member").nth(1).locator(".avatar").innerText() === "NN", "linkedin-dir", "non-LinkedIn photo refused");
+  ok(await page.locator(".member").nth(2).locator("img").count() === 0, "linkedin-dir", "javascript: photo refused");
+  ok(await page.locator(".member").nth(1).locator(".member__headline").count() === 0, "linkedin-dir", "empty headline rendered");
+  ok(!errors.some(e => /Content Security Policy/i.test(e)), "linkedin-dir", `CSP blocked: ${errors.join(" | ")}`);
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "linkedin-dir", "horizontal scroll on a phone");
+  ok(/headline/i.test(await page.locator('label[for="nf-q"]').innerText()), "linkedin-dir", "search label mentions headline");
+  await page.fill("#nf-q", "genomics"); await page.click("#filters button[type=submit]"); await page.waitForTimeout(150);
+  ok(rpc("directory_search").at(-1)?.[2]?.p_query === "genomics", "linkedin-dir", "headline search sent");
+  await ctx.close();
+}
+{ // expired / blocked LinkedIn photo falls back to initials
+  const list = { total: 1, page: 1, page_size: 12, members: [mem({ id: "a", full_name: "Lia Lambert", photo_url: "https://media.licdn.com/dms/image/expired" })] };
+  const o = await open("network.html", { licdn: 404, session: SESSION, rpc: { directory_search: list, directory_suggestions: [] } });
+  ok(await o.page.locator(".member img").count() === 0 && await o.page.locator(".member .avatar").innerText() === "LL", "linkedin-dir", "initials fallback for a broken photo");
+  await o.ctx.close();
+}
+{ // dashboard: not connected → Connect LinkedIn (links to THIS account), headline editing
+  const { page, ctx, calls, rpc, errors } = await open("dashboard.html", { linkedin: true, session: SESSION,
+    rpc: { my_vip: { ...base, access: "complimentary", profile: { ...base.profile, headline: "Angel investor" }, linkedin: { connected: false, photo_url: null } },
+           directory_suggestions: [], my_tickets: [], vip_update_profile: { ok: true, listed: true } } });
+  ok(await page.inputValue("#pf-headline") === "Angel investor", "linkedin-dash", "headline prefilled");
+  ok(await page.locator("#pf-photo-row").isHidden(), "linkedin-dash", "photo option without LinkedIn");
+  ok(await page.locator("#li-connect").isVisible() && await page.locator("#li-disconnect").isHidden(), "linkedin-dash", "connect button");
+  await page.fill("#pf-headline", "  Partner, Seed Fund "); await page.click("#prefs-form button[type=submit]"); await page.waitForTimeout(150);
+  const u = rpc("vip_update_profile")[0]?.[2];
+  ok(u?.p_headline === "Partner, Seed Fund" && u?.p_show_photo === null && u?.p_linkedin === "https://www.linkedin.com/in/ann-able/", "linkedin-dash", `update: ${JSON.stringify(u)}`);
+  await page.fill("#pf-headline", ""); await page.click("#prefs-form button[type=submit]"); await page.waitForTimeout(150);
+  ok(rpc("vip_update_profile")[1]?.[2]?.p_headline === "", "linkedin-dash", "clearing sends an empty headline");
+  await page.click("#li-connect"); await page.waitForTimeout(100);
+  const l = calls().find(c => c[0] === "linkIdentity")?.[1];
+  ok(l?.provider === "linkedin_oidc" && /\/dashboard\.html$/.test(l?.options?.redirectTo), "linkedin-dash", `linkIdentity: ${JSON.stringify(l)}`);
+  ok(!calls().some(c => c[0] === "signInWithOAuth" || c[0] === "signUp"), "linkedin-dash", "connecting created a sign-in/sign-up");
+  ok(errors.length === 0, "linkedin-dash", errors.join(" | "));
+  await ctx.close();
+}
+{ // manual linking switched off in Supabase: clear message
+  const { page, ctx } = await open("dashboard.html", { linkedin: true, session: SESSION, linkError: { message: "Manual linking is disabled" },
+    rpc: { my_vip: { ...base, access: "complimentary", linkedin: { connected: false } }, my_tickets: [] } });
+  await page.click("#li-connect"); await page.waitForTimeout(100);
+  ok(/isn't switched on yet/.test(await page.locator("#li-msg").innerText()) && await page.locator("#li-connect").isEnabled(), "linkedin-dash", "manual linking off message");
+  await ctx.close();
+}
+{ // connected (email + LinkedIn): photo preference, disconnect
+  const ids = [{ provider: "email", id: "e1" }, { provider: "linkedin_oidc", id: "li1", identity_id: "i-li" }];
+  const { page, ctx, calls, rpc } = await open("dashboard.html", { linkedin: true, session: SESSION, identities: ids,
+    rpc: { my_vip: { ...base, access: "complimentary", profile: { ...base.profile, show_photo: true }, linkedin: { connected: true, photo_url: "https://media.licdn.com/x" } },
+           my_tickets: [], vip_update_profile: { ok: true, listed: true } } });
+  ok(await page.locator("#pf-photo-row").isVisible() && await page.isChecked('#prefs-form [name="show_photo"]'), "linkedin-connected", "photo option");
+  ok(/Connected/.test(await page.locator("#li-state").innerText()) && await page.locator("#li-connect").isHidden(), "linkedin-connected", "state");
+  await page.uncheck('#prefs-form [name="show_photo"]'); await page.click("#prefs-form button[type=submit]"); await page.waitForTimeout(150);
+  ok(rpc("vip_update_profile")[0]?.[2]?.p_show_photo === false, "linkedin-connected", "photo preference saved");
+  await Promise.all([page.waitForEvent("load").catch(() => {}), page.click("#li-disconnect")]);
+  ok(calls().find(c => c[0] === "unlinkIdentity")?.[1]?.provider === "linkedin_oidc", "linkedin-connected", "disconnect unlinks the LinkedIn identity");
+  await ctx.close();
+}
+{ // LinkedIn-only account: can't remove its only sign-in method
+  const { page, ctx } = await open("dashboard.html", { linkedin: true, session: LI_SESSION, identities: [{ provider: "linkedin_oidc", id: "li1" }],
+    rpc: { my_vip: { ...base, access: "complimentary", linkedin: { connected: true } }, my_tickets: [] } });
+  ok(await page.locator("#li-disconnect").isHidden() && /only way to sign in/.test(await page.locator("#li-state").innerText()), "linkedin-only", "no disconnect");
+  await ctx.close();
+}
+{ // LinkedIn account already used by another account here
+  const { page, ctx } = await open("dashboard.html#error=server_error&error_code=identity_already_exists&error_description=Identity+is+already+linked+to+another+user",
+    { linkedin: true, session: SESSION, rpc: { my_vip: { ...base, access: "complimentary", linkedin: { connected: false } }, my_tickets: [] } });
+  ok(/already connected to another account/.test(await page.locator("#li-msg").innerText()), "linkedin-dup", "duplicate LinkedIn message");
+  await ctx.close();
+}
+{ // provider off, not connected: no LinkedIn section
+  const { page, ctx } = await open("dashboard.html", { session: SESSION, rpc: { my_vip: { ...base, access: "complimentary", linkedin: { connected: false } }, my_tickets: [] } });
+  ok(await page.locator("#li-box").isHidden(), "linkedin-dash-off", "LinkedIn section shown while the provider is off");
+  await ctx.close();
+}
+{ // login.html: Continue with LinkedIn keeps "next" through the round trip; admins still need MFA afterwards
+  const { page, ctx, calls } = await open("login.html?next=network.html", { linkedin: true });
+  ok(await page.locator("#li-login-btn").isVisible() && /two accounts/.test(await page.locator("#li-login").innerText()), "linkedin-login", "button + duplicate-account hint");
+  await page.click("#li-login-btn"); await page.waitForTimeout(100);
+  const o = calls().find(c => c[0] === "signInWithOAuth")?.[1];
+  ok(o?.provider === "linkedin_oidc" && /\/login\.html$/.test(o?.options?.redirectTo), "linkedin-login", `OAuth call: ${JSON.stringify(o)}`);
+  ok(await page.evaluate(() => sessionStorage.getItem("aipb_next")) === "network.html", "linkedin-login", "next kept");
+  await ctx.close();
+  const back = await open("login.html", { linkedin: true, sessionNext: "network.html", session: LI_SESSION, rpc: { has_role: false, directory_search: { total: 0, page: 1, page_size: 12, members: [] } } });
+  await back.page.waitForURL(/network\.html/, { timeout: 3000 }).catch(() => {});
+  ok(/network\.html/.test(back.page.url()), "linkedin-login", `member returned to next: ${back.page.url()}`);
+  await back.ctx.close();
+  const bad = await open("login.html", { linkedin: true, sessionNext: "https://evil.example/x", session: LI_SESSION, rpc: { has_role: false } });
+  await bad.page.waitForURL(/dashboard\.html/, { timeout: 3000 }).catch(() => {});
+  ok(/dashboard\.html/.test(bad.page.url()), "linkedin-login", `unsafe next followed: ${bad.page.url()}`);
+  await bad.ctx.close();
+  const adm = await open("login.html", { linkedin: true, session: LI_SESSION, aal: "aal1", factors: [{ id: "f1", status: "verified" }],
+    rpc: { has_role: true } });
+  ok(!/admin\//.test(adm.page.url()) && await adm.page.locator("#verify-form").isVisible(), "linkedin-login", `LinkedIn sign-in skipped admin MFA: ${adm.page.url()} ${adm.errors.join("|")} ${JSON.stringify(adm.calls())}`);
+  await adm.ctx.close();
+}
+
 // ---------- admin VIP page ----------
 {
   const members = [{ user_id: "u2", full_name: "Bob Builder", email: "bob@example.org", linkedin_url: "https://www.linkedin.com/in/bob/", access: "complimentary", listed: true,
-    joined_at: "2026-12-01T12:00:00Z", subscription_status: null, seeking: ["investors"], offering: ["=cmd"], note: null, directory_consent: true, hidden_by_admin: false }];
+    joined_at: "2026-12-01T12:00:00Z", subscription_status: null, seeking: ["investors"], offering: ["=cmd"], note: null, directory_consent: true, hidden_by_admin: false,
+    headline: "Builder of things", linkedin_connected: true }];
   const { page, ctx, rpc, errors } = await open("admin/vip.html", { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_vip_members: members,
-    admin_vip_stats: { by_access: { complimentary: 1 }, listed: 1, growth: [{ month: "2026-12", joined: 1 }], revenue: { collected_cents: 500, paid_invoices: 1, failed_invoices: 0 },
-      offer: { complimentary_until: "2027-06-01", monthly_price_cents: 500 } }, admin_update_vip_offer: {} },
+    admin_vip_stats: { by_access: { complimentary: 1 }, listed: 1, growth: [{ month: "2026-12", joined: 1 }], revenue: { collected_cents: 499, paid_invoices: 1, failed_invoices: 0 },
+      offer: { complimentary_until: "2027-06-01", monthly_price_cents: 499 } }, admin_update_vip_offer: {} },
     tables: { public_settings: [], network_categories: [{ kind: "seeking", key: "investors", label: "Investors", position: 10, is_active: true, matches: ["investment"] }] } });
   ok(/Bob Builder/.test(await page.locator("#m-table").innerText()) && /bob@example\.org/.test(await page.locator("#m-table").innerText()), "admin-vip", "members list");
   page.once("dialog", d => d.accept("Spam"));
@@ -207,12 +368,14 @@ const page2 = { total: 14, page: 2, page_size: 12, members: [mem({ id: "m12", fu
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#m-csv")]);
   const csv = await readFile(await dl.path(), "utf8");
   ok(/bob@example\.org/.test(csv) && csv.includes(`"'=cmd"`), "admin-vip", "CSV export (formula-safe)");
+  ok(/Headline/.test(csv) && /Builder of things/.test(csv) && /LinkedIn connected/.test(csv), "admin-vip", "CSV headline + LinkedIn connected");
+  ok(/Builder of things/.test(await page.locator("#m-table").innerHTML()), "admin-vip", "headline in member details");
   await page.click("#t-offer");
-  ok(await page.inputValue("#of-until") === "2027-06-01" && await page.inputValue("#of-price") === "5.00", "admin-vip", "offer prefilled");
+  ok(await page.inputValue("#of-until") === "2027-06-01" && await page.inputValue("#of-price") === "4.99", "admin-vip", "offer prefilled");
   await page.fill("#of-price", "6.5"); await page.click("#offer-form button[type=submit]"); await page.waitForTimeout(150);
   ok(JSON.stringify(rpc("admin_update_vip_offer")[0]?.[2]) === JSON.stringify({ p_complimentary_until: "2027-06-01", p_monthly_price_cents: 650 }), "admin-vip", "offer saved in cents");
   await page.click("#t-stats");
-  ok(/\$5\.00/.test(await page.locator("#s-revenue").innerText()), "admin-vip", "collected revenue");
+  ok(/\$4\.99/.test(await page.locator("#s-revenue").innerText()), "admin-vip", "collected revenue");
   ok(errors.length === 0, "admin-vip", errors.join(" | "));
   await ctx.close();
 }

@@ -58,7 +58,7 @@ do $$ declare r jsonb; begin
   begin perform admin_update_event_details((select may from o), '2027-05-20T18:00', '2027-05-20T21:00', 'Hall', null, true, 50, '2027-05-21T10:00'); raise exception 'E3f sales end';
         exception when invalid_parameter_value then null; end;
   r := admin_update_event_details((select may from o), '2027-05-20T18:00', '2027-05-20T21:00', '  Test Hall ', '1 Main St, Boston', true, 50, '2027-05-20T17:00');
-  assert r->'missing' = '["No general admission ticket type with a price"]'::jsonb, 'E3g ' || r::text;
+  assert r->'missing' = '["Date, time and venue not published", "No general admission ticket type with a price"]'::jsonb, 'E3g ' || r::text;
 end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 do $$ declare e record; begin
@@ -74,6 +74,7 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 do $$ declare n int; begin
   begin perform admin_email_waitlist((select may from o)); raise exception 'E4a emailed before on sale';
         exception when invalid_parameter_value then null; end;
+  perform admin_set_event_logistics_published((select may from o), true);
   perform admin_open_sales((select may from o));
   assert event_sales_state((select may from o)) = 'on_sale', 'E4b on sale';
   n := admin_email_waitlist((select may from o)); assert n = 2, 'E4c emailed ' || n;

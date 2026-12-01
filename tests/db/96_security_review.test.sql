@@ -106,7 +106,7 @@ reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000034'; set request.jwt.claims = '{"aal":"aal2"}';
 do $$ begin
   assert not exists (select 1 from events where slug = '2027-11-the-future-of-work'), 'SR5g door staff read unpublished event';
-  assert (staff_counts((select id from events where slug = '2027-02-ai-agents-the-digital-workforce')) ? 'sold'), 'SR5h staff check-in still works';
+  assert (staff_counts((select id from public_events where slug = '2027-02-ai-agents-the-digital-workforce')) ? 'sold'), 'SR5h staff check-in still works';
 end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 update events set is_published = true where slug = '2027-11-the-future-of-work';

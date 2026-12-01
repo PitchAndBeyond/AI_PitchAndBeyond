@@ -50,7 +50,7 @@ export function createClient(){ return {
 }; }`;
 
 const EV = { id: "e1", slug: "2027-01-ai-beyond-the-hype", planned_month: "2027-01-01", event_type: "AI Pitch Night", theme: "AI Beyond the Hype",
-  city_name: "Boston, Massachusetts", starts_at: "2027-01-22T23:00:00Z", venue_name: "Test Hall", time_label: "6:00–9:00 PM", status: "registration_open",
+  city_name: "Boston, Massachusetts", starts_at: "2027-01-22T23:00:00Z", venue_name: "Test Hall", time_label: "6:00–9:00 PM", logistics_published: true, status: "registration_open",
   registration_status: "open", timezone: "America/New_York", sales_state: "on_sale",
   ticket_types: [{ id: "tt-ga", name: "General Admission", kind: "general", price_cents: 2900, planned_standard_cents: 4900, state: "on_sale" }] };
 const TOKEN = "TkTkTkTkTkTkTkTkTkTkTkTkTkTkTkT1";
@@ -82,6 +82,9 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
     body: FAKE.replace("export function createClient()", "window.supabase = { createClient }; function createClient()") }));
 
+  // Supabase public Auth settings (decides whether "Continue with LinkedIn" is shown): provider off unless a test turns it on.
+  await ctx.route("**/auth/v1/settings", r => r.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ external: { email: true, linkedin_oidc: Boolean(state?.linkedin) } }) }));
   await ctx.route("https://checkout.stripe.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>Stripe Checkout</title>" }));
   await ctx.addInitScript(s => { window.__fake = s; }, { rpc: {}, fn: {}, tables: { public_events: [EV], public_settings: [] }, session: null, aal: "aal1", ...state });
   const page = await ctx.newPage();

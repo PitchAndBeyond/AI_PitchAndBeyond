@@ -43,7 +43,10 @@ p{margin:0 0 var(--s2);max-width:var(--measure)}
 .actions{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
 
 /* Header */
-.site-header{position:sticky;top:0;z-index:50;background:rgba(10,10,10,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+/* The translucent blur lives on a pseudo-element: backdrop-filter on the header itself would make the header the
+   containing block of the fixed mobile menu, squeezing the open menu to the header's height (the old mobile bug). */
+.site-header{position:sticky;top:0;z-index:50;border-bottom:1px solid var(--border)}
+.site-header::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(10,10,10,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .site-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:4.25rem}
 .wordmark{display:flex;align-items:baseline;gap:.35rem;color:var(--text);text-decoration:none;font:600 1.15rem/1 var(--serif);white-space:nowrap}
 .wordmark .amp{color:var(--gold);font-size:1.4em;line-height:0}
@@ -51,11 +54,18 @@ p{margin:0 0 var(--s2);max-width:var(--measure)}
 .nav-list a{color:var(--text-2);text-decoration:none;font-size:.95rem}
 .nav-list a:hover,.nav-list a[aria-current="page"]{color:var(--text)}
 .nav-list a[aria-current="page"]{box-shadow:inset 0 -2px 0 var(--gold)}
-.nav-toggle{display:none;background:none;border:1px solid var(--border);color:var(--text);border-radius:var(--r-sm);min-height:44px;padding:0 .9rem;font:inherit}
+.nav-toggle{display:none;background:none;border:1px solid var(--border);color:var(--text);border-radius:var(--r-sm);min-height:44px;padding:0 .9rem;font:inherit;gap:.55rem;cursor:pointer}
+.nav-toggle__icon,.nav-toggle__icon::before,.nav-toggle__icon::after{display:block;width:1.1rem;height:2px;background:var(--gold);border-radius:1px}
+.nav-toggle__icon{position:relative}
+.nav-toggle__icon::before,.nav-toggle__icon::after{content:"";position:absolute;left:0}
+.nav-toggle__icon::before{top:-6px}.nav-toggle__icon::after{top:6px}
+.nav-toggle[aria-expanded="true"] .nav-toggle__icon{background:transparent}
+.nav-toggle[aria-expanded="true"] .nav-toggle__icon::before{top:0;transform:rotate(45deg)}
+.nav-toggle[aria-expanded="true"] .nav-toggle__icon::after{top:0;transform:rotate(-45deg)}
 .nav-cta{min-height:40px;padding:.55rem 1rem;font-size:.9rem}
 @media (max-width:960px){
   .nav-toggle{display:inline-flex;align-items:center}
-  .site-nav{position:fixed;inset:4.25rem 0 0 0;background:var(--bg);padding:var(--s3);display:none;overflow:auto}
+  .site-nav{position:fixed;top:var(--header-h,4.35rem);left:0;right:0;bottom:0;z-index:60;background:var(--bg);padding:var(--s2) var(--s3) var(--s4);display:none;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--border)}
   .site-nav.open{display:block}
   .nav-list{flex-direction:column;align-items:flex-start;gap:0}
   .nav-list li{width:100%;border-bottom:1px solid var(--border)}
@@ -204,10 +214,11 @@ textarea{min-height:7rem;resize:vertical;line-height:1.5}
 .prose .muted{font-size:.95rem}
 
 /* Agenda — a timetable printed on the ticket */
-.agenda{list-style:none;padding:0;margin:var(--s3) 0 0;border-top:1px solid var(--border);max-width:44rem}
-.agenda li{display:grid;grid-template-columns:9.5rem 1fr;gap:var(--s2);padding:.8rem 0;border-bottom:1px dashed var(--border)}
-.agenda time,.agenda .t{color:var(--gold-2);font-variant-numeric:tabular-nums;font-size:.95rem}
-@media (max-width:520px){.agenda li{grid-template-columns:1fr;gap:.15rem}}
+/* "What to Expect" highlights (event page) */
+.expect{list-style:none;padding:0;margin:var(--s2) 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.5rem var(--s3);max-width:44rem}
+.expect li{position:relative;padding-left:1.25rem}
+.expect li::before{content:"";position:absolute;left:0;top:.65em;width:.45rem;height:.45rem;border-radius:50%;background:var(--gold)}
+.ticket__when{margin:0 0 .25rem;font-size:1.1rem;color:var(--text)}
 
 /* Calendar items are links now */
 .cal-item a{color:inherit;text-decoration:none}
@@ -307,6 +318,13 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .member__head{display:flex;align-items:center;gap:.85rem}
 .avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:50%;border:1px solid var(--gold-2);color:var(--gold);font:600 1.1rem/1 var(--serif);letter-spacing:.02em}
 .member__name{font-size:1.2rem;margin:0}
+.avatar--photo{object-fit:cover;background:var(--card);padding:0}
+.member__headline{margin:.15rem 0 0;color:var(--text-2);font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}
+.oauth{display:flex;flex-direction:column;gap:var(--s2);margin-bottom:var(--s3)}
+.oauth .btn{align-self:flex-start}
+.or-divider{display:flex;align-items:center;gap:.75rem;color:var(--text-2);font-size:.9rem;margin:0}
+.or-divider::before,.or-divider::after{content:"";flex:1;border-top:1px solid var(--border)}
+.linkedin-box{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0}
 .member__label{margin:0 0 .35rem;color:var(--text-2);font-size:.85rem}
 .member__note{margin:0;color:var(--text-2);font-size:.95rem;overflow-wrap:anywhere}
 .member__why{margin:0;color:var(--gold-2);font-size:.9rem}

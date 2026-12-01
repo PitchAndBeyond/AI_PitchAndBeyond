@@ -30,8 +30,22 @@ const json = async r => { try { return await r.json(); } catch { return null; } 
     ? out("PASS", "database", "expected attendance 40 (shown as 40+)") : out("WARN", "database", "expected attendance differs from 40");
 }
 {
-  const r = await get("/rest/v1/event_agenda_items?select=count"); const j = await json(r);
-  j?.[0]?.count >= 11 ? out("PASS", "database", `${j[0].count} agenda items readable`) : out("FAIL", "database", "agenda items missing");
+  // Unconfirmed logistics stay private (migration 21): no times/venues/agendas for visitors until an admin publishes them.
+  const pe = await json(await get("/rest/v1/public_events?select=*"));
+  const leaked = (pe || []).filter(e => !e.logistics_published && (e.time_label || e.starts_at || e.venue_name));
+  const migrated = (pe || []).length && "logistics_published" in pe[0];
+  !migrated ? out("WARN", "events", "event logistics migration (21) not deployed yet: placeholder times are still public", "Merge the pull request into main")
+    : leaked.length ? out("FAIL", "events", `unpublished date/time/venue visible for: ${leaked.map(e => e.slug).join(", ")}`)
+    : out("PASS", "events", "no unconfirmed dates, times or venues in public event data");
+  if (migrated) {
+    const ev = await get("/rest/v1/events?select=time_label&limit=1"); const ej = await json(ev);
+    (ev.ok && Array.isArray(ej) && ej.length === 0) || ev.status === 401 ? out("PASS", "events", "events table (internal fields) closed to visitors")
+      : out("FAIL", "events", "visitors can read the events table directly");
+    const ag = await json(await get("/rest/v1/event_agenda_items?select=id&limit=1"));
+    Array.isArray(ag) && ag.length === 0 ? out("PASS", "events", "internal agendas are private") : out("FAIL", "events", "agenda items readable by visitors");
+    (pe || []).every(e => e.what_to_expect) ? out("PASS", "events", "every event has a 'What to Expect' text")
+      : out("WARN", "events", "some events have no 'What to Expect' text", "Admin → Events → Manage → Public description and What to Expect");
+  }
   const s = await json(await get("/rest/v1/public_settings?select=key,value"));
   const social = s?.find(x => x.key === "social")?.value;
   social?.instagram ? out("PASS", "database", "public settings readable (social links)") : out("FAIL", "database", "public settings missing");
@@ -66,6 +80,10 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
     offer?.complimentary_until && !("trial_days" in offer)
       ? out("PASS", "vip", `VIP offer: complimentary until ${offer.complimentary_until}, then $${(offer.monthly_price_cents / 100).toFixed(2)}/month`)
       : out("FAIL", "vip", "VIP offer still uses the old trial setting");
+    offer?.monthly_price_cents === 499 ? out("PASS", "vip", "VIP price is 499 cents ($4.99/month)")
+      : out("WARN", "vip", `VIP price is ${offer?.monthly_price_cents} cents, expected 499`, "Merge the pull request (migration 20) or Admin → VIP Club → Offer and price");
+    offer?.complimentary_until === "2027-06-01" ? out("PASS", "vip", "complimentary period ends June 1, 2027")
+      : out("WARN", "vip", `complimentary end is ${offer?.complimentary_until}`);
     for (const t of ["member_profiles", "vip_memberships", "membership_invoices"]) {
       const r = await get(`/rest/v1/${t}?select=*&limit=1`); const j = await json(r);
       if (!(r.ok && Array.isArray(j) && j.length === 0)) out("FAIL", "security", `anonymous visitor can read ${t}`);
@@ -73,6 +91,11 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
     const d = await get("/rest/v1/rpc/directory_search", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     d.status === 401 || d.status === 403 ? out("PASS", "security", "directory refused to anonymous visitors; member tables return nothing")
       : out("FAIL", "security", `directory_search answered ${d.status} to an anonymous visitor`);
+    // Migration 17: headline + LinkedIn photo. The column exists (400 = not deployed) and anonymous reads return nothing.
+    const h = await get("/rest/v1/member_profiles?select=headline&limit=1");
+    h.status === 400 ? out("WARN", "vip", "LinkedIn profile migration (19: headline, LinkedIn photo) not deployed yet", "Merge the LinkedIn pull request into main")
+      : h.ok ? out("PASS", "vip", "headline column deployed (migration 19); anonymous visitors read no profiles")
+      : out("FAIL", "vip", `member_profiles headline check answered ${h.status}`);
   }
 }
 
@@ -116,6 +139,10 @@ corsOk === FN.length - 2 ? out("PASS", "functions", `CORS allows ${origin} on al
   s?.disable_signup ? out("FAIL", "auth", "public sign-ups are disabled: VIP registration can't create accounts",
           "Authentication → Sign In / Providers → Email: turn ON 'Allow new users to sign up' (keep 'Confirm email' on)")
     : out("PASS", "auth", "sign-ups enabled (needed for VIP registration)");
+  // "Continue with LinkedIn" (optional). The site hides the button until this provider is on.
+  s?.external?.linkedin_oidc ? out("PASS", "auth", "LinkedIn (OpenID Connect) sign-in enabled — test it once by hand (see SETUP.md §8)")
+    : out("WARN", "auth", "LinkedIn sign-in not switched on (the 'Continue with LinkedIn' button stays hidden)",
+          "Optional: SETUP.md §8 — LinkedIn Developer app + Authentication → Sign In / Providers → LinkedIn (OIDC)");
   s?.mailer_autoconfirm ? out("WARN", "auth", "email confirmation is OFF: unverified emails can register", "Authentication → Email: turn on 'Confirm email'")
     : out("PASS", "auth", "email confirmation required");
 }
@@ -131,6 +158,8 @@ if (SITE) {
   for (const h of ["strict-transport-security", "x-frame-options", "x-content-type-options"])
     r.headers.get(h) ? null : out("FAIL", "website", `missing ${h} header`);
   /supabase\.co/.test(csp) ? out("PASS", "website", "CSP allows connections to Supabase") : out("FAIL", "website", "CSP blocks Supabase");
+  /media\.licdn\.com/.test(csp) ? out("PASS", "website", "CSP allows LinkedIn profile photos (media.licdn.com)")
+    : out("WARN", "website", "live CSP doesn't allow LinkedIn photos yet (members see initials)", "Merge the LinkedIn pull request");
   const conf = await (await fetch(`${origin}/config/site.config.js`)).text();
   conf.includes(SUPA) ? out("PASS", "website", "deployed site is connected to the Supabase project")
     : out("WARN", "website", "deployed site is still in preview mode (no Supabase URL)", "Merge the latest pull request; Cloudflare redeploys main");

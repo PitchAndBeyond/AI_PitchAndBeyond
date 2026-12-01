@@ -43,7 +43,7 @@ async function main(c){
     const pages = Math.max(1, Math.ceil(data.total / data.page_size));
     $("net-summary").textContent = data.total ? `${data.total} member${data.total === 1 ? "" : "s"}${filters.q.value || checkedValues(filters, "f_seeking").length || checkedValues(filters, "f_offering").length ? " match your search" : ""}.` : "";
     list.innerHTML = data.members.length ? data.members.map(m => memberCard(m, cats)).join("")
-      : `<div class="empty"><p><strong>No members match.</strong></p><p class="muted">Try a different name or fewer filters.</p></div>`;
+      : `<div class="empty"><p><strong>No members match.</strong></p><p class="muted">Try a different name or headline, or fewer filters.</p></div>`;
     $("pageinfo").textContent = `Page ${data.page} of ${pages}`;
     $("prev").disabled = data.page <= 1; $("next").disabled = data.page >= pages;
     return true;

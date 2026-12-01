@@ -324,7 +324,7 @@ Deno.test("vip-checkout: needs a session; member identified from the session, no
   assertEquals((await vipCall(vipCheckoutHandler, { token: "" })).status, 401);
   assertEquals((await vipCall(vipCheckoutHandler, { token: "forged" })).status, 401);
   const r = await vipCall(vipCheckoutHandler, { body: { user_id: "attacker", price_cents: 1 },
-    ctx: { ok: true, email: "ann@x.dev", name: "Ann", customer_id: null, price_cents: 500, currency: "usd", trial_end: PROMO } });
+    ctx: { ok: true, email: "ann@x.dev", name: "Ann", customer_id: null, price_cents: 499, currency: "usd", trial_end: PROMO } });
   assertEquals(r.status, 200, JSON.stringify(r.body));
   assertEquals(r.svc.named("vip_checkout_context")[0], { p_user: UID });
   assertEquals(r.stripe.customers[0], { email: "ann@x.dev", name: "Ann", metadata: { app: "aipb", user_id: UID }, key: `vip_customer:${UID}` });
@@ -332,10 +332,10 @@ Deno.test("vip-checkout: needs a session; member identified from the session, no
   const p = r.stripe.sessions[0].params;
   assertEquals(p.mode, "subscription");
   assertEquals(p.customer, "cus_new");
-  assertEquals(p.line_items[0].price_data.unit_amount, 500);
+  assertEquals(p.line_items[0].price_data.unit_amount, 499);
   assertEquals(p.line_items[0].price_data.recurring, { interval: "month" });
   assertEquals(p.subscription_data, { metadata: { app: "aipb", kind: "vip", user_id: UID }, trial_end: Math.floor(Date.parse(PROMO) / 1000) });
-  assertMatch(p.custom_text.submit.message, /authorize AI Pitch & Beyond to charge \$5\.00 per month, starting June 1, 2027, until you cancel/);
+  assertMatch(p.custom_text.submit.message, /authorize AI Pitch & Beyond to charge \$4\.99 per month, starting June 1, 2027, until you cancel/);
   assertEquals(p.payment_method_collection, "always");
   assertEquals(p.success_url, "https://aipitch.test/dashboard.html?vip=subscribed");
 });

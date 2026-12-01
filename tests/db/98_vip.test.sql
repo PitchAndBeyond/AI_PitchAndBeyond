@@ -23,7 +23,7 @@ update platform_settings set value = value || jsonb_build_object('complimentary_
 do $$ begin
   assert not ((select value from platform_settings where key = 'vip_offer') ? 'trial_days'), 'V1a trial_days still configured';
   assert (select value->>'timezone' from platform_settings where key = 'vip_offer') = 'America/New_York', 'V1b timezone';
-  assert vip_price_cents() = 500, 'V1c $5';
+  assert vip_price_cents() = 499, 'V1c $4.99 (499 cents)';
   assert (select count(*) from network_categories where kind = 'seeking') = 11 and (select count(*) from network_categories where kind = 'offering') = 15, 'V1d categories';
   assert (select count(*) from ticket_types t join events e on e.id = t.event_id where e.slug = '2027-01-ai-beyond-the-hype' and t.price_cents = 2900) = 1, 'V1e event pricing unchanged';
 end $$;
@@ -209,7 +209,7 @@ reset role;
 -- V8 subscriptions: checkout context, Stripe state, duplicates, out-of-order, cancellation, failed payment
 do $$ declare c jsonb; r jsonb; begin
   c := vip_checkout_context('00000000-0000-0000-0000-000000000043');
-  assert (c->>'ok')::bool and (c->>'price_cents')::int = 500 and (c->>'trial_end')::timestamptz = vip_complimentary_until(), 'V8a context ' || c::text;
+  assert (c->>'ok')::bool and (c->>'price_cents')::int = 499 and (c->>'trial_end')::timestamptz = vip_complimentary_until(), 'V8a context ' || c::text;
   assert vip_checkout_context('00000000-0000-0000-0000-000000000044')->>'reason' = 'suspended', 'V8b suspended';
   assert vip_checkout_context('00000000-0000-0000-0000-000000000045')->>'reason' = 'not_member', 'V8c not member';
   perform vip_set_customer('00000000-0000-0000-0000-000000000043', 'cus_cy');
@@ -226,13 +226,13 @@ do $$ declare c jsonb; r jsonb; begin
   assert (select count(*) from email_outbox where template = 'vip_subscription_confirmed' and to_email = 'cy@vip.test') = 1, 'V8j confirmation email once';
   r := vip_apply_subscription(null, 'cus_cy', 'sub_cy1', 'active', now() + interval '30 days', false, now() + interval '2 seconds');
   assert r->>'access' = 'active', 'V8k resumed';
-  perform vip_record_invoice('in_1', 'sub_cy1', 'cus_cy', 500, 'usd', 'paid', now(), now() + interval '30 days');
-  perform vip_record_invoice('in_1', 'sub_cy1', 'cus_cy', 500, 'usd', 'paid', now(), now() + interval '30 days');
+  perform vip_record_invoice('in_1', 'sub_cy1', 'cus_cy', 499, 'usd', 'paid', now(), now() + interval '30 days');
+  perform vip_record_invoice('in_1', 'sub_cy1', 'cus_cy', 499, 'usd', 'paid', now(), now() + interval '30 days');
   perform vip_record_invoice('in_2', 'sub_cy1', 'cus_cy', 0, 'usd', 'failed', now(), now());
   perform vip_record_invoice('in_2', 'sub_cy1', 'cus_cy', 0, 'usd', 'failed', now(), now());
-  assert (select count(*) from membership_invoices) = 2 and (select sum(amount_paid_cents) from membership_invoices) = 500, 'V8l invoices';
+  assert (select count(*) from membership_invoices) = 2 and (select sum(amount_paid_cents) from membership_invoices) = 499, 'V8l invoices';
   assert (select count(*) from email_outbox where template = 'vip_payment_failed' and to_email = 'cy@vip.test') = 1, 'V8m failed email once';
-  assert vip_record_invoice('in_3', 'sub_nobody', 'cus_nobody', 500, 'usd', 'paid', now(), now())->>'result' = 'unknown_member', 'V8n unknown';
+  assert vip_record_invoice('in_3', 'sub_nobody', 'cus_nobody', 499, 'usd', 'paid', now(), now())->>'result' = 'unknown_member', 'V8n unknown';
 end $$;
 
 -- V9 the promotional end date (enforced live, no job): complimentary members expire, paid members keep access

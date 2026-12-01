@@ -9,7 +9,8 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 do $$ declare r jsonb; begin
   r := admin_update_event_details((select ev from u), to_char(now() + interval '60 days', 'YYYY-MM-DD"T"18:00'), null,
          'Open Hall', null, true, null, null);
-  assert r->'missing' = '[]'::jsonb, 'U1a nothing missing without capacity: ' || r::text;
+  assert r->'missing' = '["Date, time and venue not published"]'::jsonb, 'U1a only publishing missing (no capacity needed): ' || r::text;
+  perform admin_set_event_logistics_published((select ev from u), true);
   perform admin_open_sales((select ev from u));
 end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;

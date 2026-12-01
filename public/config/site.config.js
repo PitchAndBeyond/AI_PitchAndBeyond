@@ -25,6 +25,9 @@ export const SITE = {
     youtube: "https://www.youtube.com/@ai.businessmindset",
     linkedin: "" // hidden until configured
   },
+  // VIP membership terms. The database setting platform_settings.vip_offer (Admin → VIP Club → Offer and price) is the
+  // source of truth; these values are only the fallback for static preview mode and must match it.
+  vip: { complimentaryUntil: "2027-06-01", monthlyPriceCents: 499, currency: "USD", timezone: "America/New_York" },
   analytics: { enabled: false, provider: "", siteId: "" },
   features: {
     ticketing: false,   // stays off until an admin confirms date + venue
@@ -64,7 +67,7 @@ export const slugify = s => s.toLowerCase().replace(/&/g,"and").replace(/[^a-z0-
 export const FALLBACK_EVENTS = RAW.map(([m,type,theme],i)=>({
   id:`fallback-${i}`, slug:`${m}-${slugify(theme)}`,
   planned_month:`${m}-01`, event_type:type, theme, city_name:"Boston, Massachusetts",
-  starts_at:null, venue_name:null, time_label:"6:00–9:00 PM",
+  starts_at:null, venue_name:null, time_label:null, logistics_published:false,
   status: i===0 ? "coming_soon" : "planned", registration_status:"waitlist",
   expected_attendance: type==="AI Pitch Night" ? 40 : null,
   startup_slots: type==="AI Pitch Night" ? "4–5" : null,
@@ -74,12 +77,15 @@ export const FALLBACK_EVENTS = RAW.map(([m,type,theme],i)=>({
     : []
 }));
 
-// Standard AI Pitch Night agenda, used only in preview mode. Mirrors seed.sql; the database copy is editable per event.
-export const FALLBACK_AGENDA = [
-  ["6:00–6:25 PM","Registration and networking"],["6:25–6:35 PM","Opening remarks and sponsor recognition"],
-  ["6:35–6:50 PM","Startup 1 and public Q&A"],["6:50–7:05 PM","Startup 2 and public Q&A"],
-  ["7:05–7:20 PM","Startup 3 and public Q&A"],["7:20–7:35 PM","Refreshment break"],
-  ["7:35–7:50 PM","Startup 4 and public Q&A"],["7:50–8:05 PM","Startup 5 and public Q&A"],
-  ["8:05–8:20 PM","The Beyond Round"],["8:20–8:25 PM","VIP Club introduction and announcements"],
-  ["8:25–9:00 PM","Professional networking"]
-].map(([time_label,title],i)=>({ position:i+1, time_label, title }));
+// "What to Expect" when an event has none yet (preview mode, or before an admin writes one). No times, durations or
+// schedules: those stay private until an admin confirms and publishes them.
+export const DEFAULT_WHAT_TO_EXPECT = {
+  "AI Pitch Night": "Discover innovative AI startups, hear directly from founders, explore emerging technologies, and participate in " +
+    "interactive Q&A sessions. Connect with entrepreneurs, investors, industry professionals, and technology enthusiasts in an " +
+    "environment designed to encourage meaningful conversations, collaboration, and new opportunities.\n\n" +
+    "- Live startup presentations\n- Interactive Q&A with founders\n- AI innovation and emerging technologies\n" +
+    "- Professional networking\n- Entrepreneurial connections\n- Collaboration and knowledge sharing",
+  "Beyond Connections": "Meet entrepreneurs, professionals and technology enthusiasts in an environment designed for meaningful " +
+    "conversations, collaboration, knowledge sharing and new business opportunities.\n\n" +
+    "- Professional networking\n- Meaningful conversations\n- Collaboration and knowledge sharing\n- New business opportunities"
+};

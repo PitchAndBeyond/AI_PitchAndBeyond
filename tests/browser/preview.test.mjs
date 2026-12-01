@@ -155,18 +155,24 @@ for (const [p, fill] of Object.entries(FORMS)) {
   await pg.close();
 }
 
-// Event detail: agenda from fallback data, unknown slug handled, waitlist preselects the event.
+// Event detail: month + city only (no times, agenda or venue), What to Expect, unknown slug handled, waitlist preselects the event.
 {
   const pg = await ctx.newPage();
   await pg.goto(BASE + "event.html?e=2027-01-ai-beyond-the-hype", { waitUntil: "networkidle" });
-  ok(await pg.locator(".agenda li").count() === 11, "event.html", "expected 11 agenda items");
+  ok(await pg.locator(".agenda").count() === 0, "event.html", "agenda shown publicly");
+  const main = await pg.locator("main").innerText();
+  ok(/January 2027 · Boston/.test(main) && main.includes("Exact date, time and venue to be announced."), "event.html", "month/city + to be announced");
+  ok(!/\d:\d\d|\d ?(AM|PM)\b|hour|minute/i.test(main), "event.html", "times or durations shown");
+  ok(/What to Expect/.test(main) && /Live startup presentations/.test(main) && /Interactive Q&A with founders/.test(main), "event.html", "What to Expect for a Pitch Night");
+  ok(!/compet|judg|prize/i.test(main), "event.html", "competition wording");
   ok((await pg.locator("h1").textContent()).includes("AI Beyond the Hype"), "event.html", "theme not in h1");
   ok(/AI Beyond the Hype/.test(await pg.title()), "event.html", "title not set from event");
   ok(await pg.locator("#wl-event").inputValue() === "2027-01-ai-beyond-the-hype", "event.html", "waitlist didn't preselect event");
-  ok((await pg.locator(".facts").textContent()).includes("TBD"), "event.html", "venue/day should be TBD");
+  ok(await pg.locator(".facts").count() === 0, "event.html", "date/time/venue facts shown for an unconfirmed event");
   ok(await pg.locator('script[type="application/ld+json"]').count() === 0, "event.html", "Event JSON-LD must not appear for unconfirmed events");
   await pg.goto(BASE + "event.html?e=2027-04-find-your-next-collaborator", { waitUntil: "networkidle" });
-  ok(await pg.locator(".agenda").count() === 0, "event.html", "Beyond Connections shouldn't show the Pitch Night agenda");
+  const bc = await pg.locator("main").innerText();
+  ok(/Professional networking/.test(bc) && !/Live startup presentations/.test(bc), "event.html", "Beyond Connections What to Expect");
   await pg.goto(BASE + "event.html?e=nope", { waitUntil: "networkidle" });
   ok((await pg.locator("h1").textContent()) === "Event not found", "event.html", "unknown slug not handled");
   await pg.close();

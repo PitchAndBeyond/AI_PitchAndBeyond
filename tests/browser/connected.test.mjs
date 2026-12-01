@@ -76,7 +76,7 @@ export function createClient(){ return {
 }; }`;
 
 const EVENTS = [{ id: "e1", slug: "2027-01-ai-beyond-the-hype", planned_month: "2027-01-01", event_type: "AI Pitch Night",
-  theme: "AI Beyond the Hype", city_name: "Boston, Massachusetts", starts_at: null, venue_name: null, time_label: "6:00–9:00 PM",
+  theme: "AI Beyond the Hype", city_name: "Boston, Massachusetts", starts_at: null, venue_name: null, time_label: null, logistics_published: false,
   status: "coming_soon", registration_status: "waitlist", ticket_types: [] }];
 const ROWS = {
   public_events: EVENTS, public_settings: [],
@@ -100,6 +100,9 @@ async function open(path, state){
   // Stand in for the vendored supabase-js (a classic script that defines window.supabase).
   await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
     body: FAKE_SUPABASE.replace("export function createClient()", "window.supabase = { createClient }; function createClient()") }));
+  // Supabase public Auth settings (decides whether "Continue with LinkedIn" is shown): provider off unless a test turns it on.
+  await ctx.route("**/auth/v1/settings", r => r.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ external: { email: true, linkedin_oidc: Boolean(state?.linkedin) } }) }));
   await ctx.addInitScript(s => { window.__fake = s; }, { rows: ROWS, session: null, aal: "aal1", admin: false, factors: [], ...state });
   const page = await ctx.newPage();
   const errors = [];
