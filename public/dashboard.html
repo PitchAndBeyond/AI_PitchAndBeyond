@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My account — AI Pitch &amp; Beyond</title>
+<meta name="description" content="Your AI Pitch &amp; Beyond account and VIP membership.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://ai-pitchandbeyond.pages.dev/dashboard.html">
+<meta property="og:title" content="My account — AI Pitch &amp; Beyond">
+<meta property="og:description" content="Your AI Pitch &amp; Beyond account and VIP membership.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ai-pitchandbeyond.pages.dev/dashboard.html">
+<meta property="og:site_name" content="AI Pitch &amp; Beyond">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/dashboard.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>My account</h1>
+    <p class="form-msg" id="dash-status" role="status" aria-live="polite">Loading your account…</p>
+    <div id="dash" hidden>
+      <div id="membership"></div>
+      <div class="dash-grid">
+        <section aria-labelledby="sug-h" id="sug-section" hidden>
+          <h2 id="sug-h" class="dash-h">Suggested connections</h2>
+          <p class="muted">Members who offer what you're looking for, or are looking for what you offer.</p>
+          <div class="members" id="suggestions"></div>
+          <div class="actions"><a class="btn btn--ghost" href="network.html">Browse the Beyond Network</a></div>
+        </section>
+        <section aria-labelledby="prefs-h" id="prefs-section" hidden>
+          <h2 id="prefs-h" class="dash-h">Networking profile</h2>
+          <form class="form form--wide" id="prefs-form" novalidate>
+            <div class="field"><label for="pf-name">Full name</label><input id="pf-name" name="full_name" required minlength="2" maxlength="120"></div>
+            <div class="field"><label for="pf-li">LinkedIn profile</label><input id="pf-li" name="linkedin_url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" required maxlength="300"></div>
+            <fieldset data-min="1"><legend>I'm looking for</legend><div class="tags-slot" data-kind="seeking"></div></fieldset>
+            <fieldset data-min="1"><legend>I can help with</legend><div class="tags-slot" data-kind="offering"></div></fieldset>
+            <div class="field"><label for="pf-note">Anything else <span class="hint">(optional, up to 280 characters)</span></label><textarea id="pf-note" name="note" maxlength="280" rows="2"></textarea></div>
+            <label class="check"><input type="checkbox" name="consent"> Show my profile to other VIP members in the Beyond Network. (Turning this off hides you, and you won't be able to browse the network.)</label>
+            <label class="check"><input type="checkbox" name="email_reminders"> Email me membership reminders (for example before the complimentary period ends).</label>
+            <button class="btn btn--primary" type="submit">Save networking profile</button>
+            <p class="form-msg" role="status" aria-live="polite" hidden></p>
+          </form>
+        </section>
+        <section aria-labelledby="ev-h">
+          <h2 id="ev-h" class="dash-h">Upcoming events</h2>
+          <ul class="ruled" id="events"></ul>
+          <h2 class="dash-h">My tickets</h2>
+          <ul class="ruled" id="tickets"><li class="muted">Loading…</li></ul>
+        </section>
+        <section aria-labelledby="acct-h">
+          <h2 id="acct-h" class="dash-h">Account settings</h2>
+          <p class="muted" id="acct-email"></p>
+          <form class="form" id="pw-form" novalidate>
+            <div class="field"><label for="pw-new">New password <span class="hint">(at least 10 characters)</span></label><input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></div>
+            <button class="btn btn--ghost" type="submit">Change password</button>
+            <p class="form-msg" role="status" aria-live="polite" hidden></p>
+          </form>
+          <div class="actions"><button class="btn btn--ghost" type="button" id="dash-signout">Sign out</button></div>
+          <details class="danger-zone"><summary>Delete my account</summary>
+            <form class="form" id="del-form" novalidate>
+              <p class="muted">This permanently deletes your account, VIP membership and networking profile. An active subscription is cancelled first, so you won't be charged again. Event tickets you bought stay valid (they're linked to your email).</p>
+              <div class="field"><label for="del-confirm">Type DELETE to confirm</label><input id="del-confirm" name="confirm" autocomplete="off" required></div>
+              <button class="btn btn--danger" type="submit">Delete my account</button>
+              <p class="form-msg" role="status" aria-live="polite" hidden></p>
+            </form>
+          </details>
+        </section>
+      </div>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

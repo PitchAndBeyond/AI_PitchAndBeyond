@@ -6,6 +6,7 @@ Disallow: /presenter-pay.html
 Disallow: /checkout-success.html
 Disallow: /checkout-cancel.html
 Disallow: /dashboard.html
+Disallow: /network.html
 Disallow: /profile.html
 Disallow: /settings.html
 Disallow: /directory.html

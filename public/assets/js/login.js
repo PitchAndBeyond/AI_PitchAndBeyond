@@ -43,8 +43,8 @@ if (!c) {
     const [a, s, mgr, staff] = roles.map(r => r.data === true);
     if (!(a || s) && (mgr || staff)) NEXT = SAFE_NEXT.startsWith("admin/check-in.html") ? SAFE_NEXT : "admin/check-in.html";
     if (!(a || s || mgr || staff)) {
-      FORMS.forEach(f => { $(f).hidden = true; });
-      pageStatus("ok", "You're signed in. There's nothing to manage on this account yet. Member features open with the VIP Club.");
+      // Members and ordinary accounts: back to where they came from (e.g. vip.html), or their dashboard. No MFA step.
+      location.href = SAFE_NEXT && !SAFE_NEXT.startsWith("admin/") ? SAFE_NEXT : "dashboard.html";
       return;
     }
     const { data: aal } = await c.auth.mfa.getAuthenticatorAssuranceLevel();

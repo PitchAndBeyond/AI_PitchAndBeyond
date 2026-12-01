@@ -204,7 +204,7 @@ async function open(path, state){
   await page.fill("#li-email", "user@test.dev"); await page.fill("#li-pass", "right-password");
   await page.click("#signin-form button[type=submit]");
   await page.waitForTimeout(150);
-  ok(/You're signed in/.test(await page.locator("#login-status").textContent()), "login", "non-admin signed-in message");
+  ok(/dashboard\.html/.test(page.url()), "login", `ordinary member should land on the dashboard, got ${page.url()}`);
   ok(page.url().startsWith(BASE), "login", "open redirect via ?next");
   await ctx.close();
 }
@@ -215,7 +215,7 @@ async function open(path, state){
   await page.waitForTimeout(150);
   ok(await page.locator("#sign-out").isVisible(), "layout", "Sign out button");
   ok(await page.locator('.site-nav a[href="admin/index.html"]').count() === 1, "layout", "Admin link for aal2 admin");
-  ok(await page.locator('a[href$="dashboard.html"]').count() === 0, "layout", "link to unbuilt dashboard");
+  ok(await page.locator('.site-nav a[href$="dashboard.html"]').count() === 1, "layout", "My account link for signed-in people");
   await ctx.close();
 }
 {

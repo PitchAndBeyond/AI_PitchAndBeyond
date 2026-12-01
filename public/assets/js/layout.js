@@ -64,13 +64,14 @@ function footer(settings){
     </div></div></footer>`;
 }
 
-// Member accounts (dashboard, tickets, profile) arrive in a later stage. For now a signed-in person
-// gets "Sign out", plus "Admin" when the database confirms an MFA-verified admin session.
+// Signed-in people get "My account" (dashboard) and "Sign out", plus "Admin" when the database confirms an
+// MFA-verified admin session (or "Check-in" for door staff).
 async function accountMenu(){
   const session = await getSession().catch(()=>null);
   if (!session) return;
   const li = document.getElementById("nav-account");
   li.innerHTML = `<button type="button" class="linklike" id="sign-out">Sign out</button>`;
+  li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}dashboard.html"${current("dashboard.html") ? ' aria-current="page"' : ""}>My account</a></li>`);
   const c = await getClient();
   document.getElementById("sign-out").addEventListener("click", async () => {
     await c.auth.signOut(); location.href = `${ROOT}index.html`;

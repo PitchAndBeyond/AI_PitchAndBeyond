@@ -292,3 +292,36 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .matches li{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);padding:.75rem 0;border-bottom:1px solid var(--border)}
 .matches li span{display:block;font-size:.9rem}
 @media print{.site-header,.site-footer{display:none}}
+
+/* ---------- VIP Club / Beyond Network ---------- */
+.tags{display:flex;flex-wrap:wrap;gap:.5rem}
+.tag{position:relative;display:inline-flex}
+.tag input{position:absolute;opacity:0;width:1px;height:1px}
+.tag span{display:inline-flex;align-items:center;min-height:40px;padding:.4rem .85rem;border:1px solid var(--border);border-radius:99px;color:var(--text-2);font-size:.92rem;cursor:pointer;user-select:none}
+.tag input:checked + span{border-color:var(--gold);color:#0A0A0A;background:var(--gold)}
+.tag input:focus-visible + span{outline:2px solid var(--gold);outline-offset:3px}
+.tag span:hover{border-color:var(--gold-2);color:var(--text)}
+.tag input:checked + span:hover{color:#0A0A0A}
+.members{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:var(--s3);margin:var(--s2) 0}
+.member{background:var(--card);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+.member__head{display:flex;align-items:center;gap:.85rem}
+.avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:50%;border:1px solid var(--gold-2);color:var(--gold);font:600 1.1rem/1 var(--serif);letter-spacing:.02em}
+.member__name{font-size:1.2rem;margin:0}
+.member__label{margin:0 0 .35rem;color:var(--text-2);font-size:.85rem}
+.member__note{margin:0;color:var(--text-2);font-size:.95rem;overflow-wrap:anywhere}
+.member__why{margin:0;color:var(--gold-2);font-size:.9rem}
+.member__cta{margin-top:auto;align-self:flex-start}
+.taglist{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.35rem}
+.taglist li{border:1px solid var(--border);border-radius:99px;padding:.15rem .6rem;font-size:.85rem;color:var(--text-2)}
+.taglist--gold li{border-color:var(--gold-2);color:var(--text)}
+.net-filters{display:grid;gap:var(--s2);max-width:46rem;margin-bottom:var(--s2)}
+.net-filters details{border:1px solid var(--border);border-radius:var(--r-sm);padding:.6rem .85rem}
+.net-filters summary{cursor:pointer;color:var(--text)}
+.net-filters details .tags{margin-top:.75rem}
+.pager{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-top:var(--s2)}
+.empty{border:1px dashed var(--border);border-radius:var(--r-md);padding:var(--s3)}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));gap:var(--s4);margin-top:var(--s3)}
+.dash-h{font-size:1.5rem;margin-top:var(--s3)}
+.membership-card .ticket__theme{font-size:clamp(1.6rem,3.5vw,2.4rem)}
+.danger-zone{margin-top:var(--s3);border:1px solid var(--border);border-radius:var(--r-sm);padding:.75rem 1rem}
+.danger-zone summary{cursor:pointer;color:var(--danger)}

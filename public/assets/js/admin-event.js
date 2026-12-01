@@ -116,6 +116,13 @@ async function renderStaff(){
 if (c && await loadEvent()) {
   $("admin-status").hidden = true; $("app").hidden = false;
   fillDetails();
+  $("vip-exclusive").checked = !!ev.vip_exclusive;
+  $("vip-exclusive").addEventListener("change", async e => {
+    const { error } = await c.rpc("admin_set_event_vip_exclusive", { p_event: ev.id, p_exclusive: e.target.checked });
+    const m = $("vip-msg"); m.hidden = false; m.dataset.kind = error ? "error" : "ok";
+    m.textContent = error ? error.message : (e.target.checked ? "Marked as a VIP networking event." : "No longer marked as VIP-only.");
+    if (error) e.target.checked = !e.target.checked;
+  });
   await Promise.all([renderOverview(), renderAttendees(), renderStaff()]);
 
   $("details-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;

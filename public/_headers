@@ -22,3 +22,11 @@
   Referrer-Policy: no-referrer
 /checkout-cancel.html
   X-Robots-Tag: noindex
+/dashboard.html
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+/network.html
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
