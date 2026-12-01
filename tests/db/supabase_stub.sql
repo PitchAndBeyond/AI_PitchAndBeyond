@@ -7,3 +7,8 @@ grant usage on schema public, auth to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to anon, authenticated;
 alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
+-- Mirrors Supabase's auth.jwt(): the request's JWT claims (tests set request.jwt.claims = '{"aal":"aal2"}').
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claim', true), ''),
+                  nullif(current_setting('request.jwt.claims', true), ''))::jsonb $$;
+grant execute on function auth.jwt() to anon, authenticated;
