@@ -58,7 +58,8 @@ do $$ begin
   assert is_admin(), 'T5a admin recognised';
   begin insert into user_roles(user_id,role) values ('00000000-0000-0000-0000-00000000000b','admin');
         raise exception 'T5b admin granted admin'; exception when others then if sqlerrm like 'T5b%' then raise; end if; end;
-  insert into user_roles(user_id,role,city_id) select '00000000-0000-0000-0000-00000000000b','event_staff',id from cities where slug='boston';
+  insert into user_roles(user_id,role,city_id,event_id) select '00000000-0000-0000-0000-00000000000b','event_staff',c.id,e.id
+    from cities c join events e on e.city_id = c.id where c.slug='boston' and e.slug='2027-01-ai-beyond-the-hype';
 end $$;
 reset role; reset request.jwt.claims;
 do $$ begin assert (select count(*) from audit_logs where entity='user_roles')>=3, 'T5c role changes audited'; end $$;
