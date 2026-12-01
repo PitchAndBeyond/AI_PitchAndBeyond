@@ -9,6 +9,70 @@ No payments are taken at this stage.
 
 **Time needed:** about 2 hours, plus waiting for DNS (usually minutes, up to 72 hours).
 
+## Production status (checked 1 December 2026)
+
+Project: `https://dattdlihrzfntmuqtjgx.supabase.co` · Website: `https://ai-pitchandbeyond.pages.dev`
+
+Run `node scripts/check-production.mjs` at any time to re-check this list (read-only; it prints what to fix).
+
+| | Item | How it was verified |
+|---|---|---|
+| ✅ Done | Supabase project, GitHub integration, migrations 01–14, initial business data (21 events, 132 agenda items, prices, settings) | Read live with the public key |
+| ✅ Done | Row Level Security: 15 private tables return nothing to visitors; tickets and private functions refused | Read live with the public key |
+| ✅ Done | All 12 Edge Functions deployed; public ones accept calls without a login; `admin-invite-staff` requires sign-in | Live requests (a bot-trap request that stores nothing) |
+| ✅ Done | Cloudflare Pages site with security headers (CSP, HSTS, frame/sniff protection, no-referrer ticket page) | Live response headers |
+| ✅ Done in the repository | Website connected to the project (URL + publishable key), canonical/sitemap on the pages.dev address, supabase-js served from the site itself | Real browser on the live origin against the live database (`tests/browser/production.test.mjs`): events, prices, agenda and social links load from Supabase. **Goes live when the pull request is merged.** |
+| ✅ Done | Event registration in waitlist mode; payments code test-mode only | Live data: every event `waitlist`; live keys are refused in code |
+| ❌ To do | `ALLOWED_ORIGINS` secret not set: **every form fails in the browser** (blocked by CORS) | Live CORS check + real browser |
+| ❌ To do | `EMAIL_CRON_SECRET` not set (and Resend not configured): no emails can be sent | Live check |
+| ⚠️ To do | Public sign-ups are enabled in Auth | Live Auth settings |
+| ❓ Not verifiable from outside | Auth Site URL / Redirect URLs, MFA (TOTP) setting, first super admin, Stripe and Resend secrets, scheduled jobs | Only visible in your dashboards |
+
+The checklist **"What's left for you"** at the end of this section is the short version of the steps below.
+
+### What's left for you (in order)
+
+1. **Merge the pull request** (github.com → Pull requests → the open PR → *Merge pull request* → *Confirm merge*).
+   Cloudflare redeploys the website from `main` automatically (1–2 minutes). No database changes are in it.
+   *Check:* `https://ai-pitchandbeyond.pages.dev/login.html` shows the sign-in form (not "isn't connected yet").
+2. **Edge Function secrets** — Supabase → **Edge Functions → Secrets → Add new secret** (one per row):
+
+   | Name | Value |
+   |---|---|
+   | `ALLOWED_ORIGINS` | `https://ai-pitchandbeyond.pages.dev` |
+   | `SITE_URL` | `https://ai-pitchandbeyond.pages.dev` |
+   | `EMAIL_CRON_SECRET` | a long random string from your password manager's generator (64 characters, letters + digits). Keep a copy for step 5 |
+
+   *Check:* the website's contact form shows "Thanks. Your message has been sent…" (then delete the test message in
+   Table Editor → `contact_messages` if you like), or `node scripts/check-production.mjs` shows no FAIL for CORS.
+3. **Auth settings** — Supabase → **Authentication → URL Configuration**:
+   - **Site URL:** `https://ai-pitchandbeyond.pages.dev`
+   - **Redirect URLs → Add URL:** `https://ai-pitchandbeyond.pages.dev/login.html` and `https://ai-pitchandbeyond.pages.dev/login`
+
+   Then **Authentication → Sign In / Providers → Email**: turn **off** *Allow new users to sign up*; and
+   **Authentication → Multi-Factor** (or *MFA*): **TOTP / Authenticator app** enabled.
+   *Check:* `node scripts/check-production.mjs` no longer warns about sign-ups.
+4. **First super administrator** — **Authentication → Users → Add user → Create new user**: your email, a strong
+   password, tick **Auto Confirm User**. Then **SQL Editor → New query**:
+   `select public.bootstrap_super_admin('your@email');` → **Run**.
+   *Check:* sign in at `/login.html`, scan the QR code with an authenticator app, enter the code, and you land on
+   the admin dashboard with six tabs.
+5. **Email (Resend)** — needs a domain you own: Resend can't send from `pages.dev`. Until you have one, forms work but
+   confirmation emails stay queued (Table Editor → `email_outbox`, status `pending`). When you have a domain:
+   Resend → **Domains → Add Domain** → add its DNS records (step 5 below) → **API Keys → Create API Key**; then add
+   the secrets `RESEND_API_KEY`, `EMAIL_FROM` (e.g. `AI Pitch & Beyond <hello@yourdomain.com>`) and `EMAIL_REPLY_TO`.
+   Then **Database → Extensions**: enable `pg_cron` and `pg_net`; **SQL Editor**: run
+   `select vault.create_secret('THE-EMAIL_CRON_SECRET-VALUE', 'email_cron_secret');` once, then paste and run all of
+   `supabase/scheduled-jobs.sql`.
+   *Check:* `select jobname, active from cron.job;` lists 4 jobs; after a form submission, Table Editor →
+   `email_outbox` shows `sent`.
+6. **Stripe (test mode, optional now)** — only needed before ticket sales open; registration stays in waitlist mode
+   until an admin opens sales. Follow SETUP.md §6: test secret key → secret `STRIPE_SECRET_KEY`; webhook endpoint
+   `https://dattdlihrzfntmuqtjgx.supabase.co/functions/v1/stripe-webhook` with the five events → secret
+   `STRIPE_WEBHOOK_SECRET`. *Check:* Stripe → Webhooks → your endpoint → after a test purchase, deliveries show `200`.
+
+---
+
 Write things down as you go. You'll need these values later:
 
 | Value | You get it in step |
@@ -177,6 +241,10 @@ the dashboard under **Edge Functions**: you should see `join-waitlist`, `submit-
 The payment functions answer "Payments aren't set up yet" until step 14 is done.
 
 ## Step 8. Connect the website to Supabase and publish it on Cloudflare Pages
+
+> **Done for `ai-pitchandbeyond.pages.dev`** (1 December 2026): `site.config.js` holds the project URL and publishable
+> key, and the pages point at the pages.dev address. Only repeat 8.2 (`scripts/set-domain.sh yourdomain.com`) when
+> you add a custom domain.
 
 1. Edit `public/config/site.config.js` (on github.com you can click the file, then the pencil icon):
    ```js
