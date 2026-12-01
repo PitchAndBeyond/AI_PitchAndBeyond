@@ -10,18 +10,29 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   `assets/js/util.js` (`esc()` for ALL dynamic HTML), `assets/js/data.js` and `assets/js/supabase.js`.
 - Preview mode must keep working: with no Supabase config, pages render from fallback data and forms show a clear
   "not connected yet" message.
+- Forms use `assets/js/forms.js` via data attributes (`data-fn`, `data-success`, `data-events`, `data-list`, `data-min`).
+- CSP is `style-src 'self'`: no inline `style="…"` attributes. Use classes in main.css.
 
 ## Database
 - One new migration file per change in `supabase/migrations/`. Never edit an applied migration.
 - UUID PKs, `timestamptz`, money as integer cents. RLS enabled on every table.
 - Every new table gets negative tests in `tests/db/` (anon, standard user, wrong city manager).
 - Run tests after every migration: start a local Postgres, then
-  `PGHOST=/tmp PGPORT=5499 PGUSER=postgres bash scripts/test-db.sh`.
+  `PGHOST=/tmp PGPORT=5499 PGUSER=postgres scripts/test-db.sh`.
+  `security.test.sql` runs first (it checks fresh-database counts); new test files are `tests/db/NN_name.test.sql`.
+- Privileged permissions require MFA: `is_admin()` / `manages_city()` need `auth.jwt()->>'aal' = 'aal2'`.
+  Tests simulate it with `set request.jwt.claims = '{"aal":"aal2"}'`.
+- Status changes go through `admin_set_status()` (allow-list + audit log). Don't add UPDATE policies for status.
 
 ## Edge Functions (`supabase/functions/`)
 - Writes from public forms go through Edge Functions using `_shared/http.ts`: CORS allow-list, honeypot,
   `rate_limit_hit`, optional Turnstile, server-side validation.
 - Never trust prices, roles, user IDs or status values from the browser.
+- New public forms: add `<name>/handler.ts` exporting a `FormSpec` (see `_shared/form.ts`) and a 3-line `index.ts`;
+  keep allowed values in `_shared/options.ts` in sync with the migration's CHECK constraints and the HTML options.
+- Emails: queue with `queueEmail()` (unique dedupe key); add the template to `_shared/email-templates.ts` AND the
+  `email_outbox.template` CHECK list (new migration).
+- Test: `scripts/test-functions.sh` (Deno) and `scripts/test-browser.sh` (Playwright).
 
 ## Secrets
 - Only in Supabase secrets / `.env` (gitignored). Never in `public/`.

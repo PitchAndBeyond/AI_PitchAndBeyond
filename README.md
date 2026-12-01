@@ -1,14 +1,16 @@
 # AI Pitch & Beyond
 
 Website and event platform for AI Pitch & Beyond — Boston, launching January 2027.
-Static HTML/CSS/vanilla JS frontend (no build step) + Supabase (Postgres, Auth, RLS, Edge Functions) + Stripe + Resend.
+Static HTML/CSS/vanilla JS frontend (no build step) + Supabase (Postgres, Auth, RLS, Edge Functions) + Resend. Stripe comes in the payments stage.
+
+**Go live:** [SETUP.md](SETUP.md) (overview, preview, settings, tests) → [DEPLOYMENT.md](DEPLOYMENT.md) (step-by-step).
 
 ## Preview it right now (no accounts needed)
 ```bash
 cd public && python3 -m http.server 8080
 # open http://localhost:8080
 ```
-With `supabase.url` empty in `public/config/site.config.js`, the site runs in **preview mode**: it shows the 2027 calendar from built-in data. Forms show a "not connected yet" message until Supabase is configured.
+With `supabase.url` empty in `public/config/site.config.js`, the site runs in **preview mode**: it shows the 2027 calendar and standard agenda from built-in data. Forms show a "not connected yet" message until Supabase is configured.
 
 ## Repository layout
 | Path | What it is | Deployed? |
@@ -17,45 +19,76 @@ With `supabase.url` empty in `public/config/site.config.js`, the site runs in **
 | `public/config/site.config.js` | Brand, social links, public Supabase key, feature flags | Yes (non-secret) |
 | `supabase/migrations/` | Database schema + Row Level Security | No |
 | `supabase/seed.sql` | Boston, 2027 events, Founding Season prices, social links | No |
-| `supabase/functions/` | Server-side code (waitlist, later Stripe/email) | No (deployed to Supabase) |
-| `tests/db/` | Database security tests | No |
-| `scripts/test-db.sh` | Runs migrations + seed + tests on a local Postgres | No |
+| `supabase/functions/` | Server-side code: form handlers + `send-emails` (shared code in `_shared/`) | No (deployed to Supabase) |
+| `tests/db/`, `tests/functions/`, `tests/browser/` | Database, Edge Function and browser tests | No |
+| `scripts/` | Test runners, `set-domain.sh` | No |
 
 ## Build progress
 
-### Stage 1 — Foundation ✅ (this delivery)
+Legend: **Completed, tested** = automated tests ran and passed in the build environment ·
+**Requires deployed Supabase** / **Requires external account** = can't be tested until your accounts exist.
+
+### Stage 1 — Foundation ✅
 | Item | Status |
 |---|---|
-| Repo structure, `.gitignore`, `.env.example` | Completed |
+| Repo structure, `.gitignore`, `.env.example` | Completed (the two files were missing from the Stage 1 upload; added in the launch stage) |
 | Design system (black/gold, a11y focus, reduced motion, mobile-first) | Completed |
-| Shared header/nav (mobile menu, account + admin link) and footer (social, legal, auto year) | Completed |
-| Homepage: hero, upcoming event "ticket", pillars, VIP, waitlist, partners invite | Completed |
-| Events page: next event + 2027 calendar with type filter | Completed |
-| Preview mode (works with no backend) | Completed, tested (syntax + data) |
-| Core DB schema: cities, profiles, roles, events, agendas, ticket types, waitlist, consent, settings, audit log, rate limits | Completed, **tested on Postgres 16** |
-| RLS policies + privilege-escalation guard + city-manager scoping | Completed, **tested (9 negative-test groups pass)** |
-| DB rule: ticket sales can't open without date + venue + venue permission + capacity | Completed, tested |
-| Secure first-super-admin bootstrap | Completed, tested |
-| Seed: Boston, 21 events, Jan–Mar pricing in cents, agendas, official social URLs | Completed, tested |
-| `join-waitlist` Edge Function (CORS allow-list, honeypot, rate limit, optional Turnstile) | Completed — **requires deployed Supabase to test** |
-| Security headers / CSP (`public/_headers`), robots.txt | Completed — verify after deploy |
+| Shared header/nav and footer | Completed, tested (browser checks) |
+| Homepage, Events page with 2027 calendar | Completed, tested (browser checks) |
+| Preview mode (works with no backend) | Completed, tested (browser checks) |
+| Core DB schema, RLS, privilege-escalation guard, city scoping, bootstrap | Completed, tested (Postgres 16) |
+| Ticket sales can't open without date + venue + venue permission + capacity | Completed, tested |
+| Seed: Boston, 21 events, Jan–Mar pricing in cents, agendas, social URLs | Completed, tested |
+| Security headers / CSP (`public/_headers`) | Completed, CSP tested in browser; **verify headers after deploy** |
 
-### Stage 2 — Accounts & applications (next)
-Login/register/reset pages, dashboard, profile, Pitch Your Startup + investor applications, admin dashboard v1 (events, waitlist CSV, application review), email outbox + Resend, legal page templates, pitch/vip/media/partners/about/contact pages.
+### Launch stage — waitlist-only public site ✅ (this delivery; replaces the original Stage 2)
+| Item | Status |
+|---|---|
+| Pages: pitch, investors, vip, media, partners, about, contact, event (`?e=slug` + agenda) | Completed, tested (browser checks: no errors under CSP, one h1, metadata, no broken links, 375px layout) |
+| Startup application (spec §16 fields + statuses, no payment, starts `submitted`) | Completed, tested (DB + function + browser) — **requires deployed Supabase** for end-to-end |
+| Investor interest (spec §17, no accreditation claims) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
+| Partnership inquiry (spec §24) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
+| Contact form | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
+| VIP founding member list (interest only, no trial) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
+| Waitlist gets a status; confirmation email queued | Completed, tested (DB + function) |
+| RLS + negative tests for every new table (anon, user, wrong-city manager, manager, admin) | Completed, tested (Postgres 16) |
+| `admin_set_status()`: server-side status allow-list + `audit_logs` entry | Completed, tested (Postgres 16) |
+| MFA (aal2) required by the database for all admin / city-manager permissions | Completed, tested (Postgres 16, simulated JWT claims) — **requires deployed Supabase** to confirm with real tokens |
+| Profile email/status no longer user-editable (Stage 1 known gap) | Completed, tested (Postgres 16) |
+| `email_outbox` (dedupe key, SKIP LOCKED claiming, exponential retry, permanent-failure stop) | Completed, tested (Postgres 16) |
+| `send-emails` worker (Resend, Idempotency-Key, plain text + branded HTML) | Completed, tested with fake Resend — **requires external account** (Resend) + deployed Supabase |
+| Confirmation emails: waitlist, startup application, investor interest, partner inquiry | Completed, tested (templates + queueing) — **requires external account** |
+| Every-minute email schedule (pg_cron + pg_net + Vault) | Documented (DEPLOYMENT.md step 11) — **requires deployed Supabase** |
+| Legal templates: privacy, terms, refunds, membership-terms, community-guidelines, presenter-terms, accessibility | Completed (each shows "Template, requires legal review before launch") — **requires legal review** |
+| `login.html`: email/password, TOTP enrolment/verification, password reset | Completed, tested with a stand-in Supabase client — **requires deployed Supabase** |
+| `admin/index.html`: 6 tabs, search, status filter, audited status change, CSV export | Completed, tested with a stand-in Supabase client — **requires deployed Supabase** |
+| SEO: sitemap.xml, titles/descriptions/canonical/OG per page, noindex on admin + login | Completed, tested (browser checks) |
+| SETUP.md, DEPLOYMENT.md | Completed |
+| Optional Cloudflare Turnstile on all forms | Completed (off until keys are set) — **requires external account** |
 
-### Stage 3 — Payments
-Ticket reservations with row-locking (no overselling), Stripe Checkout, webhook (signature, idempotency, out-of-order), QR tickets, check-in, refunds, presenter payment invitations.
+### Later stages (not built)
+- **Payments:** ticket reservations with row-locking, Stripe Checkout, webhooks, QR tickets, check-in, refunds, presenter payment invitations.
+- **VIP Club:** no-card 90-day trial, $5/mo subscription, Customer Portal, directory, introductions.
+- **Accounts:** register page, member dashboard, profile, tickets, applications, settings.
+- **Ops:** multi-city admin, admin-managed media library, user/role management UI, Cookie and Analytics Notice page, CI workflow, ADMIN_GUIDE, SECURITY, COSTS, LAUNCH_CHECKLIST.
 
-### Stage 4 — VIP Club
-No-card 90-day trial with one-per-account eligibility, $5/mo Stripe subscription, Customer Portal, private directory, introduction requests with limits/blocking/reporting.
+## Testing
 
-### Stage 5 — Docs & launch
-SETUP, DEPLOYMENT, ADMIN_GUIDE, SECURITY, COSTS, LAUNCH_CHECKLIST, scheduled jobs, CI workflow.
+| Command | What it runs |
+|---|---|
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` on a throwaway Postgres database |
+| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (21 tests) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (289) + connected-mode checks with a stand-in Supabase client (43) |
+
+See SETUP.md §4 for installation and what each suite can and can't prove.
 
 ## Requires external configuration
 Supabase project, Cloudflare Pages, domain, Stripe (test mode first), Resend + DNS, optional Cloudflare Turnstile.
 
-## Known gaps in Stage 1
-- No visual screenshot review was possible in the build environment; check the pages in a browser.
-- Profile email column is user-editable at the table level; Stage 2 restricts it with column grants (email changes go through Supabase Auth).
-- Links in the nav to pages built in later stages currently 404.
+## Known gaps
+- Legal pages are templates with [bracketed] placeholders. They need a lawyer's review before launch.
+- Nothing has run against a real Supabase project, Resend or Cloudflare yet. Follow DEPLOYMENT.md step 13 after deploying.
+- Admin role management has no UI yet: grant extra admins with the SQL in DEPLOYMENT.md step 10.
+- The admin dashboard loads up to 5,000 rows per tab and searches in the browser. That's fine at launch scale; add server-side paging later.
+- Screenshots were reviewed at desktop and phone widths in headless Chromium. Check the live site on a real phone too.
+- No automated accessibility audit (e.g. axe) has been run. Keyboard, focus, headings and labels were checked by tests.

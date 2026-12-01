@@ -290,3 +290,32 @@ Deno.test("Resend status classification", () => {
   assertEquals([200, 201, 400, 401, 403, 409, 422, 429, 500, 503].map(classify),
     ["sent", "sent", "permanent", "permanent", "permanent", "retry", "permanent", "retry", "retry", "retry"]);
 });
+
+// ---------- consistency: server allow-lists ↔ database CHECKs ↔ HTML form options ----------
+Deno.test("Allowed values match the migration CHECKs and the HTML forms", async () => {
+  const O = await import("../../supabase/functions/_shared/options.ts");
+  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000002_launch_forms.sql", import.meta.url));
+  const core = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000001_core.sql", import.meta.url));
+  const quoted = (list: readonly string[]) => list.map(v => `'${v}'`).join(",");
+  for (const [name, list] of Object.entries(O)) {
+    const src = name === "WAITLIST_CATEGORIES" ? core : sql;
+    assertStringIncludes(src, quoted(list as readonly string[]), `${name} not identical in migration`);
+  }
+  const html = (f: string) => Deno.readTextFile(new URL(`../../public/${f}`, import.meta.url));
+  const values = (h: string, name: string) => {
+    const sel = h.match(new RegExp(`<select[^>]*name="${name}"[^>]*>([\\s\\S]*?)</select>`))?.[1] ?? "";
+    const opts = [...sel.matchAll(/<option value="([^"]*)"/g)].map(m => m[1]).filter(Boolean);
+    const boxes = [...h.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, "g"))].map(m => m[1]);
+    return [...opts, ...boxes];
+  };
+  const cases: [string, string, readonly string[]][] = [
+    ["pitch.html", "stage", O.STAGES], ["pitch.html", "looking_for", O.LOOKING_FOR],
+    ["investors.html", "category", O.INVESTOR_CATEGORIES], ["investors.html", "preferred_stages", O.STAGES],
+    ["partners.html", "partnership_interest", O.PARTNER_INTERESTS], ["partners.html", "contributions", O.CONTRIBUTIONS],
+    ["contact.html", "topic", O.CONTACT_TOPICS], ["index.html", "category", O.WAITLIST_CATEGORIES],
+  ];
+  for (const [file, field, allowed] of cases) {
+    const v = values(await html(file), field);
+    assertEquals([...v].sort(), [...allowed].sort(), `${file} ${field}`);
+  }
+});
