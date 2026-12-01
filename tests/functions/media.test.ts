@@ -45,7 +45,7 @@ Deno.test("latest-video: newest full-length video from the long-form feed, cache
   assertEquals([r.body.video_id, r.body.source], ["iFRvtWEwZfY", "auto"]);
   assertEquals(r.calls[1], ["media_save_latest", { p_video_id: "iFRvtWEwZfY", p_title: "Can AI Grade Better Than Teachers? | Jack Tran & GraideMind",
     p_published_at: "2026-11-30T16:45:23+00:00", p_channel_id: CH }]);
-  assertEquals(r.headers.get("access-control-allow-origin"), "https://aipitch.test");
+  assertEquals(r.headers.get("access-control-allow-origin"), "*");
   assertEquals(r.fetched.every(u => u.startsWith("https://www.youtube.com/")), true);
 });
 
@@ -85,4 +85,18 @@ Deno.test("latest-video: manual mode always shows the admin's video; channel res
   const h = await run({ config: { channel_id: null, channel_handle: "@ai.businessmindset" },
     routes: { "/@ai.businessmindset": ok(`<html>"externalId":"${CH}"</html>`), "playlist_id=UULF": ok(LONG) } });
   assertEquals([h.body.video_id, h.calls[1][1].p_channel_id], ["iFRvtWEwZfY", CH]);
+});
+
+Deno.test("latest-video: readable from the browser even when ALLOWED_ORIGINS is not set (the production bug)", async () => {
+  const saved = Deno.env.get("ALLOWED_ORIGINS");
+  Deno.env.delete("ALLOWED_ORIGINS");
+  try {
+    const pre = await latestVideoHandler({ db: () => ({ rpc: () => Promise.resolve({ data: null, error: null }) }), fetch, now: Date.now })(
+      new Request("https://fn.test/latest-video", { method: "OPTIONS", headers: { origin: "https://ai-pitchandbeyond.pages.dev",
+        "access-control-request-method": "POST", "access-control-request-headers": "authorization,apikey,content-type,x-client-info" } }));
+    assertEquals(pre.headers.get("access-control-allow-origin"), "*");
+    assertEquals(/apikey/.test(pre.headers.get("access-control-allow-headers") ?? ""), true);
+    const r = await run({ cache: { video_id: "iFRvtWEwZfY", title: "T", checked_at: new Date(NOW).toISOString() } });
+    assertEquals([r.headers.get("access-control-allow-origin"), r.body.video_id], ["*", "iFRvtWEwZfY"]);
+  } finally { if (saved) Deno.env.set("ALLOWED_ORIGINS", saved); }
 });

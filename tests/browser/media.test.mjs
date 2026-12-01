@@ -84,7 +84,7 @@ for (const width of [320, 390, 768, 1280]) {
   const heads = await page.locator("main h2").allInnerTexts();
   ok(heads[0] === "Latest Interview" && heads[1] === "Follow Us", `media-${width}`, `section order: ${heads}`);
   const src = await page.getAttribute(".video iframe", "src");
-  ok(src === "https://www.youtube-nocookie.com/embed/iFRvtWEwZfY?rel=0" && !/autoplay/.test(src), `media-${width}`, `embed src ${src}`);
+  ok(src === "https://www.youtube-nocookie.com/embed/iFRvtWEwZfY?rel=0&playsinline=1" && !/autoplay/.test(src), `media-${width}`, `embed src ${src}`);
   ok(await page.getAttribute(".video iframe", "allow").then(a => !/autoplay/.test(a)), `media-${width}`, "autoplay permission granted");
   ok(await page.locator(".video__title").innerText() === LATEST.title, `media-${width}`, "video title");
   const box = await page.locator(".video").boundingBox();
@@ -125,14 +125,22 @@ for (const width of [320, 390, 768, 1280]) {
 }
 {
   const { page, ctx, errors } = await open("media.html", { tables: settings(), fnError: { "latest-video": "down" } });
-  const t = await page.locator("#latest-video").innerText();
-  ok(await page.locator(".video").count() === 0 && /can't be shown here right now/.test(t) && await page.locator('#latest-video a[href="https://www.youtube.com/@ai.businessmindset"]').count() === 1, "media-none", t);
+  // nothing in the database and the function unreachable: the built-in default video (site.config.js) is shown
+  ok(/embed\/iFRvtWEwZfY/.test(await page.getAttribute(".video iframe", "src") || ""), "media-none", "default video");
+  ok(!/can't be shown here/.test(await page.locator("#latest-video").innerText()), "media-none", "error message shown");
   ok(errors.filter(e => !/Failed to load resource/.test(e)).length === 0, "media-none", errors.join(" | "));
   await ctx.close();
 }
 {
   const { page, ctx, calls } = await open("media.html", { tables: settings({ mode: "manual", fallback_video_id: "sa6hGksnxlU", fallback_title: "Pinned" }, { ...LATEST, checked_at: NOWISO() }) });
   ok(/embed\/sa6hGksnxlU/.test(await page.getAttribute(".video iframe", "src")) && !calls().some(c => c[0] === "fn"), "media-manual", "manual video without a function call");
+  await ctx.close();
+}
+
+{ // the production bug: the function call is blocked (CORS) and nothing is cached → still a video, never the error
+  const { page, ctx } = await open("media.html", { tables: settings({ fallback_video_id: "iFRvtWEwZfY", fallback_title: "Can AI Grade Better Than Teachers?" }, {}),
+    fnError: { "latest-video": "Failed to send a request to the Edge Function" } }, { width: 390, height: 844 });
+  ok(/embed\/iFRvtWEwZfY/.test(await page.getAttribute(".video iframe", "src") || "") && /Can AI Grade Better/.test(await page.locator(".video__title").innerText()), "media-cors", "default video while the function is blocked");
   await ctx.close();
 }
 

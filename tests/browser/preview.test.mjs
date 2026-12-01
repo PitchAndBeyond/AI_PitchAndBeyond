@@ -43,6 +43,8 @@ const ok = (cond, page, msg) => { checks++; if (!cond) fail(page, msg); };
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
+// The YouTube player is a third-party page: replace it with a stand-in so these checks never depend on YouTube.
+await ctx.route("https://www.youtube-nocookie.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>YouTube player stand-in</title>" }));
 const linkTargets = new Set();
 
 for (const p of pages) {

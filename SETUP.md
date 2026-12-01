@@ -385,5 +385,10 @@ A new video appears on the page within about an hour of publishing.
   reached and no video has been found yet. Saving makes the page check YouTube again on its next visit.
 - The player uses YouTube's privacy-enhanced mode (`youtube-nocookie.com`), never autoplays, and links to YouTube
   underneath in case it can't load.
-- The function is public (read-only) and uses the same `ALLOWED_ORIGINS` secret as the forms; until that secret is set,
-  the page still shows the last video found or the fallback video.
+- The function is public and read-only (it returns only a public video ID and title), so any website may read it: it
+  does **not** need the `ALLOWED_ORIGINS` secret. (Before this fix it did, and with that secret unset every browser
+  request was blocked, which is why the page said "The latest interview can't be shown here right now".)
+- The last video found is stored and shown straight away on every visit; the default video (the latest full-length
+  interview on 1 December 2026, set by migration 23) is shown if nothing has been found yet.
+- To pin a specific video: **Admin → Media** → *Always the fallback video below* → paste the YouTube link → **Save**.
+  To go back to automatic: choose *Newest full-length video from the channel* → **Save**.
