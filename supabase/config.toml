@@ -1,8 +1,16 @@
+# Supabase project configuration.
+# How the GitHub integration uses this file on the production branch (main):
+#   - supabase/migrations/*.sql are applied to the production database (only ones not applied before).
+#   - Every [functions.NAME] listed below is deployed as an Edge Function (with its verify_jwt setting).
+#   - Everything else here ([auth], site_url, redirect URLs, …) is for LOCAL development only and is NOT applied
+#     to production (there is deliberately no [remotes.production] block). Set production Auth URLs in the
+#     dashboard: Authentication → URL Configuration (see DEPLOYMENT.md step 9).
+#   - seed.sql is NOT run on production. Real business data is in migration 20261201000014_initial_business_data.sql.
 project_id = "ai-pitch-and-beyond"
 
 [auth]
 site_url = "http://localhost:8080"
-additional_redirect_urls = ["http://localhost:8080/reset-password.html"]
+additional_redirect_urls = ["http://localhost:8080/login.html"]
 enable_signup = true
 
 [auth.email]

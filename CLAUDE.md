@@ -31,6 +31,14 @@ If the spec conflicts with these conventions, these conventions win; ask the own
 - Door staff (`event_staff`) are per event with an expiry and MFA; they use `staff_*`/`check_in_ticket()` only and
   must never receive email addresses. `manages_city()` = admins + city managers only.
 - Concurrency tests use `dblink` (test database only).
+- Production deploys come from the Supabase GitHub integration on `main`: migrations + functions listed in
+  `config.toml` only. `seed.sql` and `config.toml [auth]` are NOT applied to production. Real data that production
+  needs goes in an idempotent migration (see `20261201000014_initial_business_data.sql`), never only in seed.sql.
+- The test stub mirrors Supabase default privileges (anon/authenticated/service_role get EXECUTE on every new
+  function): revoke EXECUTE from `anon, authenticated` explicitly for anything private, and grant `service_role`
+  explicitly for Edge-Function-only functions. `tests/db/96_security_review.test.sql` keeps reviewed allow-lists of
+  write policies and user-callable SECURITY DEFINER functions: update them deliberately when adding one.
+- Events, ticket types and agendas are written by admins only (`is_admin()`); city managers read their city.
 
 ## Edge Functions (`supabase/functions/`)
 - Writes from public forms go through Edge Functions using `_shared/http.ts`: CORS allow-list, honeypot,
@@ -55,6 +63,7 @@ If the spec conflicts with these conventions, these conventions win; ask the own
 
 ## Content
 - Never invent dates, venues, sponsors, attendees, presenters, testimonials or stats. TBD stays TBD.
+- No placeholder contact details on the site: the contact email is empty until configured (`isRealEmail()`).
 
 ## Honesty
 - Never say something is tested unless the test was actually run.

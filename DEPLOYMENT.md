@@ -21,19 +21,9 @@ Write things down as you go. You'll need these values later:
 
 ---
 
-## Step 1. Put the code on GitHub's main branch
+## Step 1. Create the Supabase project (skip if you already have one)
 
-The code is already in your GitHub repository on the branch `claude/vigilant-johnson-rsui9d`.
-
-1. Open the repository on github.com.
-2. Click **Pull requests → New pull request**. Set **base: main** and **compare: claude/vigilant-johnson-rsui9d**.
-3. Click **Create pull request**, review the changes, then click **Merge pull request → Confirm merge**.
-
-Cloudflare will publish whatever is on `main`.
-
-## Step 2. Create the Supabase project
-
-1. Go to <https://supabase.com> and sign up (free plan is fine to start).
+1. Go to <https://supabase.com> and sign up. The **Free** plan is enough for everything in this guide.
 2. Click **New project**.
    - **Name:** `ai-pitch-and-beyond`
    - **Database password:** click **Generate a password** and save it in your password manager.
@@ -44,28 +34,76 @@ Cloudflare will publish whatever is on `main`.
    - The **publishable** key (it may be labelled *anon public*). This one is safe to put on the website.
    - **Do not copy the secret / service_role key anywhere.**
 
-## Step 3. Install the Supabase command-line tool and link the project
+## Step 2. Check the GitHub integration
 
-You need Node.js (<https://nodejs.org>, choose the LTS version). Then, in a terminal inside the project folder:
+The database is deployed by Supabase's GitHub integration: whenever something is merged or pushed to `main`, Supabase
+applies any **new** files in `supabase/migrations/` to your production database and deploys the Edge Functions listed
+in `supabase/config.toml`. This works on the **Free plan**; only "preview branches" for pull requests need a paid plan,
+and you don't need them.
 
-```bash
-npx supabase login                                   # opens your browser to approve
-npx supabase link --project-ref abcd1234             # use YOUR project ref; enter the database password when asked
-```
+In the Supabase dashboard open **Project Settings → Integrations → GitHub** and check:
 
-## Step 4. Create the database tables and load the starting data
+| Setting | Must be |
+|---|---|
+| Repository | your `AI_PitchAndBeyond` repository |
+| Working directory | `.` (a single dot: the folder that contains `supabase/`) |
+| Production branch | `main` |
+| Deploy to production | **On** |
 
-```bash
-npx supabase db push --include-seed
-```
+Leave branching / preview branches **off** (they need the Pro plan).
 
-This runs every file in `supabase/migrations/` in order, then `supabase/seed.sql` (Boston, the 2027 calendar,
-Founding Season prices, social links). Type `Y` when it asks to confirm.
+What the integration does and doesn't do on `main`:
 
-Check it worked: in the Supabase dashboard open **Table Editor**. You should see `events` with 21 rows.
+| Item | On merge to `main` |
+|---|---|
+| `supabase/migrations/*.sql` | **Applied**, in filename order, only those not applied before |
+| Edge Functions listed in `supabase/config.toml` | **Deployed** (all 12) |
+| `supabase/seed.sql` | **Not run.** That's why the real data (Boston, 2027 events, prices, agendas, settings) is in migration `20261201000014_initial_business_data.sql` |
+| `[auth]` settings in `config.toml` | **Not applied** (they're for local development). You set Auth in the dashboard in step 9 |
+| Function secrets (API keys) | **Not deployed.** You set them in step 6 |
 
-> **Alternative without the command line:** open **SQL Editor → New query**, paste the full contents of each file in
-> `supabase/migrations/` **in filename order**, and click **Run** after each one. Then do the same with `supabase/seed.sql`.
+## Step 3. Trigger the first database deployment (merge into `main`)
+
+Right now `main` only contains the very first upload. Everything since then is on the branch
+`claude/vigilant-johnson-rsui9d`. Merging it into `main` is what triggers the first deployment.
+
+1. Open the repository on github.com.
+2. Click **Pull requests → New pull request**. Set **base: `main`** and **compare: `claude/vigilant-johnson-rsui9d`**.
+3. Click **Create pull request**. Read through the summary of changes.
+4. Click **Merge pull request → Confirm merge**.
+
+That's it: the merge is a push to `main`, so Supabase starts applying the 14 migrations and deploying the
+functions. It usually takes a minute or two. Cloudflare (step 8) also publishes from `main`.
+
+## Step 4. Check that it worked
+
+In the Supabase dashboard:
+1. **Database → Migrations**: you should see 14 migrations, from `20261201000001_core` to `20261201000014_initial_business_data`.
+2. **Table Editor → `events`**: 21 rows (the 2027 calendar). `ticket_types`: 9 rows. `cities`: Boston.
+3. **Edge Functions**: 12 functions (listed in step 7).
+
+On GitHub, the merge commit on `main` normally shows a Supabase status check (a tick or a cross). Click it for details.
+
+**If nothing happened** (no migrations listed after a few minutes):
+- Re-check step 2: *Deploy to production* must be on, the working directory `.` and the production branch `main`
+  **before** the merge.
+- Trigger it again by pushing any small change to `main`. For example, on github.com edit `README.md`, add a blank line
+  at the end and click **Commit changes** directly to `main`.
+- Or deploy the same migrations yourself with the free command-line tool (this does exactly what the integration does):
+  ```bash
+  # needs Node.js (https://nodejs.org, LTS). Run inside the project folder.
+  npx supabase login
+  npx supabase link --project-ref abcd1234     # your project ref; enter the database password when asked
+  npx supabase db push                         # applies only migrations that aren't applied yet; type Y to confirm
+  ```
+  Don't use `--include-seed`: the real data already comes from migration 14, and seed.sql is for local testing only.
+
+**If a migration failed:** the dashboard/GitHub check shows which file and why. Nothing after the failed file is
+applied. Fix it in a **new** migration (never edit one that has been applied), merge again, and the integration
+continues from where it stopped.
+
+> The Free plan pauses a project after a period of inactivity and keeps only limited backups. Check the current
+> Free plan limits on supabase.com/pricing before launch, and see "Backups" below.
 
 ## Step 5. Set up Resend for email (and your domain's email records)
 
@@ -95,13 +133,26 @@ first: Cloudflare dashboard → **Add a domain**, then follow the instructions t
 
 ## Step 6. Set the server secrets
 
-Generate a random secret for the email job:
+Generate a random secret for the email job (on a Mac/Linux terminal; or use your password manager's generator for a
+64-character random string):
 ```bash
 openssl rand -hex 32
 ```
 Copy the output; this is your `EMAIL_CRON_SECRET`.
 
-Then set all secrets (replace every value; keep the quotes):
+**In the dashboard (no tools needed):** **Edge Functions → Secrets → Add new secret**, once per name below. Names
+must be exactly as written; values without quotes.
+
+| Name | Value |
+|---|---|
+| `ALLOWED_ORIGINS` | `https://aipitchandbeyond.com,https://www.aipitchandbeyond.com` (your addresses, comma-separated) |
+| `SITE_URL` | `https://aipitchandbeyond.com` |
+| `RESEND_API_KEY` | `re_…` from step 5 |
+| `EMAIL_FROM` | `AI Pitch & Beyond <hello@aipitchandbeyond.com>` (an address on your verified Resend domain) |
+| `EMAIL_REPLY_TO` | where replies should go |
+| `EMAIL_CRON_SECRET` | the random value above |
+
+**Or with the command-line tool** (after `npx supabase login` and `npx supabase link --project-ref abcd1234`):
 ```bash
 npx supabase secrets set \
   ALLOWED_ORIGINS="https://aipitchandbeyond.com,https://www.aipitchandbeyond.com" \
@@ -111,17 +162,15 @@ npx supabase secrets set \
   EMAIL_REPLY_TO="hello@aipitchandbeyond.com" \
   EMAIL_CRON_SECRET="paste-the-random-value"
 ```
-(Or in the dashboard: **Edge Functions → Secrets → Add new secret**, once per line above.)
 
 `ALLOWED_ORIGINS` must list every address the site is served from. Before your domain is connected, also add the
 `https://<project>.pages.dev` address from step 8, then remove it afterwards if you like.
 
-## Step 7. Deploy the Edge Functions
+## Step 7. Check the Edge Functions
 
-```bash
-npx supabase functions deploy --use-api
-```
-This deploys all twelve functions in `supabase/functions/` (`--use-api` means you don't need Docker). Check in
+The GitHub integration already deployed the functions in step 3 (every function listed in `supabase/config.toml`).
+After setting or changing secrets (step 6), nothing needs redeploying: functions read secrets when they run.
+If you ever need to deploy them by hand: `npx supabase functions deploy --use-api` (no Docker needed). Check in
 the dashboard under **Edge Functions**: you should see `join-waitlist`, `submit-startup-application`,
 `submit-investor-interest`, `submit-partner-inquiry`, `submit-contact`, `join-vip-list`, `send-emails`,
 `create-checkout`, `presenter-checkout`, `stripe-webhook`, `resend-tickets` and `admin-invite-staff`.
@@ -132,16 +181,17 @@ The payment functions answer "Payments aren't set up yet" until step 14 is done.
 1. Edit `public/config/site.config.js` (on github.com you can click the file, then the pencil icon):
    ```js
    siteUrl: "https://aipitchandbeyond.com",
-   contactEmail: "hello@aipitchandbeyond.com",
+   contactEmail: "",     // optional: leave "" until a real inbox exists (the site links to the contact form instead)
    supabase: {
      url: "https://abcd1234.supabase.co",
      publishableKey: "sb_publishable_…"     // the PUBLISHABLE / anon key from step 2, never the secret key
    },
    ```
    Commit the change to `main`.
-2. Replace the `example.com` placeholders in every page (canonical links, sitemap, legal pages). On your computer:
+2. Replace the `example.com` placeholder domain in every page (canonical links, sitemap, robots.txt). On your computer
+   (the email at the end is optional):
    ```bash
-   scripts/set-domain.sh aipitchandbeyond.com hello@aipitchandbeyond.com
+   scripts/set-domain.sh aipitchandbeyond.com            # or: … aipitchandbeyond.com hello@aipitchandbeyond.com
    git add public && git commit -m "Set production domain" && git push
    ```
 3. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git**. (If you only see a Workers
@@ -166,10 +216,13 @@ In the Supabase dashboard:
 2. **Authentication → Sign In / Providers → Email** (may be under **Providers**): turn **off** "Allow new users to
    sign up". At this stage only your team has accounts, and you'll create them by hand.
 3. **Authentication → Multi-Factor** (or **MFA**): make sure **TOTP (App Authenticator)** is enabled.
-4. Update the contact address the site footer reads from the database. **SQL Editor → New query**:
+4. **Contact email (optional).** Until you set one, the site shows no email address and links to the contact form.
+   When a real inbox exists, set it in **Table Editor → `platform_settings` → `contact_email`** (value in quotes,
+   e.g. `"hello@aipitchandbeyond.com"`), or in **SQL Editor**:
    ```sql
    update public.platform_settings set value = '"hello@aipitchandbeyond.com"' where key = 'contact_email';
    ```
+   Placeholder addresses such as `…@example.com` are never shown.
 
 ## Step 10. Create the first super administrator
 
@@ -221,7 +274,7 @@ in both places (step 6 and `select vault.update_secret(...)`).
 The forms already have a hidden bot trap and per-connection rate limits. Turnstile adds a free, mostly invisible check.
 1. Cloudflare dashboard → **Turnstile → Add widget**. Hostnames: your domain. Mode: **Managed**.
 2. Put the **Site Key** in `public/config/site.config.js` as `turnstileSiteKey: "0x…"` and push.
-3. Set the **Secret Key** as a function secret: `npx supabase secrets set TURNSTILE_SECRET="0x…"`.
+3. Set the **Secret Key** as a function secret: **Edge Functions → Secrets → Add new secret**, name `TURNSTILE_SECRET`.
 
 Do both at the same time: with the secret set but no site key, every form submission will be refused.
 
@@ -250,7 +303,7 @@ If an email shows `failed`, `last_error` says why (often an unverified domain or
 Follow **SETUP.md section 6** for the Stripe account, the test secret key, the webhook endpoint (five events) and
 its signing secret. Then:
 
-1. Deploy the functions again so they pick up the new secrets: `npx supabase functions deploy --use-api`.
+1. Nothing to redeploy: functions read secrets when they run. (By hand, if ever needed: `npx supabase functions deploy --use-api`.)
 2. Install the three scheduled jobs: **SQL Editor** → paste `supabase/scheduled-jobs.sql` → **Run**.
 3. Connect Supabase Auth email to Resend (SETUP.md 6.10), so door staff invitations arrive.
 4. Set up the first event in **Admin → Events and tickets → Manage**: fill in **Event details** (start, venue,
@@ -287,8 +340,9 @@ Supabase invitation emails, the real `aal2` MFA claim, pg_cron running the jobs,
 ## Updating the site later
 
 - **Text or pages:** edit files in `public/` (on github.com or locally), commit to `main`. Cloudflare republishes in about a minute.
-- **Database changes:** add a **new** file in `supabase/migrations/` (never edit old ones), then `npx supabase db push`.
-- **Functions:** `npx supabase functions deploy --use-api`.
+- **Database changes:** add a **new** file in `supabase/migrations/` (never edit old ones) and merge it into `main`;
+  the GitHub integration applies it. (Fallback: `npx supabase db push`.)
+- **Functions:** change them in `supabase/functions/` and merge into `main` (deployed by the GitHub integration). Fallback: `npx supabase functions deploy --use-api`.
 
 ## Backups
 
@@ -298,7 +352,7 @@ Supabase invitation emails, the real `aal2` MFA claim, pg_cron running the jobs,
   ```
   Store it somewhere private (it contains personal data).
 - Pro plan ($25/month) adds daily automatic backups. Consider it before ticket sales start.
-- To restore into a fresh project: run the migrations (step 4 without `--include-seed`), then run the backup file in the SQL Editor or with `psql`.
+- To restore into a fresh project: connect the GitHub integration (or `npx supabase db push`) to create the tables, then run the backup file in the SQL Editor or with `psql`.
 
 ## What is deliberately not live yet
 

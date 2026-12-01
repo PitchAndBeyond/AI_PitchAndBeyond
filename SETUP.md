@@ -35,9 +35,10 @@ Stop the preview with `Ctrl + C`.
 |---|---|---|
 | `public/` | The website: HTML pages, `assets/css`, `assets/js`. **The only folder Cloudflare Pages serves.** | Yes, Cloudflare Pages |
 | `public/config/site.config.js` | Public settings: brand, social links, Supabase URL + publishable key, Turnstile site key | Yes (contains no secrets) |
-| `supabase/migrations/` | Database tables and security rules, run in filename order | Yes, run once on Supabase |
-| `supabase/seed.sql` | Boston, the 2027 events, Founding Season prices, social links | Yes, run once on Supabase |
-| `supabase/functions/` | Server code for every form and the email sender (Edge Functions) | Yes, deployed to Supabase |
+| `supabase/migrations/` | Database tables, security rules **and the initial business data** (migration 14: Boston, 2027 events, Founding Season prices, agendas, social links), run in filename order | Yes: applied by the GitHub integration when merged to `main` |
+| `supabase/seed.sql` | Local/preview sample data only (currently empty). Supabase does **not** run it on production | No |
+| `supabase/functions/` | Server code for every form, payments, check-in and the email sender (Edge Functions) | Yes: deployed by the GitHub integration (listed in `config.toml`) |
+| `supabase/config.toml` | Lists the Edge Functions to deploy; its `[auth]` section is for local development only | Functions list only |
 | `tests/` | Database, function and browser tests | No |
 | `scripts/` | Test runners and `set-domain.sh` | No |
 | `docs/MASTER_SPEC.md` | The full product specification | No |
@@ -56,7 +57,7 @@ so the protection holds even if someone bypasses the website.
 | Setting | Where to find it | Example |
 |---|---|---|
 | `siteUrl` | Your domain | `https://aipitchandbeyond.com` |
-| `contactEmail` | Your inbox | `hello@aipitchandbeyond.com` |
+| `contactEmail` | Your public inbox. Optional: leave `""` to hide it (the database setting `contact_email` can also set it) | `hello@aipitchandbeyond.com` |
 | `supabase.url` | Supabase → Project Settings → API | `https://abcd1234.supabase.co` |
 | `supabase.publishableKey` | Supabase → Project Settings → API Keys → **publishable** (or "anon public") key | `sb_publishable_…` or `eyJ…` |
 | `turnstileSiteKey` (optional) | Cloudflare → Turnstile → your site → **Site Key** | `0x4AAAA…` |
@@ -94,19 +95,23 @@ scripts/test-browser.sh
 
 | Suite | What it proves | What it can't prove |
 |---|---|---|
-| `tests/db/` (12 files) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, optional capacity (no limit), waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
+| `tests/db/` (14 files + a production-style apply) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, optional capacity (no limit), waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
 | `tests/functions/` (34 tests) | Every Edge Function: CORS, bot trap, validation, rate limits, email queueing, Resend retry rules, template escaping, Checkout parameters (price from the database, promo codes, attendee name, policy links, 30-minute minimum), **Stripe webhook signatures checked with the real Stripe SDK**, duplicates, auto-refunds, retries, door-staff invites | Real network calls to Supabase, Stripe and Resend |
-| `tests/browser/preview` (356 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
-| `tests/browser/connected` (43 checks) | Admin dashboard, sign-in + MFA flow, form success/error paths, against a stand-in Supabase client | That Supabase itself behaves as the stand-in does |
+| `tests/browser/preview` (373 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
+| `tests/browser/connected` (47 checks) | Admin dashboard, sign-in + MFA flow, form success/error paths, against a stand-in Supabase client | That Supabase itself behaves as the stand-in does |
 | `tests/browser/payments` (63 checks) | Buy button states, ticket page QR (decoded back to the token), success polling, presenter payment, admin event page, check-in colours, offline banner, and a **real camera scan through Chromium's fake webcam** | Real iPhone cameras, real Stripe Checkout |
 
 ## 5. Replace the placeholder domain
 
-The pages use `https://example.com` and `hello@example.com` as placeholders. When you know your domain:
+The pages use `https://example.com` as a placeholder domain. When you know your domain:
 ```bash
-scripts/set-domain.sh aipitchandbeyond.com hello@aipitchandbeyond.com
+scripts/set-domain.sh aipitchandbeyond.com                         # domain only
+scripts/set-domain.sh aipitchandbeyond.com hello@aipitchandbeyond.com   # …and set the public contact email
 ```
 This edits files in `public/` only. Then commit and push (see DEPLOYMENT.md, step 8).
+
+**Contact email:** there is no placeholder address any more. Until a real one is set (in `site.config.js`, or in
+the database setting `platform_settings.contact_email`), the site shows no email and links to the contact form.
 
 ## 6. Payments with Stripe (test mode)
 
@@ -130,7 +135,7 @@ listed price and the admin dashboard shows the fee separately.
    access to Payment Intents, Charges and Balance transactions. It starts with `rk_test_`.)
 2. Save it as a function secret:
    ```bash
-   npx supabase secrets set STRIPE_SECRET_KEY="sk_test_…"
+   npx supabase secrets set STRIPE_SECRET_KEY="sk_test_…"     # or dashboard: Edge Functions → Secrets → Add new secret
    ```
    Never put a secret key in `public/`. The site doesn't need the publishable key at all, because Checkout is hosted by Stripe.
 
@@ -146,9 +151,9 @@ Only the webhook confirms a ticket; the "payment successful" page never does.
    - `charge.refunded`
 4. Save, then reveal the **Signing secret** (starts with `whsec_`) and store it:
    ```bash
-   npx supabase secrets set STRIPE_WEBHOOK_SECRET="whsec_…"
+   npx supabase secrets set STRIPE_WEBHOOK_SECRET="whsec_…"   # or dashboard: Edge Functions → Secrets
    ```
-5. Deploy (or redeploy) the functions: `npx supabase functions deploy --use-api`.
+5. No redeploy needed: the GitHub integration already deployed the functions, and they read secrets when they run.
 
 If something fails, Stripe shows each delivery and our reply under the endpoint. Our function answers an error on
 purpose when it can't finish yet (for example a refund arriving before its payment), and Stripe retries
