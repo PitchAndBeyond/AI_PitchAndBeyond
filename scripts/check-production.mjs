@@ -55,20 +55,46 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
   out("PASS", "security", "private database functions refused to anonymous visitors");
 }
 
+// ---------- VIP Club / Beyond Network ----------
+{
+  const cats = await get("/rest/v1/network_categories?select=kind,key");
+  if (cats.status === 404 || cats.status === 400) out("WARN", "vip", "VIP migrations (15–16) not deployed yet", "Merge the VIP pull request into main");
+  else {
+    const c = await json(cats);
+    c?.length >= 26 ? out("PASS", "vip", `${c.length} networking categories readable`) : out("FAIL", "vip", "networking categories missing");
+    const offer = (await json(await get("/rest/v1/public_settings?select=value&key=eq.vip_offer")))?.[0]?.value;
+    offer?.complimentary_until && !("trial_days" in offer)
+      ? out("PASS", "vip", `VIP offer: complimentary until ${offer.complimentary_until}, then $${(offer.monthly_price_cents / 100).toFixed(2)}/month`)
+      : out("FAIL", "vip", "VIP offer still uses the old trial setting");
+    for (const t of ["member_profiles", "vip_memberships", "membership_invoices"]) {
+      const r = await get(`/rest/v1/${t}?select=*&limit=1`); const j = await json(r);
+      if (!(r.ok && Array.isArray(j) && j.length === 0)) out("FAIL", "security", `anonymous visitor can read ${t}`);
+    }
+    const d = await get("/rest/v1/rpc/directory_search", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    d.status === 401 || d.status === 403 ? out("PASS", "security", "directory refused to anonymous visitors; member tables return nothing")
+      : out("FAIL", "security", `directory_search answered ${d.status} to an anonymous visitor`);
+  }
+}
+
 // ---------- Edge Functions ----------
-const FN = ["join-waitlist","submit-startup-application","submit-investor-interest","submit-partner-inquiry","submit-contact","join-vip-list",
-            "create-checkout","presenter-checkout","resend-tickets","stripe-webhook","send-emails","admin-invite-staff"];
+const FN =["join-waitlist","submit-startup-application","submit-investor-interest","submit-partner-inquiry","submit-contact","join-vip-list",
+            "create-checkout","presenter-checkout","resend-tickets","stripe-webhook","send-emails","admin-invite-staff",
+            "vip-checkout","vip-portal","delete-account"];
 const origin = SITE.replace(/\/$/, "");
 let corsOk = 0;
 for (const f of FN) {
   const r = await fetch(`${SUPA}/functions/v1/${f}`, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } });
-  if (r.status === 404) { out("FAIL", "functions", `${f} is not deployed`, "Merge to main (GitHub integration deploys functions listed in config.toml)"); continue; }
+  if (r.status === 404) {
+    out(["vip-checkout", "vip-portal", "delete-account"].includes(f) ? "WARN" : "FAIL", "functions", `${f} is not deployed`,
+        "Merge to main (GitHub integration deploys functions listed in config.toml)");
+    continue;
+  }
   if (["stripe-webhook", "send-emails"].includes(f)) continue;   // server-to-server: no CORS by design
   if (r.headers.get("access-control-allow-origin") === origin) corsOk++;
 }
-out("PASS", "functions", `all ${FN.length} Edge Functions deployed`);
-corsOk === 10 ? out("PASS", "functions", `CORS allows ${origin} on all 10 browser-facing functions`)
-  : out("FAIL", "functions", `CORS does not allow ${origin} (${corsOk}/10) — forms will fail in the browser`,
+out("PASS", "functions", `Edge Functions checked (${FN.length})`);
+corsOk === FN.length - 2 ? out("PASS", "functions", `CORS allows ${origin} on all ${FN.length - 2} browser-facing functions`)
+  : out("FAIL", "functions", `CORS does not allow ${origin} (${corsOk}/${FN.length - 2}) — forms will fail in the browser`,
         `Edge Functions → Secrets: ALLOWED_ORIGINS = ${origin}`);
 {
   const r = await fetch(`${SUPA}/functions/v1/join-waitlist`, { method: "POST", headers: { ...H, Origin: origin, "content-type": "application/json" }, body: JSON.stringify({ website: "bot-trap" }) });
@@ -85,9 +111,13 @@ corsOk === 10 ? out("PASS", "functions", `CORS allows ${origin} on all 10 browse
 {
   const s = await json(await fetch(`${SUPA}/auth/v1/settings`, { headers: { apikey: KEY } }));
   s?.external?.email ? out("PASS", "auth", "email + password sign-in enabled") : out("FAIL", "auth", "email sign-in disabled");
-  s?.disable_signup ? out("PASS", "auth", "public sign-ups disabled (accounts are created by admins/invitations)")
-    : out("WARN", "auth", "public sign-ups are ENABLED: anyone can create an account (they get no permissions, but it's unnecessary)",
-          "Authentication → Sign In / Providers → Email (or Settings): turn off 'Allow new users to sign up'");
+  // VIP registration creates accounts, so sign-ups must be ON. A new account has no access until it joins the VIP
+  // Club (and never any admin rights); the directory checks membership in the database.
+  s?.disable_signup ? out("FAIL", "auth", "public sign-ups are disabled: VIP registration can't create accounts",
+          "Authentication → Sign In / Providers → Email: turn ON 'Allow new users to sign up' (keep 'Confirm email' on)")
+    : out("PASS", "auth", "sign-ups enabled (needed for VIP registration)");
+  s?.mailer_autoconfirm ? out("WARN", "auth", "email confirmation is OFF: unverified emails can register", "Authentication → Email: turn on 'Confirm email'")
+    : out("PASS", "auth", "email confirmation required");
 }
 
 // ---------- website (Cloudflare Pages) ----------

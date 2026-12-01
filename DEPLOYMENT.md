@@ -25,14 +25,17 @@ Run `node scripts/check-production.mjs` at any time to re-check this list (read-
 | ✅ Done | Event registration in waitlist mode; payments code test-mode only | Live data: every event `waitlist`; live keys are refused in code |
 | ❌ To do | `ALLOWED_ORIGINS` secret not set: **every form fails in the browser** (blocked by CORS) | Live CORS check + real browser |
 | ❌ To do | `EMAIL_CRON_SECRET` not set (and Resend not configured): no emails can be sent | Live check |
-| ⚠️ To do | Public sign-ups are enabled in Auth | Live Auth settings |
-| ❓ Not verifiable from outside | Auth Site URL / Redirect URLs, MFA (TOTP) setting, first super admin, Stripe and Resend secrets, scheduled jobs | Only visible in your dashboards |
+| ✅ OK | Public sign-ups enabled (needed for VIP registration) | Live Auth settings |
+| ⏳ Waiting for merge | VIP Club + Beyond Network (migrations 15–16, `vip-checkout`, `vip-portal`, `delete-account`) | Built and tested locally; not in production until the VIP pull request is merged |
+| ❓ Not verifiable from outside | Auth Site URL / Redirect URLs, MFA (TOTP) setting, first super admin, Stripe and Resend secrets, Stripe Customer Portal, scheduled jobs | Only visible in your dashboards |
 
 The checklist **"What's left for you"** at the end of this section is the short version of the steps below.
 
 ### What's left for you (in order)
 
-1. **Merge the pull request** (github.com → Pull requests → the open PR → *Merge pull request* → *Confirm merge*).
+1. **Merge the pull requests, in order** (github.com → Pull requests → open the PR → *Merge pull request* → *Confirm merge*):
+   first **#2** (connects the website), then the **VIP Club** pull request (adds migrations 15–16 and three functions;
+   the GitHub integration applies them; existing data is kept).
    Cloudflare redeploys the website from `main` automatically (1–2 minutes). No database changes are in it.
    *Check:* `https://ai-pitchandbeyond.pages.dev/login.html` shows the sign-in form (not "isn't connected yet").
 2. **Edge Function secrets** — Supabase → **Edge Functions → Secrets → Add new secret** (one per row):
@@ -49,9 +52,11 @@ The checklist **"What's left for you"** at the end of this section is the short 
    - **Site URL:** `https://ai-pitchandbeyond.pages.dev`
    - **Redirect URLs → Add URL:** `https://ai-pitchandbeyond.pages.dev/login.html` and `https://ai-pitchandbeyond.pages.dev/login`
 
-   Then **Authentication → Sign In / Providers → Email**: turn **off** *Allow new users to sign up*; and
+   and also `https://ai-pitchandbeyond.pages.dev/dashboard.html` (where VIP email-verification links land).
+   Then **Authentication → Sign In / Providers → Email**: keep **on** *Allow new users to sign up* (VIP registration
+   needs it; new accounts get no access until they join) and **on** *Confirm email*; and
    **Authentication → Multi-Factor** (or *MFA*): **TOTP / Authenticator app** enabled.
-   *Check:* `node scripts/check-production.mjs` no longer warns about sign-ups.
+   *Check:* `node scripts/check-production.mjs` shows PASS for sign-ups and email confirmation.
 4. **First super administrator** — **Authentication → Users → Add user → Create new user**: your email, a strong
    password, tick **Auto Confirm User**. Then **SQL Editor → New query**:
    `select public.bootstrap_super_admin('your@email');` → **Run**.
@@ -64,12 +69,14 @@ The checklist **"What's left for you"** at the end of this section is the short 
    Then **Database → Extensions**: enable `pg_cron` and `pg_net`; **SQL Editor**: run
    `select vault.create_secret('THE-EMAIL_CRON_SECRET-VALUE', 'email_cron_secret');` once, then paste and run all of
    `supabase/scheduled-jobs.sql`.
-   *Check:* `select jobname, active from cron.job;` lists 4 jobs; after a form submission, Table Editor →
+   *Check:* `select jobname, active from cron.job;` lists 5 jobs; after a form submission, Table Editor →
    `email_outbox` shows `sent`.
 6. **Stripe (test mode, optional now)** — only needed before ticket sales open; registration stays in waitlist mode
    until an admin opens sales. Follow SETUP.md §6: test secret key → secret `STRIPE_SECRET_KEY`; webhook endpoint
    `https://dattdlihrzfntmuqtjgx.supabase.co/functions/v1/stripe-webhook` with the five events → secret
-   `STRIPE_WEBHOOK_SECRET`. *Check:* Stripe → Webhooks → your endpoint → after a test purchase, deliveries show `200`.
+   `STRIPE_WEBHOOK_SECRET`. Select the **ten** events listed in SETUP.md §6.3 (tickets + VIP subscriptions), and turn on
+   the **Customer portal** (SETUP.md §7). *Check:* after a test subscription from the dashboard (card `4242 4242 4242 4242`),
+   the endpoint's deliveries show `200` and the dashboard shows your subscription.
 
 ---
 

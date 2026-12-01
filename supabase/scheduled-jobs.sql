@@ -27,6 +27,10 @@ select cron.schedule('presenter-payments', '7 * * * *', $$ select public.present
 -- Hourly: 24-hour event reminders with the ticket link (only events with a confirmed date; once per ticket).
 select cron.schedule('event-reminders', '17 * * * *', $$ select public.queue_event_reminders(); $$);
 
+-- Hourly: VIP membership emails (reminders ~30/7/1 days before the complimentary period ends; one expiry notice).
+-- Access itself never depends on this job: it's computed from the date on every request.
+select cron.schedule('vip-membership', '27 * * * *', $$ select public.vip_membership_jobs(); $$);
+
 -- Check: select jobname, schedule, active from cron.job order by jobname;
 -- Recent runs: select jobname, status, return_message, start_time from cron.job_run_details d
 --              join cron.job j using (jobid) order by start_time desc limit 20;

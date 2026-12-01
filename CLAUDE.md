@@ -39,6 +39,11 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   explicitly for Edge-Function-only functions. `tests/db/96_security_review.test.sql` keeps reviewed allow-lists of
   write policies and user-callable SECURITY DEFINER functions: update them deliberately when adding one.
 - Events, ticket types and agendas are written by admins only (`is_admin()`); city managers read their city.
+- VIP: access is COMPUTED (`vip_access_at()`: promotional date from `platform_settings.vip_offer`, Stripe-verified
+  subscription, suspension, email verification) — never stored as a status a job must update. Members never read
+  other members' rows: the directory goes through `directory_search()`/`directory_suggestions()` (access check,
+  public fields only, paging, rate limit). Subscription state is written only by the signed webhook
+  (`vip_apply_subscription()`). No internal messaging, LinkedIn API or scraping: members connect on LinkedIn.
 
 ## Edge Functions (`supabase/functions/`)
 - Writes from public forms go through Edge Functions using `_shared/http.ts`: CORS allow-list, honeypot,
