@@ -155,7 +155,8 @@ do $$ declare bad text; begin
      and p.prorettype <> 'trigger'::regtype
      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')   -- extension-owned (test-only dblink)
      and p.proname not in ('has_role','is_admin','manages_city','has_mfa','default_city_id','get_ticket','checkout_status',
-                           'ticket_type_state','event_sales_state','get_presenter_payment');
+                           'ticket_type_state','event_sales_state','get_presenter_payment',
+                           'vip_complimentary_until','vip_price_cents');
   assert bad is null, 'SR9c anon can call: ' || bad;
   -- SECURITY DEFINER functions signed-in users can call: each must check is_admin()/staffs_event() itself,
   -- or be harmless (reviewed list)
@@ -165,7 +166,10 @@ do $$ declare bad text; begin
      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')   -- extension-owned (test-only dblink)
      and p.proname not in ('has_role','is_admin','manages_city','has_mfa','default_city_id','get_ticket','checkout_status',
                            'ticket_type_state','event_sales_state','get_presenter_payment','event_sales_readiness','default_staff_expiry',
-                           'staffs_event','my_checkin_events','check_in_ticket','staff_search','staff_counts')
+                           'staffs_event','my_checkin_events','check_in_ticket','staff_search','staff_counts',
+                           'vip_complimentary_until','vip_price_cents',
+                           -- VIP: each checks auth.uid() and membership access itself (see tests/db/98_vip.test.sql)
+                           'vip_join','vip_update_profile','my_vip','directory_search','directory_suggestions','my_tickets')
      and p.proname not like 'admin\_%';
   assert bad is null, 'SR9d authenticated can call: ' || bad;
   -- every admin_* function really checks is_admin() in its body
