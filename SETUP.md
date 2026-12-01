@@ -94,7 +94,7 @@ scripts/test-browser.sh
 
 | Suite | What it proves | What it can't prove |
 |---|---|---|
-| `tests/db/` (10 files) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
+| `tests/db/` (11 files) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
 | `tests/functions/` (34 tests) | Every Edge Function: CORS, bot trap, validation, rate limits, email queueing, Resend retry rules, template escaping, Checkout parameters (price from the database, promo codes, attendee name, policy links, 30-minute minimum), **Stripe webhook signatures checked with the real Stripe SDK**, duplicates, auto-refunds, retries, door-staff invites | Real network calls to Supabase, Stripe and Resend |
 | `tests/browser/preview` (356 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
 | `tests/browser/connected` (43 checks) | Admin dashboard, sign-in + MFA flow, form success/error paths, against a stand-in Supabase client | That Supabase itself behaves as the stand-in does |
@@ -183,22 +183,25 @@ Besides the every-minute email job (DEPLOYMENT.md step 11), this stage has three
 
 | Job | When | What it does |
 |---|---|---|
-| `release-reservations` | every 5 minutes | Marks lapsed 15-minute checkout holds as expired |
+| `release-reservations` | every 5 minutes | Marks lapsed checkout holds (about 30 minutes) as expired |
 | `presenter-payments` | hourly | One reminder 48 hours before a presenter's payment deadline; after the deadline, releases the seat and sets the application to "Payment pending — expired" for review |
 | `event-reminders` | hourly | 24-hour reminder emails with the ticket link (only events with a confirmed date) |
 
 To install them: **SQL Editor → New query**, paste the contents of `supabase/scheduled-jobs.sql`, **Run**.
 
-### 6.8 How a purchase flows (and the 15-minute hold)
+### 6.8 How a purchase flows (and the 30-minute hold)
 1. "Get your ticket" appears only while the database says the event is on sale (date, venue, venue permission and
    capacity confirmed, sales open, seats left, before the ticket type's sales end, which defaults to the event start).
-2. The `create-checkout` function reads the price from the database, holds one seat for **15 minutes**
+2. The `create-checkout` function reads the price from the database, holds one seat for **30 minutes**
    (setting `reservation_minutes`) and sends the buyer to Stripe.
-3. Stripe requires a Checkout page to stay open for at least 30 minutes. If someone pays after their 15-minute hold
-   ended, the webhook confirms the ticket if a seat is still free; otherwise it refunds them in full automatically
-   and emails them. Set `reservation_minutes` to 30 if you'd rather never have this case:
-   `update platform_settings set value = '30' where key = 'reservation_minutes';`
-4. Every ticket counts against capacity: paid, presenter (including approved presenters who haven't paid yet,
+3. Stripe requires a Checkout page to stay open for at least 30 minutes, so we open it for 31 (a margin for clock
+   and network delay) and extend the seat hold to the moment the Stripe page expires plus 2 minutes. A buyer can
+   therefore never pay on a page whose seat hold has already lapsed.
+4. As a safety net (for example if Stripe's confirmation arrives very late), the webhook still confirms a late
+   payment if a seat is free, and otherwise refunds it in full automatically and emails the buyer.
+5. A buyer who abandons checkout keeps the seat held until the Stripe page expires (about 30 minutes). On a nearly
+   sold-out event, the event page can show "sold out" briefly and then reopen when abandoned holds lapse.
+6. Every ticket counts against capacity: paid, presenter (including approved presenters who haven't paid yet,
    until their deadline) and complimentary.
 
 ### 6.9 Refunds

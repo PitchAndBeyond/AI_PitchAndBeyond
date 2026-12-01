@@ -72,11 +72,11 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Item | Status |
 |---|---|
 | Reservations with row-locked capacity check; every ticket kind counts; sales_end (default event start) | Completed, tested (Postgres 16; **two real concurrent buyers for the last seat**) |
-| `create-checkout`: DB price, 1 ticket, 15-min hold (configurable), promo codes, attendee name, Terms/Refund links, rate limit | Completed, tested (functions + browser) — **requires Stripe test mode on a deployed project** |
+| `create-checkout`: DB price, 1 ticket, 30-min hold extended to the Stripe session expiry (+2 min), promo codes, attendee name, Terms/Refund links, rate limit | Completed, tested (functions + browser) — **requires Stripe test mode on a deployed project** |
 | Buy button only when on sale; "Join the waitlist" when sold out; closed after sales end | Completed, tested (DB + browser) |
 | Stripe webhook: raw-body signature, event ids stored, duplicates ignored, retries on failure | Completed, tested (real Stripe SDK signature checks; DB) — **requires deployed Supabase + Stripe** |
 | completed / expired / async succeeded+failed / charge.refunded | Completed, tested (DB + functions) — **requires Stripe test mode** for real events |
-| Late payment after hold expiry: confirm if seats remain, else auto-refund + email | Completed, tested (DB + functions) — **requires Stripe test mode** |
+| Late payment after hold expiry (now a safety net only: holds outlast the Stripe session): confirm if seats remain, else auto-refund + email | Completed, tested (DB + functions) — **requires Stripe test mode** |
 | Scheduled jobs: release holds (5 min), presenter reminders/expiry, 24-h reminders | Completed; job SQL tested; **pg_cron scheduling requires deployed Supabase** (`supabase/scheduled-jobs.sql`) |
 | Tickets: 192-bit random token, QR = token only, ticket.html (noindex, no-referrer), vendored QR library | Completed, tested (DB + browser; QR decoded back to exactly the token) |
 | checkout-success (polls; never confirms), checkout-cancel | Completed, tested (browser) |
@@ -100,7 +100,7 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (10 files) on a throwaway Postgres database (needs the `dblink` contrib extension for the concurrency tests) |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (11 files) on a throwaway Postgres database (needs the `dblink` contrib extension for the concurrency tests) |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (34 tests) |
 | `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (356) + connected-mode checks (43) + payments & check-in (57, incl. a fake-webcam QR scan) |
 

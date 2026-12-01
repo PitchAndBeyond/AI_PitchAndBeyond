@@ -20,7 +20,7 @@ do $$ declare r jsonb; begin
   assert (r->>'ok')::bool and (r->>'price_cents')::int = 2900, 'K1c reserve uses DB price: ' || r::text;
   assert (select price_cents from ticket_reservations where id = (r->>'reservation_id')::uuid) = 2900, 'K1d snapshot';
   assert (select expires_at from ticket_reservations where id = (r->>'reservation_id')::uuid)
-         between now() + interval '14 minutes' and now() + interval '16 minutes', 'K1e 15-minute hold';
+         between now() + interval '29 minutes' and now() + interval '31 minutes', 'K1e 30-minute hold';
 end $$;
 
 -- K2 capacity: second hold takes the last seat; third is refused

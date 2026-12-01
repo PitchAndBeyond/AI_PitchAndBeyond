@@ -7,7 +7,7 @@ insert into public.platform_settings (key, value, is_public) values
   ('contact_email', '"hello@example.com"', true),
   ('vip_offer', '{"trial_days":90,"monthly_price_cents":500,"currency":"usd","enabled":true}', true),
   ('payments_mode', '"test"', false),
-  ('reservation_minutes', '15', false),
+  ('reservation_minutes', '30', false),
   ('presenter_payment_deadline_days', '5', false)
 on conflict (key) do nothing;
 

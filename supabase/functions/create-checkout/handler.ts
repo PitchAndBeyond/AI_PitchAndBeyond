@@ -31,16 +31,21 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
     const { data: r, error } = await db.rpc("reserve_ticket", { p_event: ev.id, p_type: d.ticketTypeId });
     if (error) throw error;
     if (!r.ok) throw new Invalid(REASONS[r.reason] ?? REASONS.not_found);
+    // Stripe needs ≥30 min; sessionExpiry() asks for 31. The hold is then extended past it (below).
+    const expiresAt = sessionExpiry(new Date(Date.now() + r.hold_minutes * 60_000));
     try {
       const session = await stripe.createCheckoutSession(checkoutParams({
         kind: "ticket", reservationId: r.reservation_id, productName: `${r.ticket_name}: ${r.event_label}`,
         description: "One ticket. Held for you while you check out.", priceCents: r.price_cents, currency: r.currency,
-        siteUrl: site, expiresAt: sessionExpiry(new Date(Date.now() + r.hold_minutes * 60_000)),
+        siteUrl: site, expiresAt,
         cancelPath: `/checkout-cancel.html?e=${encodeURIComponent(r.event_slug)}`,
         allowPromotionCodes: true, collectAttendeeName: true,
       }), `checkout:${r.reservation_id}`);
       const { error: attachErr } = await db.rpc("attach_checkout_session", { p_reservation: r.reservation_id, p_session: session.id });
       if (attachErr) throw attachErr;
+      // Keep the seat held until the Stripe page itself expires (+2 min), so nobody pays after their hold lapsed.
+      const { error: extErr } = await db.rpc("extend_hold_to_session", { p_reservation: r.reservation_id, p_session_expires: expiresAt.toISOString() });
+      if (extErr) console.error("extend_hold_to_session failed; the late-payment safety net still applies", extErr);
       return { response: { url: session.url } };
     } catch (e) {
       await db.rpc("release_reservation", { p_reservation: r.reservation_id });   // give the seat back

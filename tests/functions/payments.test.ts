@@ -63,7 +63,7 @@ function post(spec: any, body: unknown, db = new FakeDb(), stripe: StripeApi | (
 }
 const TT = "11111111-2222-3333-4444-555555555555";
 const RES = { ok: true, reservation_id: "res-1", price_cents: 2900, currency: "usd", ticket_name: "General Admission",
-  event_slug: "2027-01-ai", hold_minutes: 15, event_label: "AI Pitch Night: AI Beyond the Hype" };
+  event_slug: "2027-01-ai", hold_minutes: 30, event_label: "AI Pitch Night: AI Beyond the Hype" };
 
 // ---------- create-checkout ----------
 Deno.test("create-checkout: price from the database, one ticket, promo codes, attendee name, policy links", async () => {
@@ -86,6 +86,9 @@ Deno.test("create-checkout: price from the database, one ticket, promo codes, at
   const ttl = p.expires_at - Date.now() / 1000;
   assert(ttl >= 30 * 60 && ttl <= 32 * 60, `Stripe needs ≥30 min; got ${ttl}s`);
   assertEquals(db.named("attach_checkout_session")[0], { p_reservation: "res-1", p_session: "cs_test_1" });
+  const ext = db.named("extend_hold_to_session")[0];
+  assertEquals(ext?.p_reservation, "res-1");
+  assertEquals(Math.floor(new Date(ext.p_session_expires).getTime() / 1000), p.expires_at, "hold extended to the session expiry sent to Stripe");
 });
 
 Deno.test("create-checkout: sold out / not open / closed / bad input → clear messages, no Stripe call", async () => {

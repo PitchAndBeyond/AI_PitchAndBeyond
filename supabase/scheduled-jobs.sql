@@ -4,7 +4,7 @@
 -- Safe to re-run: cron.schedule() with an existing job name updates that job.
 -- The email sender job (send-emails, every minute) is set up separately: DEPLOYMENT.md step 11.
 
--- Every 5 minutes: mark lapsed 15-minute checkout holds as expired (seat counting already ignores them by time).
+-- Every 5 minutes: mark lapsed 30-minute checkout holds as expired (seat counting already ignores them by time).
 select cron.schedule('release-reservations', '*/5 * * * *', $$ select public.release_expired_reservations(); $$);
 
 -- Hourly: presenter payment reminder (once, 48h before the deadline) and expiry after the deadline.
