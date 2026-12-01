@@ -29,6 +29,7 @@ The site is in **waitlist mode**; payments are **test mode only**.
 | VIP complimentary end date and monthly price | Admin → VIP Club → Offer and price | Admin UI (audited) |
 | VIP members (suspend/restore, hide profiles, CSV), networking categories, growth and membership revenue | Admin → VIP Club | Admin UI (audited) |
 | VIP-only networking events | Admin → Events and tickets → Manage → VIP networking event | Admin UI (audited) |
+| Confirmed partners and sponsors (name, category, logo, website, description, order, confirmed) | Admin → Partners | Admin UI (audited); only confirmed partners appear on the Partners page |
 | Contact email, social links, hold minutes, presenter deadline days | Supabase → Table Editor → `platform_settings` | No admin screen yet |
 | Page text (homepage, about, legal pages) | GitHub files in `public/` | Needs a code change (content editor not built) |
 
@@ -189,6 +190,13 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Membership emails: welcome, 30/7/1-day reminders, subscription confirmed, expired, cancellation, payment failed | Completed, tested (templates + queueing) — **requires Resend** |
 | Admin VIP tools: members, suspend/restore, hide profiles, categories (incl. matching), offer + price, growth, collected revenue, CSV, VIP-only events | Completed, tested (DB + browser) |
 
+### Partners and sponsors ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| Geographically neutral partnership messaging on the homepage and Partners page; no public venue-partner search (venue partnerships are arranged privately) | Completed, tested (browser) |
+| Confirmed partners list on the Partners page, grouped by category, with logo and website; hidden when there are none (no placeholders) | Completed, tested (DB + browser) |
+| Admin → Partners: add, edit, remove, confirm/unconfirm, logo upload (PNG/JPG/WebP ≤ 1 MB) to the `partner-logos` Storage bucket (migration 18) | Completed, tested (DB + browser) — **logo upload requires the deployed Supabase project** |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -198,9 +206,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (15 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (16 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (39 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (403) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club (56) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (413) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club (56) + partners & sponsors (31) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 

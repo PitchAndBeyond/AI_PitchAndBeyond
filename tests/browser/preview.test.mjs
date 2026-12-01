@@ -124,7 +124,7 @@ const FORMS = {
   },
   "partners.html": async pg => {
     await pg.fill("#pt-name", "Pat"); await pg.fill("#pt-company", "Co"); await pg.fill("#pt-email", "pat@example.org");
-    await pg.selectOption("#pt-int", "founding_venue");
+    await pg.selectOption("#pt-int", "event_sponsor");
   },
   "contact.html": async pg => {
     await pg.fill("#ct-name", "Cal"); await pg.fill("#ct-email", "cal@example.org"); await pg.fill("#ct-msg", "Hello");
