@@ -10,3 +10,19 @@ enable_confirmations = true
 
 [functions.join-waitlist]
 verify_jwt = false  # public form; protected by honeypot, rate limit and optional Turnstile
+
+# Launch-stage public forms: same protections as join-waitlist (see supabase/functions/_shared/form.ts)
+[functions.submit-startup-application]
+verify_jwt = false
+[functions.submit-investor-interest]
+verify_jwt = false
+[functions.submit-partner-inquiry]
+verify_jwt = false
+[functions.submit-contact]
+verify_jwt = false
+[functions.join-vip-list]
+verify_jwt = false
+
+# Email worker: called by the scheduled job with the x-cron-secret header (checked in code), never by browsers.
+[functions.send-emails]
+verify_jwt = false
