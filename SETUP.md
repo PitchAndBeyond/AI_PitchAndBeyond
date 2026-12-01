@@ -94,11 +94,11 @@ scripts/test-browser.sh
 
 | Suite | What it proves | What it can't prove |
 |---|---|---|
-| `tests/db/` (11 files) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
+| `tests/db/` (12 files) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, optional capacity (no limit), waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
 | `tests/functions/` (34 tests) | Every Edge Function: CORS, bot trap, validation, rate limits, email queueing, Resend retry rules, template escaping, Checkout parameters (price from the database, promo codes, attendee name, policy links, 30-minute minimum), **Stripe webhook signatures checked with the real Stripe SDK**, duplicates, auto-refunds, retries, door-staff invites | Real network calls to Supabase, Stripe and Resend |
 | `tests/browser/preview` (356 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
 | `tests/browser/connected` (43 checks) | Admin dashboard, sign-in + MFA flow, form success/error paths, against a stand-in Supabase client | That Supabase itself behaves as the stand-in does |
-| `tests/browser/payments` (57 checks) | Buy button states, ticket page QR (decoded back to the token), success polling, presenter payment, admin event page, check-in colours, offline banner, and a **real camera scan through Chromium's fake webcam** | Real iPhone cameras, real Stripe Checkout |
+| `tests/browser/payments` (63 checks) | Buy button states, ticket page QR (decoded back to the token), success polling, presenter payment, admin event page, check-in colours, offline banner, and a **real camera scan through Chromium's fake webcam** | Real iPhone cameras, real Stripe Checkout |
 
 ## 5. Replace the placeholder domain
 
@@ -190,8 +190,9 @@ Besides the every-minute email job (DEPLOYMENT.md step 11), this stage has three
 To install them: **SQL Editor → New query**, paste the contents of `supabase/scheduled-jobs.sql`, **Run**.
 
 ### 6.8 How a purchase flows (and the 30-minute hold)
-1. "Get your ticket" appears only while the database says the event is on sale (date, venue, venue permission and
-   capacity confirmed, sales open, seats left, before the ticket type's sales end, which defaults to the event start).
+1. "Get your ticket" appears only while the database says the event is on sale: date, venue and venue permission
+   confirmed, sales open, seats left (if a capacity is set), and before the ticket type's sales end, which defaults
+   to the event start.
 2. The `create-checkout` function reads the price from the database, holds one seat for **30 minutes**
    (setting `reservation_minutes`) and sends the buyer to Stripe.
 3. Stripe requires a Checkout page to stay open for at least 30 minutes, so we open it for 31 (a margin for clock
@@ -201,8 +202,10 @@ To install them: **SQL Editor → New query**, paste the contents of `supabase/s
    payment if a seat is free, and otherwise refunds it in full automatically and emails the buyer.
 5. A buyer who abandons checkout keeps the seat held until the Stripe page expires (about 30 minutes). On a nearly
    sold-out event, the event page can show "sold out" briefly and then reopen when abandoned holds lapse.
-6. Every ticket counts against capacity: paid, presenter (including approved presenters who haven't paid yet,
-   until their deadline) and complimentary.
+6. Capacity is optional. Leave it blank for no limit: the event never shows "sold out". When a capacity is set,
+   every ticket counts against it: paid, presenter (including approved presenters who haven't paid yet, until
+   their deadline) and complimentary, plus seats held in checkout. A ticket type can also have its own optional
+   capacity (`ticket_types.capacity`, blank = no limit); when set, that type sells out at its limit.
 
 ### 6.9 Refunds
 Issue refunds in the Stripe dashboard (**Payments → the payment → Refund**). Stripe tells our webhook, which cancels

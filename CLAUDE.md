@@ -25,7 +25,8 @@ If the spec conflicts with these conventions, these conventions win; ask the own
 - Status changes go through `admin_set_status()` (allow-list + audit log). Don't add UPDATE policies for status.
 - Payments: only the Stripe webhook confirms tickets (`confirm_checkout()`); never from a redirect or the browser.
   Seat decisions lock the event row (`reserve_ticket()`, `confirm_checkout()`, comp/presenter functions) and count
-  EVERY valid ticket plus active holds (`seats_taken()`).
+  EVERY valid ticket plus active holds (`seats_taken()`). Capacity (event and ticket type) is optional:
+  NULL = no limit, never sold out; keep every capacity check written as `capacity is null or …`.
 - Ticket tokens are bearer credentials: never selectable through the API; look up with `get_ticket(token)`.
 - Door staff (`event_staff`) are per event with an expiry and MFA; they use `staff_*`/`check_in_ticket()` only and
   must never receive email addresses. `manages_city()` = admins + city managers only.

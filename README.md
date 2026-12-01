@@ -37,7 +37,7 @@ Legend: **Completed, tested** = automated tests ran and passed in the build envi
 | Homepage, Events page with 2027 calendar | Completed, tested (browser checks) |
 | Preview mode (works with no backend) | Completed, tested (browser checks) |
 | Core DB schema, RLS, privilege-escalation guard, city scoping, bootstrap | Completed, tested (Postgres 16) |
-| Ticket sales can't open without date + venue + venue permission + capacity | Completed, tested |
+| Ticket sales can't open without date + venue + venue permission (capacity optional since migration 12) | Completed, tested |
 | Seed: Boston, 21 events, Jan–Mar pricing in cents, agendas, social URLs | Completed, tested |
 | Security headers / CSP (`public/_headers`) | Completed, CSP tested in browser; **verify headers after deploy** |
 
@@ -72,6 +72,7 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Item | Status |
 |---|---|
 | Reservations with row-locked capacity check; every ticket kind counts; sales_end (default event start) | Completed, tested (Postgres 16; **two real concurrent buyers for the last seat**) |
+| Optional capacity: event and ticket-type capacity blank = no limit, never sold out; sales open without it; "X sold" / "X of Y sold" | Completed, tested (Postgres 16 + browser) |
 | `create-checkout`: DB price, 1 ticket, 30-min hold extended to the Stripe session expiry (+2 min), promo codes, attendee name, Terms/Refund links, rate limit | Completed, tested (functions + browser) — **requires Stripe test mode on a deployed project** |
 | Buy button only when on sale; "Join the waitlist" when sold out; closed after sales end | Completed, tested (DB + browser) |
 | Stripe webhook: raw-body signature, event ids stored, duplicates ignored, retries on failure | Completed, tested (real Stripe SDK signature checks; DB) — **requires deployed Supabase + Stripe** |
@@ -81,7 +82,7 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Tickets: 192-bit random token, QR = token only, ticket.html (noindex, no-referrer), vendored QR library | Completed, tested (DB + browser; QR decoded back to exactly the token) |
 | checkout-success (polls; never confirms), checkout-cancel | Completed, tested (browser) |
 | Resend my ticket (same response; that address only; rate-limited) | Completed, tested (DB + functions + browser) |
-| Complimentary tickets (count against capacity); one-click for approved investors with free admission | Completed, tested (DB + browser) |
+| Complimentary tickets (count toward capacity when set); one-click for approved investors with free admission | Completed, tested (DB + browser) |
 | Presenter payments: link + deadline, seat held, 48-h reminder, expiry → "Payment pending — expired", presenter ticket on payment | Completed, tested (DB + functions + browser) — **requires Stripe test mode** |
 | Check-in page: event picker, camera scanner (iPhone-compatible library), manual search, green/yellow/red, live count, offline banner | Completed, tested (DB incl. **simultaneous duplicate scan**; browser incl. **fake-webcam scan**) — **real iPhone not tested** |
 | Door staff: one event, expiry (default day after), MFA, names + types only, no emails/CSV/revenue/admin | Completed, tested (Postgres 16) — **invite email requires deployed Supabase Auth** |
@@ -100,9 +101,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (11 files) on a throwaway Postgres database (needs the `dblink` contrib extension for the concurrency tests) |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (12 files) on a throwaway Postgres database (needs the `dblink` contrib extension for the concurrency tests) |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (34 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (356) + connected-mode checks (43) + payments & check-in (57, incl. a fake-webcam QR scan) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (356) + connected-mode checks (43) + payments & check-in (63, incl. a fake-webcam QR scan) |
 
 See SETUP.md §4 for installation and what each suite can and can't prove.
 

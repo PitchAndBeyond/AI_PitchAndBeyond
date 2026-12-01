@@ -15,6 +15,8 @@ export function zonedToUtc(local, tz){
   return new Date(asUtc.getTime() - (wall.getTime() - asUtc.getTime())).toISOString();
 }
 const localInput = v => v ? new Date(v).toLocaleString("sv-SE", { timeZone: ev.timezone }).slice(0, 16).replace(" ", "T") : "";
+// "X sold" with no limit, "X of Y sold" with a capacity.
+export const soldLabel = (sold, capacity) => capacity == null ? `${sold} sold` : `${sold} of ${capacity} sold`;
 const formMsg = (form, kind, text) => { const m = form.querySelector(".form-msg"); m.dataset.kind = kind; m.textContent = text; m.hidden = false; };
 const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } };
 
@@ -33,12 +35,12 @@ async function renderOverview(){
   const { data: o, error } = await c.rpc("admin_event_overview", { p_event: ev.id });
   if (error) { say("error", error.message); return; }
   const sold = o.sold_paid + o.sold_presenter + o.sold_comp;
-  const available = o.capacity == null ? "—" : Math.max(o.capacity - o.seats_taken, 0);
+  const available = o.capacity == null ? "No limit" : Math.max(o.capacity - o.seats_taken, 0);
   $("stats").innerHTML = [
-    ["Sold", `${sold} / ${o.capacity ?? "TBD"}`, `${o.sold_paid} paid · ${o.sold_presenter} presenter · ${o.sold_comp} complimentary`],
+    ["Sold", soldLabel(sold, o.capacity), `${o.sold_paid} paid · ${o.sold_presenter} presenter · ${o.sold_comp} complimentary`],
     ["Presenter seats held", o.presenter_held, "Approved, awaiting payment"],
     ["Held in checkout", o.checkout_held, "Released if not paid"],
-    ["Available", available, "Capacity minus sold and held"],
+    ["Available", available, o.capacity == null ? "No capacity set" : "Capacity minus sold and held"],
     ["Checked in", o.checked_in, `of ${sold}`],
     ["Waitlist", o.waitlist, `${o.waitlist_not_emailed} not yet emailed`],
   ].map(([k, v, s]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}<small>${esc(s)}</small></dd></div>`).join("");
@@ -48,11 +50,11 @@ async function renderOverview(){
     ["Net collected", usd(r.net_cents), "Collected − refunds − fees"]]
     .map(([k, v, s]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}<small>${esc(s)}</small></dd></div>`).join("");
 
-  const ALL = ["Date and start time not set", "Venue not set", "Venue permission for paid events not confirmed", "Capacity not set",
+  const ALL = ["Date and start time not set", "Venue not set", "Venue permission for paid events not confirmed",
     "No general admission ticket type with a price"];
   const missing = o.missing || [];
   const done = { "Date and start time not set": "Date and start time set", "Venue not set": "Venue set",
-    "Venue permission for paid events not confirmed": "Venue permission confirmed", "Capacity not set": "Capacity set",
+    "Venue permission for paid events not confirmed": "Venue permission confirmed",
     "No general admission ticket type with a price": "General admission ticket type ready" };
   const open = o.registration_status === "open";
   $("readiness").innerHTML = open ? `<p><span class="status">Tickets on sale</span> ${o.sales_state === "sold_out" ? '<span class="status">Sold out</span>' : ""}</p>`

@@ -41,7 +41,7 @@
         <div class="field"><label for="d-venue">Venue name</label><input id="d-venue" name="venue_name" maxlength="160"></div>
         <div class="field"><label for="d-addr">Venue address <span class="hint">(optional)</span></label><input id="d-addr" name="venue_address" maxlength="300"></div>
         <label class="check"><input type="checkbox" name="venue_ok" id="d-ok"> The venue has confirmed in writing that it allows commercial events with paid admission.</label>
-        <div class="field"><label for="d-cap">Capacity <span class="hint">(every ticket counts: paid, presenter and complimentary)</span></label><input id="d-cap" name="capacity" type="number" min="1" max="5000" inputmode="numeric"></div>
+        <div class="field"><label for="d-cap">Capacity (leave blank for no limit) <span class="hint">When set, every ticket counts: paid, presenter and complimentary.</span></label><input id="d-cap" name="capacity" type="number" min="1" max="5000" inputmode="numeric"></div>
         <div class="field"><label for="d-salesend">Ticket sales end <span class="hint">(optional; default: event start)</span></label><input id="d-salesend" name="sales_end" type="datetime-local"></div>
         <button class="btn btn--primary" type="submit">Save event details</button>
         <p class="form-msg" role="status" aria-live="polite" hidden></p>
@@ -56,7 +56,7 @@
       <div class="table-wrap" id="attendees"></div>
 
       <h2 class="admin-h">Complimentary ticket</h2>
-      <p class="muted">For approved investors, sponsor guests, speakers and helpers. It counts against capacity and is emailed like a paid ticket.</p>
+      <p class="muted">For approved investors, sponsor guests, speakers and helpers. It counts toward capacity (if one is set) and is emailed like a paid ticket.</p>
       <form class="form" id="comp-form" novalidate>
         <div class="field"><label for="c-name">Guest name</label><input id="c-name" name="name" required maxlength="120"></div>
         <div class="field"><label for="c-email">Guest email</label><input id="c-email" name="email" type="email" required maxlength="254"></div>

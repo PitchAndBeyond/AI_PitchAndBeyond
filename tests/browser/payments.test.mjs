@@ -199,7 +199,9 @@ const ADMIN = { session: {}, aal: "aal2", tables: { events: [{ ...EV, venue_comm
     admin_cancel_event: [{ ticket_id: "t1", attendee_name: "A", email: "a@test.dev", amount_cents: 2900, stripe_payment_intent_id: "pi_123" }] },
     fn: { "admin-invite-staff": { ok: true, invited: true, expires_at: "2027-01-24T05:00:00Z" } } });
   const stats = await page.locator("#stats").textContent();
-  ok(/15 \/ 60/.test(stats) && /10 paid · 2 presenter · 3 complimentary/.test(stats), "admin-event", `seat stats: ${stats}`);
+  ok(/15 of 60 sold/.test(stats) && /10 paid · 2 presenter · 3 complimentary/.test(stats), "admin-event", `seat stats: ${stats}`);
+  ok(!/Capacity/.test(await page.locator("#readiness").innerText()), "admin-event", "capacity must not be in the sales checklist");
+  ok(/leave blank for no limit/.test(await page.locator('label[for="d-cap"]').innerText()), "admin-event", "capacity label");
   ok(/Presenter seats held\s*2/.test(await page.locator("#stats div:nth-child(2)").innerText()), "admin-event", "presenter holds shown separately");
   ok(/Net collected\s*\$305\.00/.test(await page.locator("#revenue").innerText()), "admin-event", "net collected");
   ok(/never projected/i.test(await page.locator("#app").innerText()), "admin-event", "collected-not-projected label");
@@ -222,6 +224,26 @@ const ADMIN = { session: {}, aal: "aal2", tables: { events: [{ ...EV, venue_comm
   await page.fill("#x-name", "AI Beyond the Hype"); await page.click("#cancel-form button[type=submit]"); await page.waitForTimeout(200);
   ok(/pi_123/.test(await page.locator("#refund-list").innerText()), "admin-event", "refund list after cancel");
   ok(errors.length === 0, "admin-event", errors.join(" | "));
+  await ctx.close();
+}
+
+{ // no capacity set: "X sold", "No limit", details saved with capacity null
+  const { page, ctx, calls } = await open(`admin/event.html?e=${EV.slug}`, { ...ADMIN, tables: { events: [{ ...EV, venue_commercial_ok: true, capacity: null }], public_settings: [] },
+    rpc: { is_admin: true, admin_event_overview: { ...OVERVIEW, capacity: null, missing: [] }, admin_event_attendees: [], admin_list_event_staff: [],
+      admin_update_event_details: { ok: true, missing: [] } } });
+  const stats = await page.locator("#stats").innerText();
+  ok(/15 sold/.test(stats) && !/of/.test(stats.split("\n")[1]) && /No limit/.test(stats), "admin-event-nocap", `stats: ${stats}`);
+  ok(await page.locator("#open-sales").isEnabled(), "admin-event-nocap", "open sales should be allowed without capacity");
+  await page.click("#details-form button[type=submit]"); await page.waitForTimeout(150);
+  ok((await calls()).find(c => c[1] === "admin_update_event_details")?.[2].p_capacity === null, "admin-event-nocap", "blank capacity sent as null");
+  await ctx.close();
+}
+{ // events list wording
+  const row = { id: "e1", slug: EV.slug, event_type: "AI Pitch Night", theme: "T", planned_month: "2027-01-01", starts_at: null, status: "planned",
+    registration_status: "waitlist", sales_state: "waitlist", sold: 3, presenter_held: 0, net_cents: 0 };
+  const { page, ctx } = await open("admin/events.html", { ...ADMIN, rpc: { is_admin: true, admin_event_list: [{ ...row, capacity: null }, { ...row, slug: "b", capacity: 40 }] } });
+  const txt = await page.locator("#table").innerText();
+  ok(/3 sold/.test(txt) && /3 of 40 sold/.test(txt), "admin-events", `list wording: ${txt}`);
   await ctx.close();
 }
 

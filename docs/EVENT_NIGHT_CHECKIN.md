@@ -18,6 +18,8 @@ Don't leave this until doors open: the codes need your phone's clock to be right
       (name, ticket type, checked-in column). Delete the Email column before printing: door staff only need names. Keep it at the door.
 - [ ] Each scanner phone: charged, screen brightness up, signed in on **/admin/check-in.html**, correct event
       selected at the top (it picks today's event automatically).
+- [ ] The counter reads "X of Y checked in", where Y is tickets issued (not venue capacity, which is optional and
+      may be blank). Know the room's real safety limit from the venue, separately.
 - [ ] Test one scan with an organizer's ticket, then check the counter ("X of Y checked in") goes up.
 - [ ] Check the venue Wi-Fi or mobile signal at the door.
 
