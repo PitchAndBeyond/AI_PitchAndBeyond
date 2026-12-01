@@ -3,9 +3,14 @@ do $$ begin if not exists (select 1 from pg_roles where rolname=$q$anon$q$) then
 create schema auth;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
-grant usage on schema public, auth to anon, authenticated;
-grant select, insert, update, delete on all tables in schema public to anon, authenticated;
-alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+grant usage on schema public, auth to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to anon, authenticated, service_role;
+-- Mirror Supabase's default privileges for objects created by the migration owner in "public": every new table,
+-- sequence and FUNCTION is granted to anon, authenticated and service_role. Security therefore depends on RLS and
+-- on each migration explicitly revoking EXECUTE from anon/authenticated (revoking from PUBLIC alone isn't enough).
+alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant usage, select on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated;
 -- Mirrors Supabase's auth.jwt(): the request's JWT claims (tests set request.jwt.claims = '{"aal":"aal2"}').
 create function auth.jwt() returns jsonb language sql stable as $$
