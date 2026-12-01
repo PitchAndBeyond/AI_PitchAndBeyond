@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://example.com/</loc></url>
+  <url><loc>https://example.com/events.html</loc></url>
+  <url><loc>https://example.com/pitch.html</loc></url>
+  <url><loc>https://example.com/investors.html</loc></url>
+  <url><loc>https://example.com/vip.html</loc></url>
+  <url><loc>https://example.com/media.html</loc></url>
+  <url><loc>https://example.com/partners.html</loc></url>
+  <url><loc>https://example.com/about.html</loc></url>
+  <url><loc>https://example.com/contact.html</loc></url>
+  <url><loc>https://example.com/privacy.html</loc></url>
+  <url><loc>https://example.com/terms.html</loc></url>
+  <url><loc>https://example.com/refunds.html</loc></url>
+  <url><loc>https://example.com/membership-terms.html</loc></url>
+  <url><loc>https://example.com/community-guidelines.html</loc></url>
+  <url><loc>https://example.com/presenter-terms.html</loc></url>
+  <url><loc>https://example.com/accessibility.html</loc></url>
+</urlset>

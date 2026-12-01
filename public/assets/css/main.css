@@ -159,3 +159,88 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);outline:none;bo
 .m0{margin:0}
 .footer-mark{margin-bottom:.75rem}
 .legal .copyright{margin-left:auto}
+
+/* ---------- Launch stage components ---------- */
+.hero--page{padding:var(--s5) 0 var(--s4)}
+.hero--page h1{font-size:clamp(2.3rem,5.5vw,4rem)}
+
+/* Two-column: explanation + form */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:var(--s5);align-items:start}
+@media (max-width:900px){.split{grid-template-columns:1fr;gap:var(--s4)}}
+
+/* Ruled lists (same rhythm as the VIP band) */
+.ruled{list-style:none;padding:0;margin:0 0 var(--s3);border-top:1px solid var(--border)}
+.ruled li{padding:.85rem 0;border-bottom:1px solid var(--border)}
+.ruled strong{display:block;color:var(--text)}
+.ruled span{color:var(--text-2)}
+
+/* Card grid */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:var(--s3);margin-top:var(--s3)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--s3)}
+.card h3{margin-bottom:var(--s1)}
+.card p{margin:0;color:var(--text-2)}
+.card .actions{margin-top:var(--s2)}
+
+/* Notice band (e.g. legal template warning) */
+.notice{border:1px solid var(--gold-2);border-left-width:4px;border-radius:var(--r-sm);padding:var(--s2) var(--s3);background:var(--bg-2);margin:0 0 var(--s4);max-width:var(--measure)}
+.notice p{margin:0}
+.notice strong{color:var(--gold)}
+
+/* Forms: wider variant, groups, required marker */
+.form--wide{max-width:40rem}
+fieldset{border:1px solid var(--border);border-radius:var(--r-sm);padding:var(--s2) var(--s3) var(--s3);margin:0;display:grid;gap:.6rem}
+legend{font-weight:600;font-size:.95rem;padding:0 .35rem}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.6rem}
+textarea{min-height:7rem;resize:vertical;line-height:1.5}
+.req{color:var(--gold)}
+.form-note{font-size:.9rem;color:var(--text-2);margin:0}
+
+/* Long-form text (legal, about) */
+.prose{max-width:var(--measure)}
+.prose h2{font-size:1.6rem;margin-top:var(--s4)}
+.prose h3{font-size:1.2rem;margin-top:var(--s3)}
+.prose ul,.prose ol{padding-left:1.25rem;margin:0 0 var(--s2)}
+.prose li{margin-bottom:.4rem}
+.prose .muted{font-size:.95rem}
+
+/* Agenda — a timetable printed on the ticket */
+.agenda{list-style:none;padding:0;margin:var(--s3) 0 0;border-top:1px solid var(--border);max-width:44rem}
+.agenda li{display:grid;grid-template-columns:9.5rem 1fr;gap:var(--s2);padding:.8rem 0;border-bottom:1px dashed var(--border)}
+.agenda time,.agenda .t{color:var(--gold-2);font-variant-numeric:tabular-nums;font-size:.95rem}
+@media (max-width:520px){.agenda li{grid-template-columns:1fr;gap:.15rem}}
+
+/* Calendar items are links now */
+.cal-item a{color:inherit;text-decoration:none}
+.cal-item a:hover strong,.cal-item a:focus-visible strong{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+
+/* Inline button that looks like a nav link (sign out) */
+.linklike{background:none;border:0;padding:0;font:inherit;color:var(--text-2);cursor:pointer;font-size:.95rem}
+.linklike:hover{color:var(--text)}
+@media (max-width:960px){.linklike{display:block;padding:1rem 0;font-size:1.15rem;width:100%;text-align:left}}
+
+/* ---------- Admin ---------- */
+.admin-bar{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:end;margin:var(--s3) 0}
+.admin-bar .field{min-width:12rem;flex:1}
+.admin-bar .btn{min-height:48px}
+.tabs{display:flex;flex-wrap:wrap;gap:var(--s1);border-bottom:1px solid var(--border);margin-top:var(--s3)}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--text-2);font:inherit;padding:.75rem .9rem;min-height:44px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--gold)}
+.tabs .count{color:var(--gold-2);font-size:.85rem;margin-left:.3rem}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-sm)}
+table.data{width:100%;border-collapse:collapse;font-size:.92rem}
+table.data th,table.data td{padding:.65rem .75rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+table.data th{color:var(--text-2);font-weight:600;background:var(--bg-2);white-space:nowrap}
+table.data td select{min-height:40px;padding:.4rem .5rem;width:auto}
+table.data details summary{cursor:pointer;color:var(--gold)}
+table.data details dl{margin:.5rem 0 0;display:grid;gap:.4rem}
+table.data details dt{color:var(--text-2);font-size:.85rem}
+table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:40rem}
+.admin-empty{padding:var(--s3);color:var(--text-2)}
+/* Nav link color was overriding the primary button text (gold on gold) */
+.nav-list a.btn--primary{color:#0A0A0A}
+.nav-list a.btn--primary:hover{color:#0A0A0A}
+/* .wrap.prose: keep the page gutter alignment, limit only the text measure */
+.wrap.prose{max-width:var(--wrap)}
+.wrap.prose > *{max-width:var(--measure)}
+/* The hidden attribute must always win over component display rules (e.g. .form{display:grid}) */
+[hidden]{display:none!important}

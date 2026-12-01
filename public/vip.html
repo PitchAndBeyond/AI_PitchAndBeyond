@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VIP Club — AI Pitch &amp; Beyond</title>
+<meta name="description" content="The AI Pitch &amp; Beyond VIP Club: a private professional network for founders, investors and professionals. Join the founding member list.">
+<link rel="canonical" href="https://example.com/vip.html">
+<meta property="og:title" content="VIP Club — AI Pitch &amp; Beyond">
+<meta property="og:description" content="The AI Pitch &amp; Beyond VIP Club: a private professional network for founders, investors and professionals. Join the founding member list.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://example.com/vip.html">
+<meta property="og:site_name" content="AI Pitch &amp; Beyond">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/form-page.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="hero hero--page"><div class="wrap">
+    <h1>Your network. Your next opportunity.</h1>
+    <p class="tagline">Give a connection. Get a connection. Grow together.</p>
+    <p class="lede">The VIP Club is a private professional community. Members find each other, connect on LinkedIn and open doors for one another.</p>
+  </div></section>
+
+  <section class="section--tight"><div class="wrap vip">
+    <div>
+      <h2>Planned membership</h2>
+      <p class="vip-price">First three months free. <span>Then $5/month.</span> Cancel anytime.</p>
+      <p class="muted">The VIP Club isn't open yet. Joining the founding member list doesn't start a membership, and you won't be charged anything. We'll email you when membership opens.</p>
+    </div>
+    <ul>
+      <li>Private professional member directory</li>
+      <li>LinkedIn-based networking</li>
+      <li>Warm introduction requests</li>
+      <li>Professional collaboration opportunities</li>
+      <li>Priority event registration</li>
+      <li>VIP networking opportunities</li>
+      <li>Member spotlights</li>
+      <li>Networking across cities as we grow</li>
+    </ul>
+  </div></section>
+
+  <section class="section" id="join"><div class="wrap split">
+    <div>
+      <h2>Join the founding member list</h2>
+      <p class="muted">Founding members hear first when the club opens.</p>
+      <p class="muted">Introductions in the club are always optional for both people. Read the <a href="community-guidelines.html">community guidelines</a>.</p>
+    </div>
+    <form class="form" data-fn="join-vip-list" novalidate
+      data-success="You're on the founding member list. We'll email you when the VIP Club opens. Nothing has been charged.">
+      <div class="field"><label for="vip-name">Full name <span class="req" aria-hidden="true">*</span></label><input id="vip-name" name="name" autocomplete="name" required maxlength="120"></div>
+      <div class="field"><label for="vip-email">Email <span class="req" aria-hidden="true">*</span></label><input id="vip-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+      <div class="field"><label for="vip-title">Professional title <span class="hint">(optional)</span></label><input id="vip-title" name="professional_title" autocomplete="organization-title" maxlength="120"></div>
+      <div class="field"><label for="vip-li">LinkedIn profile <span class="hint">(optional)</span></label><input id="vip-li" name="linkedin_url" type="url" inputmode="url" placeholder="https://www.linkedin.com/in/…" pattern="https://([a-z]+\.)?linkedin\.com/.+" maxlength="500"></div>
+      <div class="field"><label for="vip-int">What kind of connections are you looking for? <span class="hint">(optional)</span></label><input id="vip-int" name="interests" maxlength="300"></div>
+      <label class="check"><input type="checkbox" name="marketing_consent"> Also send me occasional news about events. You can unsubscribe anytime.</label>
+      <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn btn--primary" type="submit">Join the founding member list</button>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>
+  </div></section>
+</main>
+</body>
+</html>

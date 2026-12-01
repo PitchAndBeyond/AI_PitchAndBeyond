@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /admin/
+Disallow: /login.html
 Disallow: /dashboard.html
 Disallow: /profile.html
 Disallow: /settings.html

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in — AI Pitch &amp; Beyond</title>
+<meta name="description" content="Sign in to AI Pitch &amp; Beyond.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://example.com/login.html">
+<meta property="og:title" content="Sign in — AI Pitch &amp; Beyond">
+<meta property="og:description" content="Sign in to AI Pitch &amp; Beyond.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://example.com/login.html">
+<meta property="og:site_name" content="AI Pitch &amp; Beyond">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/login.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="hero hero--page"><div class="wrap">
+    <h1 id="login-title">Sign in</h1>
+    <p class="lede" id="login-intro">Accounts are for the AI Pitch &amp; Beyond team right now. Member accounts open with the VIP Club.</p>
+    <p class="form-msg" id="login-status" role="status" aria-live="polite" hidden></p>
+
+    <form class="form" id="signin-form" novalidate>
+      <div class="field"><label for="li-email">Email</label><input id="li-email" name="email" type="email" autocomplete="username" required maxlength="254"></div>
+      <div class="field"><label for="li-pass">Password</label><input id="li-pass" name="password" type="password" autocomplete="current-password" required maxlength="200"></div>
+      <button class="btn btn--primary" type="submit">Sign in</button>
+      <button class="linklike" type="button" id="show-forgot">Forgot your password?</button>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>
+
+    <form class="form" id="enroll-form" novalidate hidden>
+      <h2>Set up two-step verification</h2>
+      <p class="muted">Admin accounts need an authenticator app (for example Google Authenticator, 1Password or Authy).</p>
+      <ol class="prose">
+        <li>Open your authenticator app and scan this code.</li>
+        <li>Enter the 6-digit code it shows.</li>
+      </ol>
+      <img id="enroll-qr" alt="QR code for your authenticator app" width="200" height="200">
+      <p class="muted">Can't scan? Enter this key by hand: <code id="enroll-secret"></code></p>
+      <div class="field"><label for="en-code">6-digit code</label><input id="en-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+      <button class="btn btn--primary" type="submit">Verify and continue</button>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>
+
+    <form class="form" id="verify-form" novalidate hidden>
+      <h2>Enter your verification code</h2>
+      <p class="muted">Open your authenticator app and enter the 6-digit code for AI Pitch &amp; Beyond.</p>
+      <div class="field"><label for="vf-code">6-digit code</label><input id="vf-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+      <button class="btn btn--primary" type="submit">Verify and continue</button>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>
+
+    <form class="form" id="forgot-form" novalidate hidden>
+      <h2>Reset your password</h2>
+      <div class="field"><label for="fg-email">Email</label><input id="fg-email" name="email" type="email" autocomplete="username" required maxlength="254"></div>
+      <button class="btn btn--primary" type="submit">Send reset link</button>
+      <button class="linklike" type="button" id="back-signin">Back to sign in</button>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>
+
+    <form class="form" id="recovery-form" novalidate hidden>
+      <h2>Choose a new password</h2>
+      <div class="field"><label for="rc-pass">New password <span class="hint">(at least 12 characters)</span></label><input id="rc-pass" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="200" required></div>
+      <button class="btn btn--primary" type="submit">Save new password</button>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>
+  </div></section>
+</main>
+</body>
+</html>

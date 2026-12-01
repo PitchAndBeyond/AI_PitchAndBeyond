@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event — AI Pitch &amp; Beyond</title>
+<meta name="description" content="AI Pitch &amp; Beyond event details: theme, agenda and waitlist.">
+<link rel="canonical" href="https://example.com/event.html">
+<meta property="og:title" content="Event — AI Pitch &amp; Beyond">
+<meta property="og:description" content="AI Pitch &amp; Beyond event details: theme, agenda and waitlist.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://example.com/event.html">
+<meta property="og:site_name" content="AI Pitch &amp; Beyond">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/event.js"></script>
+</head>
+<body>
+<main id="main"><div id="event"><section class="hero hero--page"><div class="wrap"><p class="muted">Loading event…</p></div></section></div></main>
+<template id="waitlist-template">
+    <form class="form" id="waitlist-form" novalidate>
+      <div class="field"><label for="wl-name">Full name</label><input id="wl-name" name="name" autocomplete="name" required maxlength="120"></div>
+      <div class="field"><label for="wl-email">Email</label><input id="wl-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+      <div class="field"><label for="wl-event">Event</label><select id="wl-event" name="event_slug" required></select></div>
+      <div class="field"><label for="wl-cat">I am attending as</label>
+        <select id="wl-cat" name="category" required><option value="attendee">General attendee</option><option value="founder">Startup founder</option><option value="investor">Investor</option><option value="professional">Business professional</option></select></div>
+      <div class="field"><label for="wl-int">What are you interested in? <span class="hint">(optional)</span></label><input id="wl-int" name="interests" maxlength="300"></div>
+      <label class="check"><input type="checkbox" name="marketing_consent"> Send me occasional news about future events. You can unsubscribe anytime.</label>
+      <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn btn--primary" type="submit">Join the waitlist</button>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>
+</template>
+</body>
+</html>

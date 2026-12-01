@@ -1,6 +1,6 @@
 // Data access. Reads published events via RLS-protected views; falls back to static data in preview mode.
 import { getClient, isConfigured } from "./supabase.js";
-import { FALLBACK_EVENTS, SITE } from "../../config/site.config.js";
+import { FALLBACK_AGENDA, FALLBACK_EVENTS, SITE } from "../../config/site.config.js";
 
 export async function listEvents(){
   if (!isConfigured()) return FALLBACK_EVENTS;
@@ -26,4 +26,19 @@ export async function getSettings(){
     if (row.key === "contact_email" && row.value) base.contactEmail = row.value;
   }
   return base;
+}
+
+export async function getEvent(slug){
+  if (!slug) return null;
+  return (await listEvents()).find(e => e.slug === slug) || null;
+}
+// Agenda rows come from event_agenda_items (RLS: only for published events).
+export async function getAgenda(ev){
+  if (!ev) return [];
+  if (!isConfigured()) return ev.event_type === "AI Pitch Night" ? FALLBACK_AGENDA : [];
+  const c = await getClient();
+  const { data, error } = await c.from("event_agenda_items")
+    .select("position,time_label,title,events!inner(slug)").eq("events.slug", ev.slug).order("position");
+  if (error) { console.error(error); return []; }
+  return data;
 }

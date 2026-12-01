@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitch your startup — AI Pitch &amp; Beyond</title>
+<meta name="description" content="Apply to present your AI startup at an AI Pitch Night in Boston: a live demo, public Q&amp;A and a room of founders, investors and professionals. Not a competition.">
+<link rel="canonical" href="https://example.com/pitch.html">
+<meta property="og:title" content="Pitch your startup — AI Pitch &amp; Beyond">
+<meta property="og:description" content="Apply to present your AI startup at an AI Pitch Night in Boston: a live demo, public Q&amp;A and a room of founders, investors and professionals. Not a competition.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://example.com/pitch.html">
+<meta property="og:site_name" content="AI Pitch &amp; Beyond">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/form-page.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="hero hero--page"><div class="wrap">
+    <h1>Pitch your startup</h1>
+    <p class="lede">Show what you're building to a room of founders, investors and business professionals. Each AI Pitch Night features four to five AI startups.</p>
+  </div></section>
+
+  <section class="section--tight"><div class="wrap split">
+    <div>
+      <h2>What presenting looks like</h2>
+      <ul class="ruled">
+        <li><strong>A live product demo</strong><span>Show the product working, not just slides.</span></li>
+        <li><strong>Public Q&amp;A</strong><span>Questions come from the audience: founders, investors and professionals.</span></li>
+        <li><strong>Not a competition</strong><span>No judges, no rankings, no winners. You're there for exposure, feedback and connections.</span></li>
+        <li><strong>Investors are welcome</strong><span>Investors are invited to every Pitch Night, but we can't guarantee who attends, and presenting doesn't guarantee funding.</span></li>
+      </ul>
+      <h2>How selection works</h2>
+      <ol class="ruled">
+        <li><strong>1. Apply</strong><span>It's free to apply. Applying doesn't commit you to anything.</span></li>
+        <li><strong>2. Review</strong><span>Our team reviews every application and emails you with a decision.</span></li>
+        <li><strong>3. Confirm</strong><span>If you're approved, we'll send the next steps. The Founding Season presenter fee is $59 (planned standard price: $99). You only pay if you're approved.</span></li>
+      </ol>
+      <p class="muted">Only confirmed presenters are listed publicly. Read the <a href="presenter-terms.html">presenter terms</a> before you apply.</p>
+    </div>
+
+    <div>
+      <h2 id="apply">Apply to pitch</h2>
+      <form class="form form--wide" data-fn="submit-startup-application" novalidate
+        data-success="Application received. We've emailed you a confirmation and will be in touch after we review it. You don't need to pay anything now.">
+        <p class="form-note">Fields marked <span class="req" aria-hidden="true">*</span> are required.</p>
+        <div class="field"><label for="sa-name">Founder name <span class="req" aria-hidden="true">*</span></label><input id="sa-name" name="founder_name" autocomplete="name" required maxlength="120"></div>
+        <div class="field"><label for="sa-email">Email <span class="req" aria-hidden="true">*</span></label><input id="sa-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+        <div class="field"><label for="sa-startup">Startup name <span class="req" aria-hidden="true">*</span></label><input id="sa-startup" name="startup_name" autocomplete="organization" required maxlength="120"></div>
+        <div class="field"><label for="sa-web">Startup website <span class="hint">(optional)</span></label><input id="sa-web" name="website_url" type="url" inputmode="url" placeholder="https://" pattern="https://.+" maxlength="500"></div>
+        <div class="field"><label for="sa-li">Your LinkedIn profile <span class="hint">(optional)</span></label><input id="sa-li" name="linkedin_url" type="url" inputmode="url" placeholder="https://www.linkedin.com/in/…" pattern="https://([a-z]+\.)?linkedin\.com/.+" maxlength="500"></div>
+        <div class="field"><label for="sa-ind">Industry <span class="req" aria-hidden="true">*</span></label><input id="sa-ind" name="industry" required maxlength="80" placeholder="e.g. Healthcare, Education, Fintech"></div>
+        <div class="field"><label for="sa-stage">Startup stage <span class="req" aria-hidden="true">*</span></label><select id="sa-stage" name="stage" required><option value="">Choose a stage</option><option value="idea">Idea</option><option value="prototype">Prototype</option><option value="mvp">MVP / beta</option><option value="early_revenue">Early revenue</option><option value="growth">Growth</option></select></div>
+        <div class="field"><label for="sa-loc">Company location <span class="req" aria-hidden="true">*</span></label><input id="sa-loc" name="company_location" required maxlength="120" placeholder="City, state or country"></div>
+        <div class="field"><label for="sa-desc">Short description <span class="req" aria-hidden="true">*</span> <span class="hint">(one or two sentences, up to 280 characters)</span></label><textarea id="sa-desc" name="short_description" required maxlength="280" rows="3"></textarea></div>
+        <div class="field"><label for="sa-prob">What problem are you solving? <span class="req" aria-hidden="true">*</span></label><textarea id="sa-prob" name="problem" required maxlength="1500"></textarea></div>
+        <div class="field"><label for="sa-ai">How does your product use AI? <span class="req" aria-hidden="true">*</span></label><textarea id="sa-ai" name="ai_application" required maxlength="1500"></textarea></div>
+        <div class="field"><label for="sa-demo">Can you show a live product demo? <span class="req" aria-hidden="true">*</span></label><select id="sa-demo" name="demo_available" required><option value="">Choose an answer</option><option value="yes">Yes</option><option value="no">No</option><option value="not_sure">Not sure yet</option></select></div>
+        <fieldset data-min="1"><legend>What are you looking for? <span class="req" aria-hidden="true">*</span></legend>
+          <div class="checks"><label class="check"><input type="checkbox" name="looking_for" value="feedback" data-list> Feedback</label><label class="check"><input type="checkbox" name="looking_for" value="customers" data-list> Customers</label><label class="check"><input type="checkbox" name="looking_for" value="investors" data-list> Investors</label><label class="check"><input type="checkbox" name="looking_for" value="partners" data-list> Partners</label><label class="check"><input type="checkbox" name="looking_for" value="talent" data-list> Talent and hires</label><label class="check"><input type="checkbox" name="looking_for" value="mentors" data-list> Mentors</label><label class="check"><input type="checkbox" name="looking_for" value="media" data-list> Media exposure</label></div>
+        </fieldset>
+        <div class="field"><label for="sa-event">Preferred event</label><select id="sa-event" name="event_slug" data-events="pitch" data-any="Any upcoming Pitch Night"></select></div>
+        <div class="field"><label for="sa-deck">Pitch deck link <span class="hint">(optional, a shareable link)</span></label><input id="sa-deck" name="pitch_deck_url" type="url" inputmode="url" placeholder="https://" pattern="https://.+" maxlength="500"></div>
+        <label class="check"><input type="checkbox" name="presenter_terms" required> I've read and agree to the <a href="presenter-terms.html" target="_blank" rel="noopener">presenter terms</a>. <span class="req" aria-hidden="true">*</span></label>
+        <label class="check"><input type="checkbox" name="media_consent"> If I present, I'm happy for my presentation to be photographed or recorded for AI Pitch &amp; Beyond's channels. (Optional, and not a condition of presenting.)</label>
+        <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <button class="btn btn--primary" type="submit">Submit application</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

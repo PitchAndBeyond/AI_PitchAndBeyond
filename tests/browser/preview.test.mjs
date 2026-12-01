@@ -1,0 +1,188 @@
+// Browser checks for the static site in PREVIEW MODE (no Supabase configured).
+// Run: node tests/browser/preview.test.mjs        (needs Playwright + Chromium; see README "Testing")
+// Serves public/ locally, applies the production CSP from public/_headers, then for every page checks:
+// no JS errors / CSP violations, one <h1>, title + description + canonical, no horizontal scroll at phone
+// width, every internal link resolves, forms validate and show the "not connected yet" message.
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile, readdir } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const PUBLIC = fileURLToPath(new URL("../../public/", import.meta.url));
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".xml": "application/xml", ".txt": "text/plain" };
+
+const headersFile = await readFile(join(PUBLIC, "_headers"), "utf8");
+const CSP = headersFile.match(/Content-Security-Policy: (.+)/)[1];
+
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^\/+/, "") || "index.html";
+  const file = join(PUBLIC, path.endsWith("/") ? path + "index.html" : path);
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { "Content-Type": TYPES[extname(file)] || "application/octet-stream", "Content-Security-Policy": CSP });
+    res.end(body);
+  } catch {
+    res.writeHead(404, { "Content-Type": "text/html", "Content-Security-Policy": CSP });
+    res.end(await readFile(join(PUBLIC, "404.html")));
+  }
+}).listen(0);
+const BASE = `http://localhost:${server.address().port}/`;
+
+const pages = (await readdir(PUBLIC)).filter(f => f.endsWith(".html")).concat(["admin/index.html"]);
+const failures = [];
+const fail = (page, msg) => failures.push(`${page}: ${msg}`);
+let checks = 0;
+const ok = (cond, page, msg) => { checks++; if (!cond) fail(page, msg); };
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
+const linkTargets = new Set();
+
+for (const p of pages) {
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(`pageerror: ${e.message}`));
+  page.on("console", m => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
+  page.on("requestfailed", r => errors.push(`requestfailed: ${r.url()}`));
+  const resp = await page.goto(BASE + p, { waitUntil: "networkidle" });
+  await page.waitForTimeout(150);
+  ok(resp.status() === 200, p, `HTTP ${resp.status()}`);
+  ok(errors.length === 0, p, errors.join(" | "));
+
+  const info = await page.evaluate(() => ({
+    h1: document.querySelectorAll("h1").length,
+    title: document.title,
+    desc: document.querySelector('meta[name="description"]')?.content || "",
+    canonical: document.querySelector('link[rel="canonical"]')?.href || "",
+    og: document.querySelector('meta[property="og:title"]')?.content || "",
+    robots: document.querySelector('meta[name="robots"]')?.content || "",
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    header: !!document.querySelector(".site-header"), footer: !!document.querySelector(".site-footer"),
+    links: [...document.querySelectorAll("a[href]")].map(a => a.getAttribute("href")),
+    styleAttrs: document.querySelectorAll("[style]").length,
+    eyebrowCaps: [...document.querySelectorAll("p,span,small")].filter(e => getComputedStyle(e).textTransform === "uppercase").length,
+    notice: document.querySelector(".notice")?.textContent || "",
+  }));
+  ok(info.h1 === 1, p, `expected 1 <h1>, found ${info.h1}`);
+  ok(info.title.length > 5, p, "missing <title>");
+  ok(info.header && info.footer, p, "header/footer not injected");
+  ok(info.overflow <= 0, p, `horizontal scroll at 375px (${info.overflow}px)`);
+  ok(info.eyebrowCaps === 0, p, "uppercase text found");
+  ok(info.styleAttrs === 0, p, "inline style attribute (blocked by CSP)");
+  if (p.startsWith("admin/") || p === "login.html" || p === "404.html") ok(/noindex/.test(info.robots), p, "should be noindex");
+  else {
+    ok(info.desc.length > 30, p, "missing meta description");
+    ok(info.canonical.startsWith("https://"), p, "missing canonical");
+    ok(info.og.length > 0, p, "missing og:title");
+    ok(!/noindex/.test(info.robots), p, "public page is noindex");
+  }
+  if (["privacy", "terms", "refunds", "membership-terms", "community-guidelines", "presenter-terms", "accessibility"].some(n => p === `${n}.html`))
+    ok(/Template, requires legal review before launch/.test(info.notice), p, "legal template notice missing");
+  for (const h of info.links) {
+    if (/^(https?:|mailto:|#)/.test(h)) continue;
+    linkTargets.add(new URL(h, BASE + p).pathname);
+  }
+  await page.close();
+}
+
+// Every internal link resolves to a real file (not the 404 fallback).
+for (const path of linkTargets) {
+  const file = join(PUBLIC, decodeURIComponent(path).replace(/^\/+/, ""));
+  try { await readFile(file); checks++; } catch { fail("links", `broken internal link ${path}`); }
+}
+
+// Forms: required-field validation blocks submit; a valid submit in preview mode shows "not connected".
+const FORMS = {
+  "pitch.html": async pg => {
+    await pg.fill("#sa-name", "Ada"); await pg.fill("#sa-email", "ada@example.org"); await pg.fill("#sa-startup", "Acme");
+    await pg.fill("#sa-ind", "Health"); await pg.selectOption("#sa-stage", "mvp"); await pg.fill("#sa-loc", "Boston");
+    await pg.fill("#sa-desc", "Short"); await pg.fill("#sa-prob", "Problem"); await pg.fill("#sa-ai", "AI");
+    await pg.selectOption("#sa-demo", "yes"); await pg.check('input[name=looking_for][value=feedback]');
+    await pg.check('input[name=presenter_terms]');
+  },
+  "investors.html": async pg => {
+    await pg.fill("#iv-name", "Ivy"); await pg.fill("#iv-email", "ivy@example.org"); await pg.fill("#iv-org", "Fund");
+    await pg.selectOption("#iv-cat", "angel");
+  },
+  "vip.html": async pg => { await pg.fill("#vip-name", "Vic"); await pg.fill("#vip-email", "vic@example.org"); },
+  "partners.html": async pg => {
+    await pg.fill("#pt-name", "Pat"); await pg.fill("#pt-company", "Co"); await pg.fill("#pt-email", "pat@example.org");
+    await pg.selectOption("#pt-int", "founding_venue");
+  },
+  "contact.html": async pg => {
+    await pg.fill("#ct-name", "Cal"); await pg.fill("#ct-email", "cal@example.org"); await pg.fill("#ct-msg", "Hello");
+  },
+  "index.html": async pg => { await pg.fill("#wl-name", "Wes"); await pg.fill("#wl-email", "wes@example.org"); },
+  "event.html?e=2027-02-ai-agents-the-digital-workforce": async pg => { await pg.fill("#wl-name", "Wes"); await pg.fill("#wl-email", "wes@example.org"); },
+};
+for (const [p, fill] of Object.entries(FORMS)) {
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + p, { waitUntil: "networkidle" });
+  const form = pg.locator("main form").first();
+  const msg = form.locator(".form-msg");
+  await form.locator("button[type=submit]").click();
+  ok(await msg.isHidden(), p, "empty form was submitted (validation didn't block it)");
+  await fill(pg);
+  await form.locator("button[type=submit]").click();
+  await msg.waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
+  ok(/isn't connected yet/.test(await msg.textContent()), p, `expected "not connected" message, got: ${await msg.textContent()}`);
+  await pg.close();
+}
+
+// Pitch form: "looking for" needs at least one box.
+{
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "pitch.html", { waitUntil: "networkidle" });
+  const options = await pg.locator("#sa-event option").allTextContents();
+  ok(options[0] === "Any upcoming Pitch Night" && options.length > 1 && options.every(o => !/Beyond Connections/.test(o)), "pitch.html", "event select should list Pitch Nights only");
+  await pg.close();
+}
+
+// Event detail: agenda from fallback data, unknown slug handled, waitlist preselects the event.
+{
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "event.html?e=2027-01-ai-beyond-the-hype", { waitUntil: "networkidle" });
+  ok(await pg.locator(".agenda li").count() === 11, "event.html", "expected 11 agenda items");
+  ok((await pg.locator("h1").textContent()).includes("AI Beyond the Hype"), "event.html", "theme not in h1");
+  ok(/AI Beyond the Hype/.test(await pg.title()), "event.html", "title not set from event");
+  ok(await pg.locator("#wl-event").inputValue() === "2027-01-ai-beyond-the-hype", "event.html", "waitlist didn't preselect event");
+  ok((await pg.locator(".facts").textContent()).includes("TBD"), "event.html", "venue/day should be TBD");
+  ok(await pg.locator('script[type="application/ld+json"]').count() === 0, "event.html", "Event JSON-LD must not appear for unconfirmed events");
+  await pg.goto(BASE + "event.html?e=2027-04-find-your-next-collaborator", { waitUntil: "networkidle" });
+  ok(await pg.locator(".agenda").count() === 0, "event.html", "Beyond Connections shouldn't show the Pitch Night agenda");
+  await pg.goto(BASE + "event.html?e=nope", { waitUntil: "networkidle" });
+  ok((await pg.locator("h1").textContent()) === "Event not found", "event.html", "unknown slug not handled");
+  await pg.close();
+}
+
+// Calendar links to event pages; admin and login explain preview mode.
+{
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "events.html", { waitUntil: "networkidle" });
+  ok(await pg.locator('.cal-item a[href^="event.html?e="]').count() === 21, "events.html", "calendar items should link to event pages");
+  await pg.goto(BASE + "admin/index.html", { waitUntil: "networkidle" });
+  ok(/preview mode/.test(await pg.locator("#admin-status").textContent()), "admin", "admin should explain preview mode");
+  ok(await pg.locator("#admin-app").isHidden(), "admin", "admin UI visible without auth");
+  await pg.goto(BASE + "login.html", { waitUntil: "networkidle" });
+  ok(/isn't connected yet/.test(await pg.locator("#login-status").textContent()), "login", "login should explain preview mode");
+  for (const id of ["signin-form","enroll-form","verify-form","forgot-form","recovery-form"])
+    ok(!(await pg.locator("#" + id).isVisible()), "login", `#${id} should be hidden in preview mode`);
+  await pg.close();
+}
+
+// Keyboard: first Tab reaches the skip link, and focus is visible.
+{
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "pitch.html", { waitUntil: "networkidle" });
+  await pg.keyboard.press("Tab");
+  const f = await pg.evaluate(() => ({ cls: document.activeElement.className, outline: getComputedStyle(document.activeElement).outlineStyle }));
+  ok(f.cls === "skip" && f.outline !== "none", "pitch.html", `skip link not first/visible on focus (${JSON.stringify(f)})`);
+  await pg.close();
+}
+
+await browser.close(); server.close();
+if (failures.length) { console.error(`FAILED ${failures.length} of ${checks} checks:\n- ` + failures.join("\n- ")); process.exit(1); }
+console.log(`ALL ${checks} BROWSER CHECKS PASSED (${pages.length} pages, ${linkTargets.size} internal link targets)`);

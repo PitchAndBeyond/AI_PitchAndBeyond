@@ -1,0 +1,110 @@
+// Sign-in with Supabase Auth (email + password), then MFA (TOTP) for admins.
+// The database requires an MFA-verified session (aal2) for every admin permission, so this page only
+// makes that step convenient; skipping it in the browser gains nothing.
+import { getClient } from "./supabase.js";
+
+// Read before the Supabase client starts: it consumes the reset-link tokens from the URL hash.
+const IS_RECOVERY = location.hash.includes("type=recovery");
+const $ = id => document.getElementById(id);
+const FORMS = ["signin-form", "enroll-form", "verify-form", "forgot-form", "recovery-form"];
+const status = $("login-status");
+
+// Only same-site relative .html paths are allowed as a redirect target.
+const nextParam = new URLSearchParams(location.search).get("next") || "";
+const NEXT = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.html$/.test(nextParam) ? nextParam : "admin/index.html";
+
+function show(id){
+  FORMS.forEach(f => { $(f).hidden = f !== id; });
+  status.hidden = true;
+  $(id)?.querySelector("input")?.focus();
+}
+function say(form, kind, text){
+  const m = $(form).querySelector(".form-msg");
+  m.dataset.kind = kind; m.textContent = text; m.hidden = false;
+}
+function pageStatus(kind, text){ status.dataset.kind = kind; status.textContent = text; status.hidden = false; }
+async function busy(form, fn){
+  const btn = $(form).querySelector("button[type=submit]"), label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Working…";
+  try { await fn(); } finally { btn.disabled = false; btn.textContent = label; }
+}
+
+const c = await getClient();
+if (!c) {
+  FORMS.forEach(f => { $(f).hidden = true; });
+  pageStatus("error", "Sign-in isn't connected yet. The site is in preview mode until the database is set up.");
+} else {
+  let factorId = null;
+
+  async function afterSignIn(){
+    const [a, s] = await Promise.all([c.rpc("has_role", { r: "admin" }), c.rpc("has_role", { r: "super_admin" })]);
+    if (!(a.data || s.data)) {
+      FORMS.forEach(f => { $(f).hidden = true; });
+      pageStatus("ok", "You're signed in. There's nothing to manage on this account yet. Member features open with the VIP Club.");
+      return;
+    }
+    const { data: aal } = await c.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.currentLevel === "aal2") { location.href = NEXT; return; }
+
+    const { data: factors, error } = await c.auth.mfa.listFactors();
+    if (error) { pageStatus("error", error.message); return; }
+    const verified = (factors?.totp || []).filter(f => f.status === "verified");
+    if (verified.length) { factorId = verified[0].id; show("verify-form"); return; }
+
+    // First admin sign-in: remove any half-finished enrollment, then enroll a new authenticator.
+    for (const f of (factors?.all || []).filter(f => f.status === "unverified")) await c.auth.mfa.unenroll({ factorId: f.id });
+    const { data: en, error: enErr } = await c.auth.mfa.enroll({ factorType: "totp", friendlyName: "Authenticator app" });
+    if (enErr) { pageStatus("error", `Couldn't start two-step setup: ${enErr.message}`); return; }
+    factorId = en.id;
+    $("enroll-qr").src = en.totp.qr_code;
+    $("enroll-secret").textContent = en.totp.secret;
+    show("enroll-form");
+  }
+
+  async function verifyCode(form){
+    const code = $(form).elements.code.value.trim();
+    if (!/^\d{6}$/.test(code)) { say(form, "error", "Enter the 6-digit code from your authenticator app."); return; }
+    const { error } = await c.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) { say(form, "error", "That code didn't work. Check the time on your phone and try the newest code."); return; }
+    location.href = NEXT;
+  }
+
+  c.auth.onAuthStateChange(event => { if (event === "PASSWORD_RECOVERY") show("recovery-form"); });
+
+  $("signin-form").addEventListener("submit", e => { e.preventDefault();
+    const f = e.target; if (!f.checkValidity()) { f.reportValidity(); return; }
+    busy("signin-form", async () => {
+      const { error } = await c.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+      if (error) { say("signin-form", "error", "That email and password don't match an account, or the email isn't verified yet."); return; }
+      f.password.value = "";
+      await afterSignIn();
+    });
+  });
+  $("enroll-form").addEventListener("submit", e => { e.preventDefault(); busy("enroll-form", () => verifyCode("enroll-form")); });
+  $("verify-form").addEventListener("submit", e => { e.preventDefault(); busy("verify-form", () => verifyCode("verify-form")); });
+
+  $("show-forgot").addEventListener("click", () => show("forgot-form"));
+  $("back-signin").addEventListener("click", () => show("signin-form"));
+  $("forgot-form").addEventListener("submit", e => { e.preventDefault();
+    const f = e.target; if (!f.checkValidity()) { f.reportValidity(); return; }
+    busy("forgot-form", async () => {
+      await c.auth.resetPasswordForEmail(f.email.value.trim(), { redirectTo: location.origin + location.pathname });
+      // Same message either way, so this form can't be used to discover accounts.
+      say("forgot-form", "ok", "If an account exists for that email, we've sent a link to reset the password.");
+    });
+  });
+  $("recovery-form").addEventListener("submit", e => { e.preventDefault();
+    const f = e.target; if (!f.checkValidity()) { f.reportValidity(); return; }
+    busy("recovery-form", async () => {
+      const { error } = await c.auth.updateUser({ password: f.password.value });
+      if (error) { say("recovery-form", "error", error.message); return; }
+      f.password.value = "";
+      await afterSignIn();
+    });
+  });
+
+  // Already signed in (or returning from a password-reset link)?
+  const { data } = await c.auth.getSession();
+  if (IS_RECOVERY && data.session) show("recovery-form");
+  else if (data.session) await afterSignIn();
+}

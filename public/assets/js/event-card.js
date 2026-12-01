@@ -1,6 +1,6 @@
 import { esc, money, eventWhen, monthLabel, STATUS_LABEL } from "./util.js";
 // Renders the ticket-stub card for one event. Ticket buttons appear ONLY when the backend says registration is open.
-export function ticketCard(ev){
+export function ticketCard(ev, { h = 2 } = {}){
   const when = eventWhen(ev);
   const open = ev.registration_status === "open";
   const ga = (ev.ticket_types||[]).find(t => /general/i.test(t.name));
@@ -23,7 +23,7 @@ export function ticketCard(ev){
   return `<article class="ticket" aria-labelledby="ev-title">
     <div class="ticket__main">
       <p class="ticket__type">${esc(ev.event_type)} <span class="status${ev.status==="planned"?" status--planned":""}">${esc(STATUS_LABEL[ev.status]||ev.status)}</span></p>
-      <h2 id="ev-title" class="ticket__theme">${esc(ev.theme)}</h2>
+      <h${h} id="ev-title" class="ticket__theme">${esc(ev.theme)}</h${h}>
       <dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${stats}
       <div class="actions">${ctas}</div>
