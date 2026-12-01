@@ -139,8 +139,10 @@ export async function mountLayout(){
   // Social buttons in page content (e.g. media.html) follow the same admin-editable settings as the footer.
   document.querySelectorAll("a[data-social]").forEach(a => {
     const url = settings.social[a.dataset.social];
-    if (/^https:\/\//.test(url || "")) a.href = url; else a.closest(".card")?.setAttribute("hidden", "");
+    if (/^https:\/\//.test(url || "")) a.href = url; else (a.closest(".card") || a.closest("li"))?.setAttribute("hidden", "");
   });
+  // Platform icons in page content (e.g. media.html "Follow Us"), from the same icon set as the footer.
+  document.querySelectorAll("[data-social-icon]").forEach(el => { el.innerHTML = ICONS[el.dataset.socialIcon] || ""; });
   accountMenu();
 }
 mountLayout();

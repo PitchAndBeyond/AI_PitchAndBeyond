@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media — Admin — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/admin-media.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Media page</h1>
+    <nav class="admin-nav" aria-label="Admin sections"><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="vip.html">VIP Club</a><a href="partners.html">Partners</a><a href="media.html" aria-current="page">Media</a><a href="check-in.html">Check-in</a></nav>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <h2 class="admin-h">Latest Interview</h2>
+      <p class="muted">Automatically shows the newest full-length video (not Shorts) from the YouTube channel, checked about once an hour. The fallback video is shown if YouTube can't be reached, or always if you choose it below.</p>
+      <dl class="stats" id="media-state"></dl>
+
+      <form class="form form--wide" id="media-form" novalidate>
+        <fieldset><legend>Which video to feature</legend>
+          <label class="check"><input type="radio" name="mode" value="auto"> Newest full-length video from the channel (automatic)</label>
+          <label class="check"><input type="radio" name="mode" value="manual"> Always the fallback video below</label>
+        </fieldset>
+        <div class="field"><label for="md-url">Fallback video link <span class="hint">(a YouTube video link, not a Short; optional in automatic mode)</span></label><input id="md-url" name="fallback_url" type="url" inputmode="url" maxlength="300" placeholder="https://www.youtube.com/watch?v=…"></div>
+        <div class="field"><label for="md-title">Fallback video title <span class="hint">(optional; taken from YouTube if left empty)</span></label><input id="md-title" name="fallback_title" maxlength="200"></div>
+        <details><summary>Advanced: YouTube channel ID</summary>
+          <div class="field"><label for="md-channel">Channel ID <span class="hint">(starts with UC; leave as is unless the channel changes)</span></label><input id="md-channel" name="channel_id" maxlength="24" pattern="UC[A-Za-z0-9_\-]{22}"></div>
+        </details>
+        <button class="btn btn--primary" type="submit">Save media settings</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

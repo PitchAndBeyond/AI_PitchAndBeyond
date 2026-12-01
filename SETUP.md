@@ -372,3 +372,18 @@ the waitlist ("Exact date, time and venue to be announced"). Dates, times and ve
 4. **Internal agenda**: one item per line (`time | item`). Only admins and city managers can see it; it's never public.
 
 Ticket sales can only open after the date, time and venue are published (the sales checklist shows it).
+
+## 10. Media page: "Latest Interview"
+
+The Media page shows the newest **full-length** video (not Shorts) from the YouTube channel
+`@ai.businessmindset` (channel ID `UCLmwQ_JmL9Q-n2Da4Z10_6w`). The `latest-video` Edge Function reads YouTube's free
+public feed of the channel's long-form uploads (no API key, nothing to pay for), and re-checks it about once an hour.
+A new video appears on the page within about an hour of publishing.
+
+- **Admin → Media**: choose *Newest full-length video* (automatic) or *Always the fallback video*, and set the fallback
+  video link (any normal YouTube video link; Shorts are refused). The fallback is also shown if YouTube can't be
+  reached and no video has been found yet. Saving makes the page check YouTube again on its next visit.
+- The player uses YouTube's privacy-enhanced mode (`youtube-nocookie.com`), never autoplays, and links to YouTube
+  underneath in case it can't load.
+- The function is public (read-only) and uses the same `ALLOWED_ORIGINS` secret as the forms; until that secret is set,
+  the page still shows the last video found or the fallback video.

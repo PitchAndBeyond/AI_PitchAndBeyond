@@ -32,6 +32,7 @@ The site is in **waitlist mode**; payments are **test mode only**.
 | VIP members (suspend/restore, hide profiles, CSV), networking categories, growth and membership revenue | Admin → VIP Club | Admin UI (audited) |
 | VIP-only networking events | Admin → Events and tickets → Manage → VIP networking event | Admin UI (audited) |
 | Confirmed partners and sponsors (name, category, logo, website, description, order, confirmed) | Admin → Partners | Admin UI (audited); only confirmed partners appear on the Partners page |
+| Media page featured video (automatic newest full-length video, or a chosen fallback video) | Admin → Media | Admin UI (audited) |
 | Contact email, social links, hold minutes, presenter deadline days | Supabase → Table Editor → `platform_settings` | No admin screen yet |
 | Page text (homepage, about, legal pages) | GitHub files in `public/` | Needs a code change (content editor not built) |
 
@@ -217,6 +218,13 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Confirmed partners list on the Partners page, grouped by category, with logo and website; hidden when there are none (no placeholders) | Completed, tested (DB + browser) |
 | Admin → Partners: add, edit, remove, confirm/unconfirm, logo upload (PNG/JPG/WebP ≤ 1 MB) to the `partner-logos` Storage bucket (migration 18) | Completed, tested (DB + browser) — **logo upload requires the deployed Supabase project** |
 
+### Media page ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| New intro text; "Latest Interview": newest full-length video from the YouTube channel (free public feed of long-form uploads, Shorts excluded, no API key; `latest-video` Edge Function, cached hourly), privacy-enhanced 16:9 embed, no autoplay, real title | Completed, tested (functions + browser; the feed logic also checked once against the real channel) — **requires deployment** |
+| Admin → Media: automatic or chosen video, fallback video (used when YouTube can't be reached), channel ID (migration 22, audited) | Completed, tested (DB + browser) |
+| Compact "Follow Us" links with icons from the central social settings (replaces the three large cards) | Completed, tested (browser, 320–1280 px) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -226,9 +234,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (18 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
-| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (39 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (417) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn (106) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (19 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (46 tests) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (427) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn (106) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page (74) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 
