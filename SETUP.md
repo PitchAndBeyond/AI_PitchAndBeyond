@@ -9,7 +9,8 @@ and which settings exist. To put the site online, follow **[DEPLOYMENT.md](DEPLO
 |---|---|---|
 | Previewing the site on your computer | Python 3 (already on macOS and most Linux) | Free |
 | Going live | A GitHub account, a Cloudflare account, a Supabase account, a Resend account, a domain name | Free tiers cover launch; the domain costs about $10–15/year |
-| Running the tests (optional) | PostgreSQL 15+, Deno, Node.js + Playwright | Free |
+| Taking payments (test mode now) | A Stripe account | Free to set up; Stripe charges per successful payment (fees are absorbed: buyers pay exactly the listed price) |
+| Running the tests (optional) | PostgreSQL 15+ (with the dblink extension, part of postgresql-contrib), Deno, Node.js + Playwright | Free |
 
 ## 1. Preview the site on your computer (no accounts needed)
 
@@ -93,10 +94,11 @@ scripts/test-browser.sh
 
 | Suite | What it proves | What it can't prove |
 |---|---|---|
-| `tests/db/` (5 files) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue duplicate/retry rules, data constraints, on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims) |
-| `tests/functions/` (21 tests) | Every Edge Function: CORS, bot trap, validation, rate limit, duplicate handling, email queueing, Resend retry rules, template escaping | Real network calls to Supabase and Resend |
-| `tests/browser/preview` (289 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
+| `tests/db/` (10 files) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
+| `tests/functions/` (34 tests) | Every Edge Function: CORS, bot trap, validation, rate limits, email queueing, Resend retry rules, template escaping, Checkout parameters (price from the database, promo codes, attendee name, policy links, 30-minute minimum), **Stripe webhook signatures checked with the real Stripe SDK**, duplicates, auto-refunds, retries, door-staff invites | Real network calls to Supabase, Stripe and Resend |
+| `tests/browser/preview` (356 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
 | `tests/browser/connected` (43 checks) | Admin dashboard, sign-in + MFA flow, form success/error paths, against a stand-in Supabase client | That Supabase itself behaves as the stand-in does |
+| `tests/browser/payments` (57 checks) | Buy button states, ticket page QR (decoded back to the token), success polling, presenter payment, admin event page, check-in colours, offline banner, and a **real camera scan through Chromium's fake webcam** | Real iPhone cameras, real Stripe Checkout |
 
 ## 5. Replace the placeholder domain
 
@@ -105,3 +107,121 @@ The pages use `https://example.com` and `hello@example.com` as placeholders. Whe
 scripts/set-domain.sh aipitchandbeyond.com hello@aipitchandbeyond.com
 ```
 This edits files in `public/` only. Then commit and push (see DEPLOYMENT.md, step 8).
+
+## 6. Payments with Stripe (test mode)
+
+This stage runs Stripe in **test mode only**: no real money moves, and the functions refuse a live key unless
+`ALLOW_LIVE_PAYMENTS=true` is also set (see "Switching to live mode" below). Buyers pay on Stripe's own hosted
+Checkout page, so card details never touch this website. Stripe's fees are absorbed: the buyer pays exactly the
+listed price and the admin dashboard shows the fee separately.
+
+### 6.1 Create the account
+1. Go to <https://dashboard.stripe.com/register> and sign up. You can use test mode straight away, before Stripe
+   has verified your business.
+2. Make sure the **Test mode** toggle (top right of the dashboard) is on while you set things up.
+3. **Settings → Business → Public details:** set the public business name (shown on Checkout and receipts) and a
+   support email. **Settings → Branding:** upload the logo, set the accent color to `#D4AF37`.
+4. Verification and bank account are only needed for live mode (see below). Start them early: Stripe may ask for
+   business registration documents and they can take a few days.
+
+### 6.2 API key → Supabase secret
+1. **Developers → API keys** (test mode): reveal and copy the **Secret key**, which starts with `sk_test_`.
+   (Optional, stricter: create a **restricted key** with write access to Checkout Sessions and Refunds and read
+   access to Payment Intents, Charges and Balance transactions. It starts with `rk_test_`.)
+2. Save it as a function secret:
+   ```bash
+   npx supabase secrets set STRIPE_SECRET_KEY="sk_test_…"
+   ```
+   Never put a secret key in `public/`. The site doesn't need the publishable key at all, because Checkout is hosted by Stripe.
+
+### 6.3 Webhook endpoint (this is what confirms tickets)
+Only the webhook confirms a ticket; the "payment successful" page never does.
+1. **Developers → Webhooks → Add endpoint** (in newer dashboards: **Workbench → Webhooks → Create an event destination**, type *Webhook endpoint*, *Your account*).
+2. **Endpoint URL:** `https://YOUR-PROJECT-REF.supabase.co/functions/v1/stripe-webhook`
+3. **Events to send** — select exactly these five:
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `checkout.session.async_payment_failed`
+   - `checkout.session.expired`
+   - `charge.refunded`
+4. Save, then reveal the **Signing secret** (starts with `whsec_`) and store it:
+   ```bash
+   npx supabase secrets set STRIPE_WEBHOOK_SECRET="whsec_…"
+   ```
+5. Deploy (or redeploy) the functions: `npx supabase functions deploy --use-api`.
+
+If something fails, Stripe shows each delivery and our reply under the endpoint. Our function answers an error on
+purpose when it can't finish yet (for example a refund arriving before its payment), and Stripe retries
+automatically for up to three days. Duplicate deliveries are recognised and ignored.
+
+### 6.4 Test cards
+Use any future expiry date, any 3-digit CVC and any ZIP code.
+
+| Card number | What happens |
+|---|---|
+| `4242 4242 4242 4242` | Payment succeeds |
+| `4000 0025 0000 3155` | Asks for 3D Secure authentication, then succeeds |
+| `4000 0000 0000 9995` | Declined (insufficient funds). No ticket, and the seat is released when the session expires |
+| `4000 0000 0000 0002` | Declined (generic) |
+
+### 6.5 Promotion codes
+Checkout always shows an "Add promotion code" field. Codes are created in Stripe, not on this site:
+1. **Product catalog → Coupons → Create coupon** (percentage or amount off; optionally limit the total number of
+   redemptions or set an end date). Leave **Apply to specific products** off: our tickets are priced per checkout,
+   so product-restricted coupons won't match.
+2. Open the coupon → **Add promotion code**: the customer-facing code, e.g. `FOUNDERS10`. Optionally limit it to
+   first-time customers or a minimum amount.
+3. The amount actually paid (after the code) is what the admin dashboard reports as collected.
+A 100% code works too: the ticket is confirmed with $0 collected.
+
+### 6.6 Receipts
+Stripe can email its own receipt after each payment: **Settings → Business → Customer emails → Successful payments**.
+(In test mode Stripe doesn't send receipts automatically.) Our ticket email is sent either way.
+
+### 6.7 Scheduled jobs
+Besides the every-minute email job (DEPLOYMENT.md step 11), this stage has three database jobs:
+
+| Job | When | What it does |
+|---|---|---|
+| `release-reservations` | every 5 minutes | Marks lapsed 15-minute checkout holds as expired |
+| `presenter-payments` | hourly | One reminder 48 hours before a presenter's payment deadline; after the deadline, releases the seat and sets the application to "Payment pending — expired" for review |
+| `event-reminders` | hourly | 24-hour reminder emails with the ticket link (only events with a confirmed date) |
+
+To install them: **SQL Editor → New query**, paste the contents of `supabase/scheduled-jobs.sql`, **Run**.
+
+### 6.8 How a purchase flows (and the 15-minute hold)
+1. "Get your ticket" appears only while the database says the event is on sale (date, venue, venue permission and
+   capacity confirmed, sales open, seats left, before the ticket type's sales end, which defaults to the event start).
+2. The `create-checkout` function reads the price from the database, holds one seat for **15 minutes**
+   (setting `reservation_minutes`) and sends the buyer to Stripe.
+3. Stripe requires a Checkout page to stay open for at least 30 minutes. If someone pays after their 15-minute hold
+   ended, the webhook confirms the ticket if a seat is still free; otherwise it refunds them in full automatically
+   and emails them. Set `reservation_minutes` to 30 if you'd rather never have this case:
+   `update platform_settings set value = '30' where key = 'reservation_minutes';`
+4. Every ticket counts against capacity: paid, presenter (including approved presenters who haven't paid yet,
+   until their deadline) and complimentary.
+
+### 6.9 Refunds
+Issue refunds in the Stripe dashboard (**Payments → the payment → Refund**). Stripe tells our webhook, which cancels
+the ticket (its QR code stops working) and emails the buyer. Partial refunds are recorded but keep the ticket valid.
+When an event is cancelled from the admin page, you get a list of paid tickets to refund this way.
+
+### 6.10 Door staff invitations need working Auth emails
+Door staff are invited by email through Supabase Auth. Supabase's built-in email sender is limited to a few
+messages per hour, so connect it to Resend: **Authentication → Emails → SMTP Settings → Enable custom SMTP**:
+host `smtp.resend.com`, port `465`, username `resend`, password = a Resend API key, sender = an address on your
+verified domain. Also add `https://YOUR-DOMAIN/login.html` to **Authentication → URL Configuration → Redirect URLs**
+(already done in DEPLOYMENT.md step 9).
+
+### 6.11 Switching to live mode (later — not part of this stage)
+Do this only once business registration, bank account, tax advice and legal review are done (spec §21/§29).
+1. In Stripe, complete **Activate payments** (business details, identity, bank account for payouts).
+2. Ask an accountant whether Massachusetts sales tax applies to your tickets; Stripe Tax can be added later if needed.
+3. Switch the dashboard to live mode and repeat 6.2 and 6.3 with **live** keys: a new live webhook endpoint with
+   the same five events has its own signing secret.
+4. Set the secrets, including the deliberate live switch:
+   ```bash
+   npx supabase secrets set STRIPE_SECRET_KEY="sk_live_…" STRIPE_WEBHOOK_SECRET="whsec_…(live)" ALLOW_LIVE_PAYMENTS=true
+   ```
+5. `update platform_settings set value = '"live"' where key = 'payments_mode';`
+6. Buy one real ticket with your own card, check it end to end (email, QR, check-in), then refund it in Stripe.

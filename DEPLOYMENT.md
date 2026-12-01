@@ -121,9 +121,11 @@ npx supabase secrets set \
 ```bash
 npx supabase functions deploy --use-api
 ```
-This deploys all seven functions in `supabase/functions/` (`--use-api` means you don't need Docker). Check in
+This deploys all twelve functions in `supabase/functions/` (`--use-api` means you don't need Docker). Check in
 the dashboard under **Edge Functions**: you should see `join-waitlist`, `submit-startup-application`,
-`submit-investor-interest`, `submit-partner-inquiry`, `submit-contact`, `join-vip-list` and `send-emails`.
+`submit-investor-interest`, `submit-partner-inquiry`, `submit-contact`, `join-vip-list`, `send-emails`,
+`create-checkout`, `presenter-checkout`, `stripe-webhook`, `resend-tickets` and `admin-invite-staff`.
+The payment functions answer "Payments aren't set up yet" until step 14 is done.
 
 ## Step 8. Connect the website to Supabase and publish it on Cloudflare Pages
 
@@ -243,6 +245,43 @@ Do both at the same time: with the secret set but no site key, every form submis
 
 If an email shows `failed`, `last_error` says why (often an unverified domain or a wrong `EMAIL_FROM`).
 
+## Step 14. Payments and check-in (Stripe test mode)
+
+Follow **SETUP.md section 6** for the Stripe account, the test secret key, the webhook endpoint (five events) and
+its signing secret. Then:
+
+1. Deploy the functions again so they pick up the new secrets: `npx supabase functions deploy --use-api`.
+2. Install the three scheduled jobs: **SQL Editor** → paste `supabase/scheduled-jobs.sql` → **Run**.
+3. Connect Supabase Auth email to Resend (SETUP.md 6.10), so door staff invitations arrive.
+4. Set up the first event in **Admin → Events and tickets → Manage**: fill in **Event details** (start, venue,
+   tick the venue-permission box only once the venue has confirmed in writing, capacity). The checklist next to
+   **Open ticket sales** shows what's still missing. The button only works when the database allows it.
+5. Ticket prices live in the `ticket_types` table. The Founding Season prices for January–March are already there.
+   For April onwards, add a general admission type in **Table Editor → ticket_types → Insert row**
+   (`event_id`, `name` = General Admission, `kind` = general, `price_cents` e.g. 4900).
+
+Test it all in test mode (card `4242 4242 4242 4242`):
+
+| Check | How | Expected |
+|---|---|---|
+| Buy a ticket | Event page → **Get your ticket** → pay with the test card | Stripe Checkout shows the price, the attendee-name field, a promotion-code field and links to Terms and Refunds; after paying, "Your ticket is on its way to …" |
+| Ticket email | Inbox | Event details + **View your ticket**; the ticket page shows your name and a QR code |
+| Webhook | Stripe → Developers → Webhooks → your endpoint | Deliveries answered `200` |
+| Promotion code | Create a 100% code (SETUP 6.5), buy with it | Ticket confirmed, $0 collected in the admin revenue |
+| Sold out | Set capacity to the number sold | Event page shows **Join the waitlist** instead of **Get your ticket** |
+| Refund | Stripe → Payments → refund the test payment | Ticket shows as refunded in admin; refund email arrives; scanning it shows red "Refunded ticket" |
+| Resend | `ticket.html` → enter your email | Ticket email arrives again (same message is shown for unknown emails) |
+| Presenter | Admin → Records → Startup applications → **Approve and send payment link** | Founder email with a pay link; paying confirms the application and emails a presenter ticket |
+| Comp ticket | Admin → event → **Complimentary ticket** | Email with ticket + QR; counts toward sold/capacity |
+| Door staff | Admin → event → Door staff → invite a second email of yours | Invitation email → set password → set up authenticator → lands on Check-in for that event only |
+| Check-in | On a phone: `/admin/check-in.html` → **Start scanning** → scan your ticket QR | Green with name and ticket type; scanning again is yellow with the time |
+| Offline | Turn on airplane mode on the phone | Red "No connection" banner |
+| Cancel event | Use a test event; type its name to confirm | All holders emailed; list of paid tickets to refund in Stripe |
+
+Things that can only be verified this way (not in the automated tests): real Stripe signatures, Checkout's custom
+text and fields as Stripe renders them, real async payment methods, Stripe fee reporting, Stripe refund events,
+Supabase invitation emails, the real `aal2` MFA claim, pg_cron running the jobs, and scanning with a real iPhone.
+
 ## Updating the site later
 
 - **Text or pages:** edit files in `public/` (on github.com or locally), commit to `main`. Cloudflare republishes in about a minute.
@@ -261,6 +300,7 @@ If an email shows `failed`, `last_error` says why (often an unverified domain or
 
 ## What is deliberately not live yet
 
-Ticket checkout and Stripe, VIP trials/subscriptions, member accounts and dashboard, member directory, introductions,
-QR check-in and multi-city admin are later stages. The site says "waitlist" everywhere tickets would be sold, and
-ticket sales can't be switched on in the database until an event has a date, a venue, venue permission and a capacity.
+VIP trials/subscriptions, member accounts and dashboard, member directory, introductions and multi-city admin are
+later stages. Live payments are deliberately off (test mode only) until SETUP.md 6.11 is done. Ticket sales can't
+open for an event until it has a date, a venue, confirmed venue permission and a capacity; until then the site
+shows "Join the waitlist".

@@ -23,6 +23,13 @@ If the spec conflicts with these conventions, these conventions win; ask the own
 - Privileged permissions require MFA: `is_admin()` / `manages_city()` need `auth.jwt()->>'aal' = 'aal2'`.
   Tests simulate it with `set request.jwt.claims = '{"aal":"aal2"}'`.
 - Status changes go through `admin_set_status()` (allow-list + audit log). Don't add UPDATE policies for status.
+- Payments: only the Stripe webhook confirms tickets (`confirm_checkout()`); never from a redirect or the browser.
+  Seat decisions lock the event row (`reserve_ticket()`, `confirm_checkout()`, comp/presenter functions) and count
+  EVERY valid ticket plus active holds (`seats_taken()`).
+- Ticket tokens are bearer credentials: never selectable through the API; look up with `get_ticket(token)`.
+- Door staff (`event_staff`) are per event with an expiry and MFA; they use `staff_*`/`check_in_ticket()` only and
+  must never receive email addresses. `manages_city()` = admins + city managers only.
+- Concurrency tests use `dblink` (test database only).
 
 ## Edge Functions (`supabase/functions/`)
 - Writes from public forms go through Edge Functions using `_shared/http.ts`: CORS allow-list, honeypot,
@@ -32,6 +39,9 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   keep allowed values in `_shared/options.ts` in sync with the migration's CHECK constraints and the HTML options.
 - Emails: queue with `queueEmail()` (unique dedupe key); add the template to `_shared/email-templates.ts` AND the
   `email_outbox.template` CHECK list (new migration).
+- Stripe: TEST mode only (`assertTestModeKey`); prices always from the database; Checkout via `checkoutParams()`.
+  Webhook handlers must stay idempotent and throw (non-2xx) when they can't finish, so Stripe retries.
+- Third-party browser libraries are vendored and pinned in `public/assets/vendor/` (see its README), not loaded from CDNs.
 - Test: `scripts/test-functions.sh` (Deno) and `scripts/test-browser.sh` (Playwright).
 
 ## Secrets
