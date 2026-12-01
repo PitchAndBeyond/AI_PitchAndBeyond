@@ -52,6 +52,10 @@ class FakeStripe implements StripeApi {
   getPaymentDetails(_pi: string) { return Promise.resolve({ chargeId: "ch_1", feeCents: 117 }); }
   refund(pi: string, key: string, metadata: Row) { this.refunds.push({ pi, key, metadata }); return Promise.resolve({ id: "re_1" }); }
   verifyWebhook(raw: string, sig: string) { return this.verify(raw, sig); }
+  customers: Row[] = []; portals: string[] = []; cancelled: string[] = [];
+  createCustomer(params: Row, key: string) { this.customers.push({ ...params, key }); return Promise.resolve({ id: "cus_new" }); }
+  createPortalSession(customer: string, _url: string) { this.portals.push(customer); return Promise.resolve({ url: "https://billing.stripe.com/p/session_1" }); }
+  cancelSubscription(id: string) { this.cancelled.push(id); return Promise.resolve(); }
 }
 const env = (k: string) => ({ SITE_URL: "https://aipitch.test" } as Row)[k];
 
@@ -287,4 +291,124 @@ Deno.test("admin-invite-staff: admin + MFA only; invites new people; grant runs 
   assertEquals(again.me.named("admin_grant_event_staff")[0].p_expires, "2027-01-25T12:00:00.000Z");
   const refused = await invite({ email: "d@x.dev", event_id: EV }, { exists: true, grantError: "The access expiry must be in the future." });
   assertEquals(refused.status, 400); assertMatch(refused.body.error, /future/);
+});
+
+// ======================= VIP membership functions =======================
+const { vipCheckoutHandler } = await import("../../supabase/functions/vip-checkout/handler.ts");
+const { vipPortalHandler } = await import("../../supabase/functions/vip-portal/handler.ts");
+const { deleteAccountHandler } = await import("../../supabase/functions/delete-account/handler.ts");
+const UID = "11111111-aaaa-bbbb-cccc-000000000001";
+function userDb(memberRow: Row | null = null) {
+  const me = new FakeDb() as FakeDb & { auth: any };
+  me.auth = { getUser: (t: string) => Promise.resolve(t === "good-token" ? { data: { user: { id: UID } }, error: null } : { data: null, error: { message: "bad jwt" } }) };
+  if (memberRow) me.events[UID] = memberRow;   // FakeDb.from(..).eq(.., UID).maybeSingle() → this row
+  return me;
+}
+function vipCall(handler: any, opts: { token?: string; body?: Row; ctx?: Row; stripe?: any; member?: Row | null; svcExtra?: (s: any) => void } = {}) {
+  const svc = new FakeDb() as FakeDb & { auth: any };
+  const deleted: string[] = [];
+  svc.auth = { admin: { deleteUser: (id: string) => { deleted.push(id); return Promise.resolve({ error: null }); } } };
+  if (opts.ctx) { svc.results.vip_checkout_context = opts.ctx; svc.results.account_deletion_context = opts.ctx; }
+  opts.svcExtra?.(svc);
+  const stripe = opts.stripe ?? new FakeStripe();
+  const me = userDb(opts.member ?? null);
+  const h = handler({ db: () => svc, userDb: () => me, stripe: typeof stripe === "function" ? stripe : () => stripe,
+    env: (k: string) => ({ SITE_URL: "https://aipitch.test" } as Row)[k] });
+  return h(new Request("https://fn.test/", { method: "POST", headers: { origin: "https://aipitch.test", "content-type": "application/json",
+    ...(opts.token === undefined ? { authorization: "Bearer good-token" } : opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
+    body: JSON.stringify(opts.body ?? {}) })).then(async (r: Response) => ({ status: r.status, body: await r.json(), svc, me, stripe, deleted }));
+}
+const PROMO = "2027-06-01T04:00:00.000Z";
+
+Deno.test("vip-checkout: needs a session; member identified from the session, not the body", async () => {
+  assertEquals((await vipCall(vipCheckoutHandler, { token: "" })).status, 401);
+  assertEquals((await vipCall(vipCheckoutHandler, { token: "forged" })).status, 401);
+  const r = await vipCall(vipCheckoutHandler, { body: { user_id: "attacker", price_cents: 1 },
+    ctx: { ok: true, email: "ann@x.dev", name: "Ann", customer_id: null, price_cents: 500, currency: "usd", trial_end: PROMO } });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.svc.named("vip_checkout_context")[0], { p_user: UID });
+  assertEquals(r.stripe.customers[0], { email: "ann@x.dev", name: "Ann", metadata: { app: "aipb", user_id: UID }, key: `vip_customer:${UID}` });
+  assertEquals(r.svc.named("vip_set_customer")[0], { p_user: UID, p_customer: "cus_new" });
+  const p = r.stripe.sessions[0].params;
+  assertEquals(p.mode, "subscription");
+  assertEquals(p.customer, "cus_new");
+  assertEquals(p.line_items[0].price_data.unit_amount, 500);
+  assertEquals(p.line_items[0].price_data.recurring, { interval: "month" });
+  assertEquals(p.subscription_data, { metadata: { app: "aipb", kind: "vip", user_id: UID }, trial_end: Math.floor(Date.parse(PROMO) / 1000) });
+  assertMatch(p.custom_text.submit.message, /authorize AI Pitch & Beyond to charge \$5\.00 per month, starting June 1, 2027, until you cancel/);
+  assertEquals(p.payment_method_collection, "always");
+  assertEquals(p.success_url, "https://aipitch.test/dashboard.html?vip=subscribed");
+});
+
+Deno.test("vip-checkout: after the promotion bills today; refusals; not configured", async () => {
+  const r = await vipCall(vipCheckoutHandler, { ctx: { ok: true, email: "a@x.dev", customer_id: "cus_old", price_cents: 700, currency: "usd", trial_end: null } });
+  const p = r.stripe.sessions[0].params;
+  assertFalse("trial_end" in p.subscription_data);
+  assertMatch(p.custom_text.submit.message, /\$7\.00 per month, starting today/);
+  assertEquals(r.stripe.customers.length, 0, "existing customer reused");
+  for (const [reason, code] of [["already_subscribed", 409], ["not_member", 400], ["suspended", 403], ["unverified", 403]] as const)
+    assertEquals((await vipCall(vipCheckoutHandler, { ctx: { ok: false, reason } })).status, code, reason);
+  assertEquals((await vipCall(vipCheckoutHandler, { ctx: { ok: true, email: "a@x.dev", price_cents: 500, currency: "usd" },
+    stripe: () => S.realStripe(() => undefined) })).status, 503);
+  assertEquals((await vipCall(vipCheckoutHandler, { svcExtra: s => { s.results.rate_limit_hit = false; } })).status, 429);
+});
+
+Deno.test("vip-portal: own customer only; nothing to manage → 404", async () => {
+  assertEquals((await vipCall(vipPortalHandler, { member: null })).status, 404);
+  const r = await vipCall(vipPortalHandler, { member: { stripe_customer_id: "cus_mine" } });
+  assertEquals(r.status, 200);
+  assertEquals(r.body.url, "https://billing.stripe.com/p/session_1");
+  assertEquals(r.stripe.portals, ["cus_mine"]);
+  assertEquals((await vipCall(vipPortalHandler, { token: "" })).status, 401);
+});
+
+Deno.test("delete-account: confirmation, admins refused, subscription cancelled before deletion", async () => {
+  assertEquals((await vipCall(deleteAccountHandler, { body: {} })).status, 400);
+  assertEquals((await vipCall(deleteAccountHandler, { body: { confirm: "DELETE" }, ctx: { is_admin: true } })).status, 403);
+  const r = await vipCall(deleteAccountHandler, { body: { confirm: "DELETE" }, ctx: { is_admin: false, subscription_id: "sub_1" } });
+  assertEquals(r.status, 200);
+  assertEquals(r.stripe.cancelled, ["sub_1"]);
+  assertEquals(r.deleted, [UID]);
+  assertEquals(r.svc.named("record_account_deletion")[0], { p_user: UID });
+  const failing = new FakeStripe(); failing.cancelSubscription = () => Promise.reject(new Error("stripe down"));
+  const f = await vipCall(deleteAccountHandler, { body: { confirm: "DELETE" }, ctx: { is_admin: false, subscription_id: "sub_1" }, stripe: failing });
+  assertEquals(f.status, 502); assertEquals(f.deleted, [], "account kept when the subscription couldn't be cancelled");
+});
+
+Deno.test("webhook: VIP subscription events (both Stripe API shapes), duplicates, invoices, foreign events", async () => {
+  const sub = (extra: Row = {}) => ({ id: "evt_s", type: "customer.subscription.updated", livemode: false, created: 1800000000, data: { object: {
+    id: "sub_1", customer: "cus_1", status: "active", cancel_at_period_end: true, metadata: { app: "aipb", kind: "vip", user_id: UID },
+    items: { data: [{ current_period_end: 1801000000 }] }, ...extra } } });
+  let db = new FakeDb(); db.results.vip_apply_subscription = { result: "applied" };
+  let { h, fake } = hook(db);
+  assertEquals((await h(await signed(sub()))).status, 200);
+  assertEquals(db.named("vip_apply_subscription")[0], { p_user: UID, p_customer: "cus_1", p_subscription: "sub_1", p_status: "active",
+    p_period_end: new Date(1801000000 * 1000).toISOString(), p_cancel_at_period_end: true, p_event_at: new Date(1800000000 * 1000).toISOString() });
+  db = new FakeDb(); db.results.vip_apply_subscription = { result: "applied" }; ({ h } = hook(db));
+  await h(await signed(sub({ current_period_end: 1802000000, items: undefined })));   // classic shape
+  assertEquals(db.named("vip_apply_subscription")[0].p_period_end, new Date(1802000000 * 1000).toISOString());
+  db = new FakeDb(); db.results.vip_apply_subscription = { result: "duplicate", keep: "sub_0" }; ({ h, fake } = hook(db));
+  assertEquals((await (await h(await signed(sub()))).json()).result, "duplicate_cancelled");
+  assertEquals(fake.cancelled, ["sub_1"]);
+  db = new FakeDb(); db.results.vip_apply_subscription = { result: "unknown_member" }; ({ h } = hook(db));
+  assertEquals((await h(await signed(sub()))).status, 500, "retry until the membership exists");
+  db = new FakeDb(); ({ h } = hook(db));
+  await h(await signed(sub({ metadata: { app: "someone-else" } })));
+  assertEquals(db.named("vip_apply_subscription").length, 0);
+  // invoices: newer API shape (parent.subscription_details)
+  db = new FakeDb(); db.results.vip_record_invoice = { result: "recorded" }; ({ h } = hook(db));
+  const inv = { id: "evt_i", type: "invoice.payment_failed", livemode: false, data: { object: { id: "in_1", customer: "cus_1", amount_paid: 0,
+    currency: "usd", period_start: 1800000000, period_end: 1802600000,
+    parent: { subscription_details: { subscription: "sub_1", metadata: { app: "aipb", kind: "vip" } } } } } };
+  assertEquals((await h(await signed(inv))).status, 200);
+  assertEquals(db.named("vip_record_invoice")[0].p_status, "failed");
+  assertEquals(db.named("vip_record_invoice")[0].p_subscription, "sub_1");
+  db = new FakeDb(); ({ h } = hook(db));
+  await h(await signed({ ...inv, data: { object: { ...inv.data.object, parent: null } } }));
+  assertEquals(db.named("vip_record_invoice").length, 0, "foreign invoice ignored");
+  // subscription checkout completion never goes through ticket confirmation
+  db = new FakeDb(); ({ h } = hook(db));
+  const res = await h(await signed(completed({ mode: "subscription", metadata: { app: "aipb", kind: "vip", user_id: UID } })));
+  assertEquals((await res.json()).result, "subscription_checkout");
+  assertEquals(db.named("confirm_checkout").length, 0);
 });

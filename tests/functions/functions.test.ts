@@ -230,10 +230,11 @@ Deno.test("Templates: every template renders, payload is escaped, text has no HT
   for (const t of TEMPLATE_NAMES) {
     const X = "<script>x</script>";
     const fields = ["name", "startup_name", "event_label", "organization", "company", "event_when", "venue", "venue_address",
-      "city", "ticket_kind", "deadline"];
+      "city", "ticket_kind", "deadline", "complimentary_until", "period_end"];
     const payload: Record<string, unknown> = Object.fromEntries(fields.map(f => [f, X]));
     Object.assign(payload, { ticket_path: "/ticket.html?t=abc", pay_path: "/presenter-pay.html?p=abc", event_path: "/event.html?e=x",
-      amount_cents: 2900, price_cents: 5900, currency: "usd", reason: t === "ticket_cancelled" ? "event_cancelled" : undefined, paid: true });
+      amount_cents: 2900, price_cents: 5900, currency: "usd", reason: t === "ticket_cancelled" ? "event_cancelled" : undefined, paid: true,
+      days_left: 7, access: "complimentary", ends: "period_end", dashboard_path: "/dashboard.html" });
     const r = renderEmail(t, payload, "https://aipitch.test/");
     assert(r.subject.length > 0 && !r.subject.includes("\n"), t);
     assertFalse(r.html.includes("<script>x"), t);
@@ -250,7 +251,7 @@ Deno.test("Templates: every template renders, payload is escaped, text has no HT
 
 Deno.test("Templates match the database CHECK list", async () => {
   // The latest migration that rewrites the template CHECK list must contain every template, and vice versa.
-  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000006_ticketing.sql", import.meta.url));
+  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000015_vip_beyond_network.sql", import.meta.url));
   const check = sql.slice(sql.indexOf("add constraint email_outbox_template_check"));
   const listed = [...check.slice(0, check.indexOf(";")).matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort();
   assertEquals(listed, [...TEMPLATE_NAMES].sort());

@@ -145,6 +145,75 @@ Object.assign(TEMPLATES, {
   }),
 } satisfies Record<string, (p: P) => Body>);
 
+// ---------- VIP Club / Beyond Network ----------
+const dash = (p: P) => s(p.dashboard_path, 100) || "/dashboard.html";
+Object.assign(TEMPLATES, {
+  vip_welcome: (p: P) => ({
+    subject: "Welcome to the Beyond Network",
+    heading: `Welcome, ${s(p.name, 80)}.`,
+    paragraphs: [
+      "You're now a member of the AI Pitch & Beyond VIP Club and its private professional network, the Beyond Network.",
+      p.access === "complimentary"
+        ? `Your membership is complimentary until ${s(p.complimentary_until)}. No credit card needed. After that it's ${money(p.price_cents)}/month if you choose to continue; you'll never be charged without subscribing.`
+        : `To browse the network, subscribe for ${money(p.price_cents)}/month from your dashboard.`,
+      "Browse members, see what they're looking for and what they can offer, and connect with them on LinkedIn.",
+    ],
+    cta: { label: "Open your dashboard", path: dash(p) },
+  }),
+  vip_promo_reminder: (p: P) => ({
+    subject: Number(p.days_left) <= 1 ? "Your complimentary VIP membership ends tomorrow" : `Your complimentary VIP membership ends in ${Number(p.days_left)} days`,
+    heading: `A reminder, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `Your complimentary VIP membership ends on ${s(p.complimentary_until)}.`,
+      `To keep access to the Beyond Network, subscribe for ${money(p.price_cents)}/month from your dashboard. If you subscribe now, your first charge is on ${s(p.complimentary_until)}. Cancel anytime.`,
+      "If you don't subscribe, nothing happens: you won't be charged, and your account stays open.",
+    ],
+    cta: { label: "Keep my membership", path: dash(p) },
+  }),
+  vip_subscription_confirmed: (p: P) => ({
+    subject: "Your VIP membership subscription is confirmed",
+    heading: `Thank you, ${s(p.name, 80)}.`,
+    paragraphs: [
+      p.trialing
+        ? `Your subscription is set up. Your membership stays complimentary until ${s(p.complimentary_until)}; the first charge of ${money(p.price_cents)} is on that date, then monthly.`
+        : `Your subscription of ${money(p.price_cents)}/month is active.`,
+      "You can update your card, see invoices or cancel anytime from your dashboard (Manage subscription).",
+    ],
+    cta: { label: "Open your dashboard", path: dash(p) },
+  }),
+  vip_membership_expired: (p: P) => ({
+    subject: "Your complimentary VIP membership has ended",
+    heading: `Thanks for being part of the network, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `The complimentary period ended on ${s(p.complimentary_until)}, so your access to the Beyond Network directory is paused.`,
+      `You can rejoin anytime for ${money(p.price_cents)}/month. Your account and networking profile are still there.`,
+    ],
+    cta: { label: "Subscribe", path: dash(p) },
+  }),
+  vip_cancellation_confirmed: (p: P) => ({
+    subject: "Your VIP membership subscription has been cancelled",
+    heading: "Your cancellation is confirmed.",
+    paragraphs: [
+      p.ends === "period_end" && p.period_end
+        ? `You won't be charged again. You keep access until ${s(p.period_end)}.`
+        : p.access === "complimentary"
+          ? `You won't be charged. Your membership remains complimentary until ${s(p.complimentary_until)}.`
+          : "You won't be charged again, and your access to the Beyond Network directory has ended.",
+      "You can subscribe again anytime from your dashboard.",
+    ],
+    cta: { label: "Open your dashboard", path: dash(p) },
+  }),
+  vip_payment_failed: (p: P) => ({
+    subject: "We couldn't process your VIP membership payment",
+    heading: `Please update your payment method, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `Your ${money(p.price_cents)} membership payment didn't go through. Stripe will retry automatically over the next few days.`,
+      "Update your card from your dashboard (Manage subscription) to keep access. Access pauses if the payment still fails after the retries.",
+    ],
+    cta: { label: "Manage subscription", path: dash(p) },
+  }),
+} satisfies Record<string, (p: P) => Body>);
+
 export const TEMPLATE_NAMES = Object.keys(TEMPLATES);
 
 export function renderEmail(template: string, payload: P, siteUrl: string): Rendered {
