@@ -2,7 +2,7 @@
 import { SITE } from "../../config/site.config.js";
 import { getSession, getClient } from "./supabase.js";
 import { getSettings } from "./data.js";
-import { esc } from "./util.js";
+import { esc, isRealEmail } from "./util.js";
 
 const ROOT = document.documentElement.dataset.root || "";   // "../" for /admin pages
 const NAV = [
@@ -39,38 +39,67 @@ function footer(settings){
   const year = new Date().getFullYear();
   return `<footer class="site-footer"><div class="wrap">
     <div class="footer-grid">
-      <div><p class="wordmark" style="margin-bottom:.75rem">AI Pitch <span class="amp">&amp;</span> Beyond</p>
+      <div><p class="wordmark footer-mark">AI Pitch <span class="amp">&amp;</span> Beyond</p>
         <p class="muted">${esc(SITE.tagline)}</p>
         <div class="social">${social}</div></div>
       <nav aria-label="Footer"><h2>Explore</h2><ul>
         <li><a href="${ROOT}events.html">Upcoming events</a></li><li><a href="${ROOT}pitch.html">Pitch your startup</a></li>
         <li><a href="${ROOT}vip.html">VIP Club</a></li><li><a href="${ROOT}media.html">Media</a></li>
-        <li><a href="${ROOT}partners.html">Partners</a></li><li><a href="${ROOT}about.html">About</a></li>
-        <li><a href="${ROOT}contact.html">Contact</a></li></ul></nav>
-      <div><h2>Contact</h2><ul><li><a href="mailto:${esc(settings.contactEmail)}">${esc(settings.contactEmail)}</a></li><li class="muted">Boston, Massachusetts</li></ul></div>
+        <li><a href="${ROOT}investors.html">Investors</a></li><li><a href="${ROOT}partners.html">Partners</a></li>
+        <li><a href="${ROOT}about.html">About</a></li><li><a href="${ROOT}contact.html">Contact</a></li></ul></nav>
+      <div><h2>Contact</h2><ul>${isRealEmail(settings.contactEmail)
+        ? `<li><a href="mailto:${esc(settings.contactEmail)}">${esc(settings.contactEmail)}</a></li>`
+        : `<li><a href="${ROOT}contact.html">Contact form</a></li>`}<li class="muted">Boston, Massachusetts</li></ul></div>
     </div>
     <div class="legal">
       <a href="${ROOT}privacy.html">Privacy Policy</a><a href="${ROOT}terms.html">Terms of Service</a>
       <a href="${ROOT}refunds.html">Refund Policy</a><a href="${ROOT}membership-terms.html">VIP Membership Terms</a>
-      <a href="${ROOT}community-guidelines.html">Community Guidelines</a><a href="${ROOT}accessibility.html">Accessibility</a>
-      <span style="margin-left:auto">© ${year} ${esc(SITE.brand)}. All rights reserved.</span>
+      <a href="${ROOT}community-guidelines.html">Community Guidelines</a><a href="${ROOT}presenter-terms.html">Presenter Terms</a>
+      <a href="${ROOT}accessibility.html">Accessibility</a>
+      <span class="copyright">© ${year} ${esc(SITE.brand)}. All rights reserved.</span>
     </div></div></footer>`;
 }
 
+// Member accounts (dashboard, tickets, profile) arrive in a later stage. For now a signed-in person
+// gets "Sign out", plus "Admin" when the database confirms an MFA-verified admin session.
 async function accountMenu(){
   const session = await getSession().catch(()=>null);
   if (!session) return;
   const li = document.getElementById("nav-account");
-  li.innerHTML = `<a href="${ROOT}dashboard.html">My dashboard</a>`;
+  li.innerHTML = `<button type="button" class="linklike" id="sign-out">Sign out</button>`;
   const c = await getClient();
-  const { data } = await c.rpc("is_admin");   // server-side check; RLS still enforces access
-  if (data === true) li.insertAdjacentHTML("afterend", `<li><a href="${ROOT}admin/index.html">Admin</a></li>`);
+  document.getElementById("sign-out").addEventListener("click", async () => {
+    await c.auth.signOut(); location.href = `${ROOT}index.html`;
+  });
+  const { data } = await c.rpc("is_admin");   // server-side check (requires MFA); RLS still enforces access
+  if (data === true) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}admin/index.html">Admin</a></li>`);
+  else {
+    const { data: staff } = await c.rpc("has_role", { r: "event_staff" });
+    if (staff === true) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}admin/check-in.html">Check-in</a></li>`);
+  }
+}
+
+// Elements with data-contact-email show the configured address, or link to the contact form while none is set.
+// Elements with data-contact-email-row (e.g. an "Email" line) stay hidden until a real address exists.
+function fillContactEmail(email){
+  const real = isRealEmail(email);
+  document.querySelectorAll("[data-contact-email]").forEach(el => {
+    el.textContent = real ? email : "our contact form";
+    if (el.tagName === "A") el.href = real ? `mailto:${email}` : `${ROOT}contact.html`;
+  });
+  document.querySelectorAll("[data-contact-email-row]").forEach(el => { el.hidden = !real; });
 }
 
 export async function mountLayout(){
   document.body.insertAdjacentHTML("afterbegin", header());
-  const settings = await getSettings().catch(() => ({ social:SITE.social, contactEmail:SITE.contactEmail }));
+  const settings = await getSettings().catch(() => ({ social:SITE.social, contactEmail:"" }));
   document.body.insertAdjacentHTML("beforeend", footer(settings));
+  fillContactEmail(settings.contactEmail);
+  // Social buttons in page content (e.g. media.html) follow the same admin-editable settings as the footer.
+  document.querySelectorAll("a[data-social]").forEach(a => {
+    const url = settings.social[a.dataset.social];
+    if (/^https:\/\//.test(url || "")) a.href = url; else a.closest(".card")?.setAttribute("hidden", "");
+  });
   const btn = document.querySelector(".nav-toggle"), nav = document.getElementById("site-nav");
   btn.addEventListener("click", () => {
     const open = nav.classList.toggle("open");

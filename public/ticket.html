@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your ticket — AI Pitch &amp; Beyond</title>
+<meta name="description" content="Your AI Pitch &amp; Beyond ticket and entry QR code.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://example.com/ticket.html">
+<meta property="og:title" content="Your ticket — AI Pitch &amp; Beyond">
+<meta property="og:description" content="Your AI Pitch &amp; Beyond ticket and entry QR code.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://example.com/ticket.html">
+<meta property="og:site_name" content="AI Pitch &amp; Beyond">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/ticket.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="hero hero--page"><div class="wrap">
+    <div id="ticket"><p class="muted">Loading your ticket…</p></div>
+  </div></section>
+  <section class="section" id="resend"><div class="wrap split">
+    <div>
+      <h2>Resend my ticket</h2>
+      <p class="muted">Enter the email you used when you got your ticket. If we find tickets for upcoming events, we'll send them to that address only.</p>
+    </div>
+    <form class="form" data-fn="resend-tickets" novalidate
+      data-success="If there are tickets for that email, we've sent them. Check your inbox (and spam folder) in a few minutes.">
+      <div class="field"><label for="rs-email">Email</label><input id="rs-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+      <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn btn--primary" type="submit">Resend my ticket</button>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>
+  </div></section>
+</main>
+</body>
+</html>

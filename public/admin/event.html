@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manage event — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/admin-event.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <p class="muted"><a href="events.html">All events</a></p>
+    <h1 id="ev-title">Manage event</h1>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <div class="actions" id="ev-links"></div>
+
+      <h2 class="admin-h">Seats</h2>
+      <dl class="stats" id="stats"></dl>
+
+      <h2 class="admin-h">Collected revenue</h2>
+      <p class="muted">From Stripe payment records only: money actually received, minus refunds and Stripe fees. Never projected.</p>
+      <dl class="stats" id="revenue"></dl>
+
+      <h2 class="admin-h" id="sales-h">Ticket sales</h2>
+      <div class="split split--admin">
+        <div id="readiness"></div>
+        <div id="sales-actions"></div>
+      </div>
+
+      <h2 class="admin-h">Event details</h2>
+      <form class="form form--wide" id="details-form" novalidate>
+        <p class="form-note">Times are Boston time. Leave the date empty while it's TBD.</p>
+        <div class="field"><label for="d-start">Start</label><input id="d-start" name="starts" type="datetime-local"></div>
+        <div class="field"><label for="d-end">End <span class="hint">(optional)</span></label><input id="d-end" name="ends" type="datetime-local"></div>
+        <div class="field"><label for="d-venue">Venue name</label><input id="d-venue" name="venue_name" maxlength="160"></div>
+        <div class="field"><label for="d-addr">Venue address <span class="hint">(optional)</span></label><input id="d-addr" name="venue_address" maxlength="300"></div>
+        <label class="check"><input type="checkbox" name="venue_ok" id="d-ok"> The venue has confirmed in writing that it allows commercial events with paid admission.</label>
+        <div class="field"><label for="d-cap">Capacity (leave blank for no limit) <span class="hint">When set, every ticket counts: paid, presenter and complimentary.</span></label><input id="d-cap" name="capacity" type="number" min="1" max="5000" inputmode="numeric"></div>
+        <div class="field"><label for="d-salesend">Ticket sales end <span class="hint">(optional; default: event start)</span></label><input id="d-salesend" name="sales_end" type="datetime-local"></div>
+        <button class="btn btn--primary" type="submit">Save event details</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Attendees</h2>
+      <div class="admin-bar">
+        <div class="field"><label for="att-q">Search attendees</label><input id="att-q" type="search" placeholder="Name or email"></div>
+        <button class="btn btn--ghost" type="button" id="att-csv">Export attendee list (CSV)</button>
+      </div>
+      <p class="muted" id="att-summary" aria-live="polite"></p>
+      <div class="table-wrap" id="attendees"></div>
+
+      <h2 class="admin-h">Complimentary ticket</h2>
+      <p class="muted">For approved investors, sponsor guests, speakers and helpers. It counts toward capacity (if one is set) and is emailed like a paid ticket.</p>
+      <form class="form" id="comp-form" novalidate>
+        <div class="field"><label for="c-name">Guest name</label><input id="c-name" name="name" required maxlength="120"></div>
+        <div class="field"><label for="c-email">Guest email</label><input id="c-email" name="email" type="email" required maxlength="254"></div>
+        <div class="field"><label for="c-kind">Type</label><select id="c-kind" name="kind" required>
+          <option value="investor">Investor</option><option value="sponsor_guest">Sponsor guest</option><option value="speaker">Speaker</option>
+          <option value="helper">Helper</option><option value="complimentary">Other guest</option></select></div>
+        <button class="btn btn--primary" type="submit">Send complimentary ticket</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Door staff</h2>
+      <p class="muted">Door staff can only open check-in for this event, see attendee names and ticket types, and nothing else. They need an authenticator app (set it up the day before). Access ends automatically at the expiry.</p>
+      <div class="table-wrap" id="staff"></div>
+      <form class="form" id="staff-form" novalidate>
+        <div class="field"><label for="s-email">Email</label><input id="s-email" name="email" type="email" required maxlength="254"></div>
+        <div class="field"><label for="s-exp">Access expires <span class="hint">(optional; default: end of the day after the event)</span></label><input id="s-exp" name="expires" type="datetime-local"></div>
+        <button class="btn btn--primary" type="submit">Invite and give check-in access</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Cancel this event</h2>
+      <div class="danger">
+        <p>Cancelling cancels every ticket, emails every ticket holder and closes sales. It can't be undone. Refunds are not automatic: you'll get a list of paid tickets to refund in the Stripe dashboard.</p>
+        <form class="form" id="cancel-form" novalidate>
+          <div class="field"><label for="x-name">Type the event name to confirm: <strong id="x-theme"></strong></label><input id="x-name" name="confirm" autocomplete="off" required></div>
+          <button class="btn btn--danger" type="submit">Cancel event and email ticket holders</button>
+          <p class="form-msg" role="status" aria-live="polite" hidden></p>
+        </form>
+        <div id="refund-list"></div>
+      </div>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

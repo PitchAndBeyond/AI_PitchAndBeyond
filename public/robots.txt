@@ -1,5 +1,10 @@
 User-agent: *
 Disallow: /admin/
+Disallow: /login.html
+Disallow: /ticket.html
+Disallow: /presenter-pay.html
+Disallow: /checkout-success.html
+Disallow: /checkout-cancel.html
 Disallow: /dashboard.html
 Disallow: /profile.html
 Disallow: /settings.html

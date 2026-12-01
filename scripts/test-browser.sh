@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Browser checks with Playwright + Chromium (no build step; Playwright is only a test tool).
+# One-time install if you don't have it: npm i -g playwright && npx playwright install chromium
+set -euo pipefail
+cd "$(dirname "$0")/.."
+node tests/browser/preview.test.mjs
+node tests/browser/connected.test.mjs
+node tests/browser/payments.test.mjs

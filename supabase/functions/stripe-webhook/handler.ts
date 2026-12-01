@@ -1,0 +1,103 @@
+// Stripe webhook. Verifies the signature against the RAW body, records every event id (duplicates ignored),
+// and is the ONLY place a ticket gets confirmed. Answers non-2xx when it can't finish so Stripe retries
+// (that also covers events arriving before the data they refer to).
+import { admin } from "../_shared/http.ts";
+import { realStripe, type StripeApi, type StripeEvent } from "../_shared/stripe.ts";
+import type { Db } from "../_shared/form.ts";
+
+export interface WebhookDeps { db: () => Db; stripe: () => StripeApi }
+export const defaultWebhookDeps: WebhookDeps = { db: admin, stripe: () => realStripe() };
+
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+async function rpc(db: Db, fn: string, args: Record<string, unknown>) {
+  const { data, error } = await db.rpc(fn, args);
+  if (error) throw new Error(`${fn}: ${error.message ?? JSON.stringify(error)}`);
+  return data;
+}
+
+const ours = (o: Record<string, any>) => o?.metadata?.app === "aipb";
+
+async function confirmSession(db: Db, stripe: StripeApi, s: Record<string, any>, livemode: boolean) {
+  const pi: string | null = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id ?? null;
+  const details = pi ? await stripe.getPaymentDetails(pi) : { chargeId: null, feeCents: null };
+  const name = (s.custom_fields ?? []).find((f: any) => f.key === "attendee_name")?.text?.value ?? s.customer_details?.name ?? null;
+  const args = {
+    p_session: s.id, p_payment_intent: pi, p_charge: details.chargeId, p_amount_total: s.amount_total ?? 0,
+    p_discount: s.total_details?.amount_discount ?? 0, p_fee: details.feeCents, p_currency: s.currency ?? "usd",
+    p_email: s.customer_details?.email ?? s.customer_email ?? null, p_name: name, p_livemode: livemode,
+  };
+  let r = await rpc(db, "confirm_checkout", args);
+  if (r.result === "unknown" && s.metadata?.reservation_id) {
+    // The session was created but attaching it failed: attach now from Stripe's metadata, then retry once.
+    await rpc(db, "attach_checkout_session", { p_reservation: s.metadata.reservation_id, p_session: s.id, p_email: args.p_email });
+    r = await rpc(db, "confirm_checkout", args);
+  }
+  if (r.result === "unknown") throw new Error(`No payment record for session ${s.id}`);
+  if (r.result === "refund_required") {
+    if ((s.amount_total ?? 0) > 0 && pi) {
+      const refund = await stripe.refund(pi, `autorefund:${s.id}`, { app: "aipb", reason: r.reason ?? "late_payment" });
+      await rpc(db, "record_auto_refund", { p_session: s.id, p_refund_id: refund.id });
+    } else {
+      await rpc(db, "record_auto_refund", { p_session: s.id, p_refund_id: "none" });
+    }
+  }
+  return r.result as string;
+}
+
+export async function handleEvent(event: StripeEvent, db: Db, stripe: StripeApi): Promise<string> {
+  const o = event.data.object;
+  switch (event.type) {
+    case "checkout.session.completed":
+      if (!ours(o)) return "ignored";
+      if (o.payment_status === "unpaid") {   // async payment method: money not received yet
+        return (await rpc(db, "mark_checkout_processing", { p_session: o.id,
+          p_payment_intent: typeof o.payment_intent === "string" ? o.payment_intent : null,
+          p_email: o.customer_details?.email ?? null })).result;
+      }
+      return await confirmSession(db, stripe, o, event.livemode);
+    case "checkout.session.async_payment_succeeded":
+      return ours(o) ? await confirmSession(db, stripe, o, event.livemode) : "ignored";
+    case "checkout.session.async_payment_failed":
+      return ours(o) ? (await rpc(db, "fail_checkout", { p_session: o.id, p_status: "failed" })).result : "ignored";
+    case "checkout.session.expired":
+      return ours(o) ? (await rpc(db, "fail_checkout", { p_session: o.id, p_status: "expired" })).result : "ignored";
+    case "charge.refunded": {
+      if (!ours(o)) return "ignored";
+      const r = await rpc(db, "record_refund", { p_payment_intent: o.payment_intent, p_charge: o.id, p_amount_refunded: o.amount_refunded });
+      if (r.result === "unknown") throw new Error(`No payment for ${o.payment_intent} yet`);   // retry later
+      return r.result;
+    }
+    default:
+      return "ignored";
+  }
+}
+
+export function webhookHandler(deps: WebhookDeps = defaultWebhookDeps) {
+  return async (req: Request): Promise<Response> => {
+    if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+    const raw = await req.text();                       // must be the exact bytes Stripe signed
+    const sig = req.headers.get("stripe-signature") ?? "";
+    let stripe: StripeApi, event: StripeEvent;
+    try {
+      stripe = deps.stripe();
+      event = await stripe.verifyWebhook(raw, sig);
+    } catch (e) {
+      console.error("webhook rejected", String(e));
+      return reply({ error: "Invalid signature" }, 400);
+    }
+    const db = deps.db();
+    const fresh = await rpc(db, "webhook_begin", { p_id: event.id, p_type: event.type, p_livemode: event.livemode });
+    if (!fresh) return reply({ received: true, duplicate: true });
+    try {
+      const result = await handleEvent(event, db, stripe);
+      await rpc(db, "webhook_finish", { p_id: event.id });
+      return reply({ received: true, result });
+    } catch (e) {
+      console.error(`webhook ${event.type} ${event.id} failed`, String(e));
+      await db.rpc("webhook_finish", { p_id: event.id, p_error: String(e) });
+      return reply({ error: "Processing failed; Stripe will retry" }, 500);
+    }
+  };
+}

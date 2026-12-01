@@ -5,13 +5,17 @@ export const SITE = {
   tagline: "More than an event. A network of opportunities.",
   secondaryTagline: "Discover. Connect. Collaborate.",
   siteUrl: "https://example.com",
-  contactEmail: "hello@example.com",
+  // Public contact address. Leave empty until a real inbox exists: the site then hides it and links to the contact
+  // form instead. Can also be set (and overridden) in the database: platform_settings.contact_email.
+  contactEmail: "",
   defaultCity: "boston",
   defaultTimezone: "America/New_York",
   supabase: {
     url: "",            // e.g. https://abcd.supabase.co — empty = static preview mode
     publishableKey: ""  // anon / publishable key only, never the service-role key
   },
+  // Optional Cloudflare Turnstile site key (public). Set together with the TURNSTILE_SECRET function secret.
+  turnstileSiteKey: "",
   social: {
     instagram: "https://www.instagram.com/ai_businessmindset/reels/",
     tiktok: "https://www.tiktok.com/@ai.business.minds",
@@ -66,3 +70,13 @@ export const FALLBACK_EVENTS = RAW.map(([m,type,theme],i)=>({
        {name:"Startup Presenter",price_cents:5900,planned_standard_cents:9900}]
     : []
 }));
+
+// Standard AI Pitch Night agenda, used only in preview mode. Mirrors seed.sql; the database copy is editable per event.
+export const FALLBACK_AGENDA = [
+  ["6:00–6:25 PM","Registration and networking"],["6:25–6:35 PM","Opening remarks and sponsor recognition"],
+  ["6:35–6:50 PM","Startup 1 and public Q&A"],["6:50–7:05 PM","Startup 2 and public Q&A"],
+  ["7:05–7:20 PM","Startup 3 and public Q&A"],["7:20–7:35 PM","Refreshment break"],
+  ["7:35–7:50 PM","Startup 4 and public Q&A"],["7:50–8:05 PM","Startup 5 and public Q&A"],
+  ["8:05–8:20 PM","The Beyond Round"],["8:20–8:25 PM","VIP Club introduction and announcements"],
+  ["8:25–9:00 PM","Professional networking"]
+].map(([time_label,title],i)=>({ position:i+1, time_label, title }));

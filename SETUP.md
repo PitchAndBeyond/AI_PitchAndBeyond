@@ -1,0 +1,238 @@
+# Setup guide
+
+This guide explains what the project is made of, how to preview it on your computer, how to run the tests,
+and which settings exist. To put the site online, follow **[DEPLOYMENT.md](DEPLOYMENT.md)** after this.
+
+## What you need
+
+| For | You need | Cost |
+|---|---|---|
+| Previewing the site on your computer | Python 3 (already on macOS and most Linux) | Free |
+| Going live | A GitHub account, a Cloudflare account, a Supabase account, a Resend account, a domain name | Free tiers cover launch; the domain costs about $10–15/year |
+| Taking payments (test mode now) | A Stripe account | Free to set up; Stripe charges per successful payment (fees are absorbed: buyers pay exactly the listed price) |
+| Running the tests (optional) | PostgreSQL 15+ (with the dblink extension, part of postgresql-contrib), Deno, Node.js + Playwright | Free |
+
+## 1. Preview the site on your computer (no accounts needed)
+
+1. Download the repository: on GitHub, click **Code → Download ZIP**, then unzip it. (Or `git clone` it.)
+2. Open a terminal in the unzipped folder and run:
+   ```bash
+   cd public
+   python3 -m http.server 8080
+   ```
+3. Open <http://localhost:8080> in your browser.
+
+While `supabase.url` in `public/config/site.config.js` is empty, the site runs in **preview mode**:
+- Pages show the 2027 calendar and standard agenda from built-in data.
+- Forms check your input, then say **"This form isn't connected yet, so nothing was sent."**
+- Sign-in and the admin dashboard say they need the database connection.
+
+Stop the preview with `Ctrl + C`.
+
+## 2. How the project fits together
+
+| Folder / file | What it is | Goes online? |
+|---|---|---|
+| `public/` | The website: HTML pages, `assets/css`, `assets/js`. **The only folder Cloudflare Pages serves.** | Yes, Cloudflare Pages |
+| `public/config/site.config.js` | Public settings: brand, social links, Supabase URL + publishable key, Turnstile site key | Yes (contains no secrets) |
+| `supabase/migrations/` | Database tables, security rules **and the initial business data** (migration 14: Boston, 2027 events, Founding Season prices, agendas, social links), run in filename order | Yes: applied by the GitHub integration when merged to `main` |
+| `supabase/seed.sql` | Local/preview sample data only (currently empty). Supabase does **not** run it on production | No |
+| `supabase/functions/` | Server code for every form, payments, check-in and the email sender (Edge Functions) | Yes: deployed by the GitHub integration (listed in `config.toml`) |
+| `supabase/config.toml` | Lists the Edge Functions to deploy; its `[auth]` section is for local development only | Functions list only |
+| `tests/` | Database, function and browser tests | No |
+| `scripts/` | Test runners and `set-domain.sh` | No |
+| `docs/MASTER_SPEC.md` | The full product specification | No |
+
+**How a form submission travels:** browser → Edge Function (checks the input, bot trap, rate limit, optional
+Turnstile) → database table (protected by Row Level Security) → email queue (`email_outbox`) → the `send-emails`
+function (runs every minute) → Resend → the visitor's inbox.
+
+**How admin access works:** admins sign in on `login.html` with email + password, then a 6-digit code from an
+authenticator app. The **database** refuses admin data to any session that hasn't completed that second step,
+so the protection holds even if someone bypasses the website.
+
+## 3. Settings
+
+### Public (safe to put in `public/config/site.config.js`)
+| Setting | Where to find it | Example |
+|---|---|---|
+| `siteUrl` | Your domain | `https://aipitchandbeyond.com` |
+| `contactEmail` | Your public inbox. Optional: leave `""` to hide it (the database setting `contact_email` can also set it) | `hello@aipitchandbeyond.com` |
+| `supabase.url` | Supabase → Project Settings → API | `https://abcd1234.supabase.co` |
+| `supabase.publishableKey` | Supabase → Project Settings → API Keys → **publishable** (or "anon public") key | `sb_publishable_…` or `eyJ…` |
+| `turnstileSiteKey` (optional) | Cloudflare → Turnstile → your site → **Site Key** | `0x4AAAA…` |
+
+The publishable key is designed to be public. It can only do what the database's Row Level Security rules allow:
+read published events and public settings. It cannot read form submissions.
+
+### Secret (Supabase Edge Function secrets only; never in `public/`, never committed)
+See `.env.example` for the full list with explanations.
+| Secret | What it's for |
+|---|---|
+| `ALLOWED_ORIGINS` | Your site's addresses, comma-separated, e.g. `https://aipitchandbeyond.com,https://www.aipitchandbeyond.com` |
+| `RESEND_API_KEY` | Sends email through Resend |
+| `EMAIL_FROM` | Sender, e.g. `AI Pitch & Beyond <hello@aipitchandbeyond.com>` (must be on your verified Resend domain) |
+| `EMAIL_REPLY_TO` | Where replies go |
+| `SITE_URL` | Used for links inside emails |
+| `EMAIL_CRON_SECRET` | A long random password that the every-minute email job sends to `send-emails` |
+| `TURNSTILE_SECRET` (optional) | Turns on Cloudflare Turnstile checks on every form. Set the site key at the same time. |
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to functions automatically. **Never** copy the
+service-role key anywhere.
+
+## 4. Run the tests (optional, for developers)
+
+```bash
+# Database: needs PostgreSQL 15+ with psql. On macOS: brew install postgresql@16 && brew services start postgresql@16
+PGHOST=localhost PGUSER=$USER scripts/test-db.sh
+
+# Edge Functions: needs Deno. On macOS: brew install deno   (others: https://deno.com)
+scripts/test-functions.sh
+
+# Browser: needs Node.js and Playwright. One-time: npm i -g playwright && npx playwright install chromium
+scripts/test-browser.sh
+```
+
+| Suite | What it proves | What it can't prove |
+|---|---|---|
+| `tests/db/` (14 files + a production-style apply) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, optional capacity (no limit), waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
+| `tests/functions/` (34 tests) | Every Edge Function: CORS, bot trap, validation, rate limits, email queueing, Resend retry rules, template escaping, Checkout parameters (price from the database, promo codes, attendee name, policy links, 30-minute minimum), **Stripe webhook signatures checked with the real Stripe SDK**, duplicates, auto-refunds, retries, door-staff invites | Real network calls to Supabase, Stripe and Resend |
+| `tests/browser/preview` (373 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
+| `tests/browser/connected` (47 checks) | Admin dashboard, sign-in + MFA flow, form success/error paths, against a stand-in Supabase client | That Supabase itself behaves as the stand-in does |
+| `tests/browser/payments` (63 checks) | Buy button states, ticket page QR (decoded back to the token), success polling, presenter payment, admin event page, check-in colours, offline banner, and a **real camera scan through Chromium's fake webcam** | Real iPhone cameras, real Stripe Checkout |
+
+## 5. Replace the placeholder domain
+
+The pages use `https://example.com` as a placeholder domain. When you know your domain:
+```bash
+scripts/set-domain.sh aipitchandbeyond.com                         # domain only
+scripts/set-domain.sh aipitchandbeyond.com hello@aipitchandbeyond.com   # …and set the public contact email
+```
+This edits files in `public/` only. Then commit and push (see DEPLOYMENT.md, step 8).
+
+**Contact email:** there is no placeholder address any more. Until a real one is set (in `site.config.js`, or in
+the database setting `platform_settings.contact_email`), the site shows no email and links to the contact form.
+
+## 6. Payments with Stripe (test mode)
+
+This stage runs Stripe in **test mode only**: no real money moves, and the functions refuse a live key unless
+`ALLOW_LIVE_PAYMENTS=true` is also set (see "Switching to live mode" below). Buyers pay on Stripe's own hosted
+Checkout page, so card details never touch this website. Stripe's fees are absorbed: the buyer pays exactly the
+listed price and the admin dashboard shows the fee separately.
+
+### 6.1 Create the account
+1. Go to <https://dashboard.stripe.com/register> and sign up. You can use test mode straight away, before Stripe
+   has verified your business.
+2. Make sure the **Test mode** toggle (top right of the dashboard) is on while you set things up.
+3. **Settings → Business → Public details:** set the public business name (shown on Checkout and receipts) and a
+   support email. **Settings → Branding:** upload the logo, set the accent color to `#D4AF37`.
+4. Verification and bank account are only needed for live mode (see below). Start them early: Stripe may ask for
+   business registration documents and they can take a few days.
+
+### 6.2 API key → Supabase secret
+1. **Developers → API keys** (test mode): reveal and copy the **Secret key**, which starts with `sk_test_`.
+   (Optional, stricter: create a **restricted key** with write access to Checkout Sessions and Refunds and read
+   access to Payment Intents, Charges and Balance transactions. It starts with `rk_test_`.)
+2. Save it as a function secret:
+   ```bash
+   npx supabase secrets set STRIPE_SECRET_KEY="sk_test_…"     # or dashboard: Edge Functions → Secrets → Add new secret
+   ```
+   Never put a secret key in `public/`. The site doesn't need the publishable key at all, because Checkout is hosted by Stripe.
+
+### 6.3 Webhook endpoint (this is what confirms tickets)
+Only the webhook confirms a ticket; the "payment successful" page never does.
+1. **Developers → Webhooks → Add endpoint** (in newer dashboards: **Workbench → Webhooks → Create an event destination**, type *Webhook endpoint*, *Your account*).
+2. **Endpoint URL:** `https://YOUR-PROJECT-REF.supabase.co/functions/v1/stripe-webhook`
+3. **Events to send** — select exactly these five:
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `checkout.session.async_payment_failed`
+   - `checkout.session.expired`
+   - `charge.refunded`
+4. Save, then reveal the **Signing secret** (starts with `whsec_`) and store it:
+   ```bash
+   npx supabase secrets set STRIPE_WEBHOOK_SECRET="whsec_…"   # or dashboard: Edge Functions → Secrets
+   ```
+5. No redeploy needed: the GitHub integration already deployed the functions, and they read secrets when they run.
+
+If something fails, Stripe shows each delivery and our reply under the endpoint. Our function answers an error on
+purpose when it can't finish yet (for example a refund arriving before its payment), and Stripe retries
+automatically for up to three days. Duplicate deliveries are recognised and ignored.
+
+### 6.4 Test cards
+Use any future expiry date, any 3-digit CVC and any ZIP code.
+
+| Card number | What happens |
+|---|---|
+| `4242 4242 4242 4242` | Payment succeeds |
+| `4000 0025 0000 3155` | Asks for 3D Secure authentication, then succeeds |
+| `4000 0000 0000 9995` | Declined (insufficient funds). No ticket, and the seat is released when the session expires |
+| `4000 0000 0000 0002` | Declined (generic) |
+
+### 6.5 Promotion codes
+Checkout always shows an "Add promotion code" field. Codes are created in Stripe, not on this site:
+1. **Product catalog → Coupons → Create coupon** (percentage or amount off; optionally limit the total number of
+   redemptions or set an end date). Leave **Apply to specific products** off: our tickets are priced per checkout,
+   so product-restricted coupons won't match.
+2. Open the coupon → **Add promotion code**: the customer-facing code, e.g. `FOUNDERS10`. Optionally limit it to
+   first-time customers or a minimum amount.
+3. The amount actually paid (after the code) is what the admin dashboard reports as collected.
+A 100% code works too: the ticket is confirmed with $0 collected.
+
+### 6.6 Receipts
+Stripe can email its own receipt after each payment: **Settings → Business → Customer emails → Successful payments**.
+(In test mode Stripe doesn't send receipts automatically.) Our ticket email is sent either way.
+
+### 6.7 Scheduled jobs
+Besides the every-minute email job (DEPLOYMENT.md step 11), this stage has three database jobs:
+
+| Job | When | What it does |
+|---|---|---|
+| `release-reservations` | every 5 minutes | Marks lapsed checkout holds (about 30 minutes) as expired |
+| `presenter-payments` | hourly | One reminder 48 hours before a presenter's payment deadline; after the deadline, releases the seat and sets the application to "Payment pending — expired" for review |
+| `event-reminders` | hourly | 24-hour reminder emails with the ticket link (only events with a confirmed date) |
+
+To install them: **SQL Editor → New query**, paste the contents of `supabase/scheduled-jobs.sql`, **Run**.
+
+### 6.8 How a purchase flows (and the 30-minute hold)
+1. "Get your ticket" appears only while the database says the event is on sale: date, venue and venue permission
+   confirmed, sales open, seats left (if a capacity is set), and before the ticket type's sales end, which defaults
+   to the event start.
+2. The `create-checkout` function reads the price from the database, holds one seat for **30 minutes**
+   (setting `reservation_minutes`) and sends the buyer to Stripe.
+3. Stripe requires a Checkout page to stay open for at least 30 minutes, so we open it for 31 (a margin for clock
+   and network delay) and extend the seat hold to the moment the Stripe page expires plus 2 minutes. A buyer can
+   therefore never pay on a page whose seat hold has already lapsed.
+4. As a safety net (for example if Stripe's confirmation arrives very late), the webhook still confirms a late
+   payment if a seat is free, and otherwise refunds it in full automatically and emails the buyer.
+5. A buyer who abandons checkout keeps the seat held until the Stripe page expires (about 30 minutes). On a nearly
+   sold-out event, the event page can show "sold out" briefly and then reopen when abandoned holds lapse.
+6. Capacity is optional. Leave it blank for no limit: the event never shows "sold out". When a capacity is set,
+   every ticket counts against it: paid, presenter (including approved presenters who haven't paid yet, until
+   their deadline) and complimentary, plus seats held in checkout. A ticket type can also have its own optional
+   capacity (`ticket_types.capacity`, blank = no limit); when set, that type sells out at its limit.
+
+### 6.9 Refunds
+Issue refunds in the Stripe dashboard (**Payments → the payment → Refund**). Stripe tells our webhook, which cancels
+the ticket (its QR code stops working) and emails the buyer. Partial refunds are recorded but keep the ticket valid.
+When an event is cancelled from the admin page, you get a list of paid tickets to refund this way.
+
+### 6.10 Door staff invitations need working Auth emails
+Door staff are invited by email through Supabase Auth. Supabase's built-in email sender is limited to a few
+messages per hour, so connect it to Resend: **Authentication → Emails → SMTP Settings → Enable custom SMTP**:
+host `smtp.resend.com`, port `465`, username `resend`, password = a Resend API key, sender = an address on your
+verified domain. Also add `https://YOUR-DOMAIN/login.html` to **Authentication → URL Configuration → Redirect URLs**
+(already done in DEPLOYMENT.md step 9).
+
+### 6.11 Switching to live mode (later — not part of this stage)
+Do this only once business registration, bank account, tax advice and legal review are done (spec §21/§29).
+1. In Stripe, complete **Activate payments** (business details, identity, bank account for payouts).
+2. Ask an accountant whether Massachusetts sales tax applies to your tickets; Stripe Tax can be added later if needed.
+3. Switch the dashboard to live mode and repeat 6.2 and 6.3 with **live** keys: a new live webhook endpoint with
+   the same five events has its own signing secret.
+4. Set the secrets, including the deliberate live switch:
+   ```bash
+   npx supabase secrets set STRIPE_SECRET_KEY="sk_live_…" STRIPE_WEBHOOK_SECRET="whsec_…(live)" ALLOW_LIVE_PAYMENTS=true
+   ```
+5. `update platform_settings set value = '"live"' where key = 'payments_mode';`
+6. Buy one real ticket with your own card, check it end to end (email, QR, check-in), then refund it in Stripe.

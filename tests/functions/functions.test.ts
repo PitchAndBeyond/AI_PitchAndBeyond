@@ -1,0 +1,335 @@
+// Edge Function tests: full request → response, with a fake database client and fake Resend.
+// Run: deno test --allow-env tests/functions/   (see scripts/test-functions.sh)
+import { assert, assertEquals, assertFalse, assertMatch, assertStringIncludes, assertThrows } from "jsr:@std/assert@1";
+
+Deno.env.set("ALLOWED_ORIGINS", "https://aipitch.test,https://www.aipitch.test");
+Deno.env.delete("TURNSTILE_SECRET");
+
+const { formHandler } = await import("../../supabase/functions/_shared/form.ts");
+const { spec: startup } = await import("../../supabase/functions/submit-startup-application/handler.ts");
+const { spec: investor } = await import("../../supabase/functions/submit-investor-interest/handler.ts");
+const { spec: partner } = await import("../../supabase/functions/submit-partner-inquiry/handler.ts");
+const { spec: contact } = await import("../../supabase/functions/submit-contact/handler.ts");
+const { spec: vip } = await import("../../supabase/functions/join-vip-list/handler.ts");
+const { spec: waitlist } = await import("../../supabase/functions/join-waitlist/handler.ts");
+const { sendEmailsHandler, classify } = await import("../../supabase/functions/send-emails/handler.ts");
+const { renderEmail, TEMPLATE_NAMES } = await import("../../supabase/functions/_shared/email-templates.ts");
+const V = await import("../../supabase/functions/_shared/validate.ts");
+
+// ---------- fake supabase-js client ----------
+type Row = Record<string, unknown>;
+class FakeDb {
+  rpcs: [string, Row][] = [];
+  inserts: [string, Row | Row[]][] = [];
+  rateAllowed = true;
+  duplicateTables = new Set<string>();
+  rpcResults: Record<string, unknown> = {};
+  events: Record<string, Row> = {
+    "2027-02-ai-agents": { id: "ev-2", city_id: "city-boston", theme: "AI Agents", planned_month: "2027-02-01",
+      event_type: "AI Pitch Night", status: "planned", is_published: true },
+    "2026-old": { id: "ev-old", city_id: "city-boston", theme: "Old", planned_month: "2026-01-01",
+      event_type: "AI Pitch Night", status: "completed", is_published: true },
+  };
+  rpc(name: string, args: Row = {}) {
+    this.rpcs.push([name, args]);
+    if (name === "rate_limit_hit") return Promise.resolve({ data: this.rateAllowed, error: null });
+    return Promise.resolve({ data: this.rpcResults[name] ?? null, error: null });
+  }
+  from(table: string) {
+    // deno-lint-ignore no-this-alias
+    const db = this;
+    let slug = "";
+    return {
+      select() { return this; },
+      eq(_c: string, v: string) { slug = v; return this; },
+      maybeSingle: () => Promise.resolve({ data: db.events[slug] ?? null, error: null }),
+      insert(row: Row | Row[]) {
+        db.inserts.push([table, row]);
+        const dup = db.duplicateTables.has(table);
+        const res = dup ? { data: null, error: { code: "23505" } } : { data: { id: `${table}-id` }, error: null };
+        return {
+          select: () => ({ single: () => Promise.resolve(res) }),
+          then: (ok: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(ok),
+        };
+      },
+    };
+  }
+  inserted(table: string) { return this.inserts.filter(([t]) => t === table).map(([, r]) => r); }
+  emails() { return this.rpcs.filter(([n]) => n === "enqueue_email").map(([, a]) => a); }
+}
+
+function run(spec: Parameters<typeof formHandler>[0], body: unknown, opts: { db?: FakeDb; human?: boolean; method?: string; origin?: string; raw?: string } = {}) {
+  const db = opts.db ?? new FakeDb();
+  const h = formHandler(spec, { db: () => db, verifyTurnstile: () => Promise.resolve(opts.human ?? true),
+    stripe: () => { throw new Error("no stripe in form tests"); }, env: () => undefined });
+  const req = new Request("https://fn.test/", {
+    method: opts.method ?? "POST",
+    headers: { "content-type": "application/json", origin: opts.origin ?? "https://aipitch.test", "cf-connecting-ip": "1.2.3.4" },
+    body: (opts.method ?? "POST") === "POST" ? (opts.raw ?? JSON.stringify(body)) : undefined,
+  });
+  return h(req).then(async r => ({ status: r.status, body: await r.json().catch(() => null), headers: r.headers, db }));
+}
+
+const goodStartup = {
+  founder_name: "Ada Lovelace", email: "ADA@Example.com", startup_name: "Acme AI", website_url: "https://acme.ai",
+  linkedin_url: "https://www.linkedin.com/in/ada", industry: "Health", stage: "mvp", company_location: "Boston, MA",
+  short_description: "Short", problem: "A problem", ai_application: "An AI use", demo_available: "yes",
+  looking_for: ["investors", "feedback"], pitch_deck_url: "", presenter_terms: true, media_consent: false,
+  event_slug: "2027-02-ai-agents", website: "",
+};
+
+// ---------- request pipeline ----------
+Deno.test("CORS: allowed origin echoed, others get the first allowed origin", async () => {
+  const a = await run(contact, null, { method: "OPTIONS" });
+  assertEquals(a.headers.get("access-control-allow-origin"), "https://aipitch.test");
+  const b = await run(contact, null, { method: "OPTIONS", origin: "https://evil.test" });
+  assertEquals(b.headers.get("access-control-allow-origin"), "https://aipitch.test");
+});
+
+Deno.test("Rejects non-POST, bad JSON, non-object JSON and oversize bodies", async () => {
+  assertEquals((await run(contact, null, { method: "GET" })).status, 405);
+  assertEquals((await run(contact, null, { raw: "{nope" })).status, 400);
+  assertEquals((await run(contact, null, { raw: "[1,2]" })).status, 400);
+  assertEquals((await run(contact, null, { raw: JSON.stringify({ message: "x".repeat(25_000) }) })).status, 413);
+});
+
+Deno.test("Honeypot: reports success but stores nothing and calls nothing", async () => {
+  const r = await run(contact, { name: "Bot", email: "b@b.dev", topic: "general", message: "hi", website: "http://spam" });
+  assertEquals(r.status, 200);
+  assertEquals(r.db.inserts.length, 0);
+  assertEquals(r.db.rpcs.length, 0);
+});
+
+Deno.test("Turnstile failure blocks before anything is saved", async () => {
+  const r = await run(contact, { name: "A", email: "a@a.dev", topic: "general", message: "hi" }, { human: false });
+  assertEquals(r.status, 400);
+  assertEquals(r.db.inserts.length, 0);
+});
+
+Deno.test("Rate limit: 429 and nothing saved", async () => {
+  const db = new FakeDb(); db.rateAllowed = false;
+  const r = await run(contact, { name: "A", email: "a@a.dev", topic: "general", message: "hi" }, { db });
+  assertEquals(r.status, 429);
+  assertEquals(db.inserts.length, 0);
+  assertEquals(db.rpcs[0][1].p_bucket, "contact:1.2.3.4");
+});
+
+// ---------- startup applications ----------
+Deno.test("Startup application: saved with server-set fields only, email queued once", async () => {
+  const r = await run(startup, { ...goodStartup, status: "approved", user_id: "u-evil", city_id: "c-evil", price_cents: 0 });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  const [row] = r.db.inserted("startup_applications") as Row[];
+  assertEquals(row.email, "ada@example.com");
+  assertEquals(row.event_id, "ev-2");
+  assertEquals(row.city_id, "city-boston");            // from the event, not the browser
+  assertFalse("status" in row); assertFalse("user_id" in row); assertFalse("price_cents" in row);
+  assert(typeof row.presenter_terms_accepted_at === "string");
+  assertEquals(row.pitch_deck_url, null);
+  const [mail] = r.db.emails();
+  assertEquals(mail.p_dedupe_key, "startup_application:startup_applications-id");
+  assertEquals(mail.p_template, "startup_application_received");
+  assertEquals((mail.p_payload as Row).event_label, "AI Pitch Night: AI Agents (February 2027)");
+  const consents = r.db.inserted("consent_records")[0] as Row[];
+  assertEquals(consents.map(c => c.consent_type).sort(), ["media", "presenter_terms"]);
+});
+
+Deno.test("Startup application: validation errors", async () => {
+  const cases: [Row, RegExp][] = [
+    [{ presenter_terms: false }, /presenter terms/],
+    [{ website_url: "javascript:alert(1)" }, /https:\/\//],
+    [{ website_url: "http://acme.ai" }, /https:\/\//],
+    [{ linkedin_url: "https://evil.com/in/ada" }, /LinkedIn/],
+    [{ stage: "unicorn" }, /stage/],
+    [{ looking_for: [] }, /at least one/],
+    [{ looking_for: ["money"] }, /looking for/],
+    [{ email: "not-an-email" }, /valid email/],
+    [{ short_description: "x".repeat(281) }, /under 280/],
+    [{ problem: "   " }, /problem/],
+    [{ event_slug: "2026-old" }, /isn't taking/],
+    [{ event_slug: "no-such-event" }, /isn't taking/],
+  ];
+  for (const [patch, re] of cases) {
+    const r = await run(startup, { ...goodStartup, ...patch });
+    assertEquals(r.status, 400, JSON.stringify(patch));
+    assertMatch(r.body.error, re);
+    assertEquals(r.db.inserted("startup_applications").length, 0);
+  }
+});
+
+Deno.test("Startup application: no event = any event, Boston default city from the database", async () => {
+  const r = await run(startup, { ...goodStartup, event_slug: "" });
+  const [row] = r.db.inserted("startup_applications") as Row[];
+  assertEquals(row.event_id, null);
+  assertFalse("city_id" in row);
+});
+
+Deno.test("Duplicate submission: success response, no second email", async () => {
+  const db = new FakeDb(); db.duplicateTables.add("startup_applications");
+  const r = await run(startup, goodStartup, { db });
+  assertEquals(r.status, 200);
+  assertEquals(r.body.already, true);
+  assertEquals(db.emails().length, 0);
+});
+
+// ---------- other forms ----------
+Deno.test("Investor interest: no accreditation or admission fields accepted", async () => {
+  const r = await run(investor, { name: "Ivy", email: "ivy@fund.vc", organization: "Ivy Fund", category: "angel",
+    preferred_stages: ["mvp", "growth"], event_slug: "2027-02-ai-agents", accredited: true, complimentary_admission: true, status: "approved" });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  const [row] = r.db.inserted("investor_interests") as Row[];
+  assertFalse("accredited" in row); assertFalse("complimentary_admission" in row); assertFalse("status" in row);
+  assertEquals(r.db.emails()[0].p_template, "investor_interest_received");
+  assertEquals((await run(investor, { name: "I", email: "i@i.dev", organization: "X", category: "accredited" })).status, 400);
+});
+
+Deno.test("Partner inquiry: saved and confirmation queued", async () => {
+  const r = await run(partner, { name: "Pat", company: "Venue Co", email: "pat@venue.co", partnership_interest: "founding_venue",
+    contributions: ["venue", "refreshments"], city: "Boston", message: "We have a space." });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals((r.db.inserted("partner_inquiries")[0] as Row).contributions, ["venue", "refreshments"]);
+  assertEquals(r.db.emails()[0].p_dedupe_key, "partner_inquiry:partner_inquiries-id");
+  assertEquals((await run(partner, { name: "P", company: "C", email: "p@p.dev", partnership_interest: "owner" })).status, 400);
+});
+
+Deno.test("Contact: saved, no email; message required", async () => {
+  const r = await run(contact, { name: "Cal", email: "cal@x.dev", topic: "accessibility", message: "Is the venue step-free?" });
+  assertEquals(r.status, 200);
+  assertEquals(r.db.inserted("contact_messages").length, 1);
+  assertEquals(r.db.emails().length, 0);
+  assertEquals((await run(contact, { name: "Cal", email: "cal@x.dev", topic: "general", message: "" })).status, 400);
+});
+
+Deno.test("VIP list: interest only, consent recorded, no trial fields", async () => {
+  const r = await run(vip, { name: "Vic", email: "vic@x.dev", marketing_consent: true, trial_days: 90, status: "active" });
+  assertEquals(r.status, 200);
+  const [row] = r.db.inserted("vip_interest") as Row[];
+  assertFalse("trial_days" in row); assertFalse("status" in row);
+  assertEquals((r.db.inserted("consent_records")[0] as Row).granted, true);
+});
+
+Deno.test("Waitlist: event required, confirmation queued with dedupe key", async () => {
+  assertEquals((await run(waitlist, { name: "W", email: "w@x.dev", category: "attendee" })).status, 400);
+  const r = await run(waitlist, { name: "W", email: "w@x.dev", category: "attendee", event_slug: "2027-02-ai-agents" });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.db.emails()[0].p_dedupe_key, "waitlist:event_waitlist-id");
+  const db = new FakeDb(); db.duplicateTables.add("event_waitlist");
+  const d = await run(waitlist, { name: "W", email: "w@x.dev", category: "attendee", event_slug: "2027-02-ai-agents" }, { db });
+  assertEquals(d.body.already, true);
+  assertEquals(db.emails().length, 0);
+});
+
+// ---------- validation helpers ----------
+Deno.test("Validators: strip control chars, de-duplicate lists", () => {
+  assertEquals(V.text({ a: "hi\u0000there\n" }, "a", "a", 50), "hithere");
+  assertEquals(V.many({ a: ["x", "x"] }, "a", ["x"] as const, "bad"), ["x"]);
+  assertThrows(() => V.httpsUrl({ u: "https://localhost" }, "u", "a link"), V.Invalid);
+});
+
+// ---------- email templates ----------
+Deno.test("Templates: every template renders, payload is escaped, text has no HTML", () => {
+  for (const t of TEMPLATE_NAMES) {
+    const X = "<script>x</script>";
+    const fields = ["name", "startup_name", "event_label", "organization", "company", "event_when", "venue", "venue_address",
+      "city", "ticket_kind", "deadline"];
+    const payload: Record<string, unknown> = Object.fromEntries(fields.map(f => [f, X]));
+    Object.assign(payload, { ticket_path: "/ticket.html?t=abc", pay_path: "/presenter-pay.html?p=abc", event_path: "/event.html?e=x",
+      amount_cents: 2900, price_cents: 5900, currency: "usd", reason: t === "ticket_cancelled" ? "event_cancelled" : undefined, paid: true });
+    const r = renderEmail(t, payload, "https://aipitch.test/");
+    assert(r.subject.length > 0 && !r.subject.includes("\n"), t);
+    assertFalse(r.html.includes("<script>x"), t);
+    assertStringIncludes(r.html, "&lt;script&gt;", t);
+    assertFalse(/<[a-z]/i.test(r.text.replaceAll(X, "")), t);
+    assertFalse(/undefined|NaN|\[object/.test(r.text), `${t}: ${r.text}`);
+  }
+  assertThrows(() => renderEmail("nope", {}, "https://x.test"));
+  const refund = renderEmail("ticket_cancelled", { reason: "refunded", amount_cents: 2900, currency: "usd", event_label: "E" }, "https://a.test");
+  assertStringIncludes(refund.text, "$29.00");
+  const tk = renderEmail("ticket_confirmation", { name: "Ann", event_label: "E", ticket_kind: "General admission", ticket_path: "/ticket.html?t=TOK" }, "https://a.test/");
+  assertStringIncludes(tk.text, "https://a.test/ticket.html?t=TOK");
+});
+
+Deno.test("Templates match the database CHECK list", async () => {
+  // The latest migration that rewrites the template CHECK list must contain every template, and vice versa.
+  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000006_ticketing.sql", import.meta.url));
+  const check = sql.slice(sql.indexOf("add constraint email_outbox_template_check"));
+  const listed = [...check.slice(0, check.indexOf(";")).matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort();
+  assertEquals(listed, [...TEMPLATE_NAMES].sort());
+});
+
+// ---------- send-emails worker ----------
+const SECRET = "s".repeat(32);
+function worker(responses: (number | Error)[], db = new FakeDb(), env: Row = {}) {
+  const sent: { headers: Headers; body: Row }[] = [];
+  const fetchFake = (_u: string | URL | Request, init?: RequestInit) => {
+    const next = responses.shift()!;
+    sent.push({ headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
+    if (next instanceof Error) return Promise.reject(next);
+    return Promise.resolve(new Response(JSON.stringify({ id: `re_${next}` }), { status: next }));
+  };
+  const allEnv: Row = { EMAIL_CRON_SECRET: SECRET, RESEND_API_KEY: "re_test", EMAIL_FROM: "AI Pitch & Beyond <hi@aipitch.test>", SITE_URL: "https://aipitch.test", ...env };
+  const h = sendEmailsHandler({ db: () => db, fetch: fetchFake as typeof fetch, env: k => allEnv[k] as string | undefined });
+  return { h, db, sent };
+}
+const call = (h: (r: Request) => Promise<Response>, secret = SECRET) =>
+  h(new Request("https://fn.test/", { method: "POST", headers: { "x-cron-secret": secret } }));
+
+Deno.test("send-emails: refuses wrong secret and unconfigured secret", async () => {
+  assertEquals((await call(worker([]).h, "wrong")).status, 401);
+  assertEquals((await call(worker([], new FakeDb(), { EMAIL_CRON_SECRET: "short" }).h, "short")).status, 500);
+  assertEquals((await worker([]).h(new Request("https://fn.test/"))).status, 405);
+});
+
+Deno.test("send-emails: sent / permanent / retry / network error are recorded correctly", async () => {
+  const db = new FakeDb();
+  const mk = (n: number) => ({ id: `m${n}`, dedupe_key: `k${n}`, to_email: `p${n}@x.dev`, template: "waitlist_confirmation", payload: { name: "P", event_label: "E" } });
+  db.rpcResults.claim_emails = [mk(1), mk(2), mk(3), mk(4), { ...mk(5), template: "bogus" }];
+  const { h, sent } = worker([200, 422, 503, new Error("ECONNRESET")], db);
+  const r = await (await call(h)).json();
+  assertEquals(r, { ok: true, sent: 1, retry: 2, failed: 2 });
+  assertEquals(sent[0].headers.get("idempotency-key"), "k1");
+  assertEquals(sent[0].body.to, ["p1@x.dev"]);
+  assert(typeof sent[0].body.text === "string" && typeof sent[0].body.html === "string");
+  const marks = db.rpcs.filter(([n]) => n.startsWith("mark_email"));
+  assertEquals(marks.map(([n, a]) => [n, a.p_id, a.p_permanent]), [
+    ["mark_email_sent", "m1", undefined],
+    ["mark_email_failed", "m2", true],
+    ["mark_email_failed", "m3", false],
+    ["mark_email_failed", "m4", false],
+    ["mark_email_failed", "m5", true],
+  ]);
+  assertEquals(sent.length, 4); // the unrenderable email never reached Resend
+});
+
+Deno.test("Resend status classification", () => {
+  assertEquals([200, 201, 400, 401, 403, 409, 422, 429, 500, 503].map(classify),
+    ["sent", "sent", "permanent", "permanent", "permanent", "retry", "permanent", "retry", "retry", "retry"]);
+});
+
+// ---------- consistency: server allow-lists ↔ database CHECKs ↔ HTML form options ----------
+Deno.test("Allowed values match the migration CHECKs and the HTML forms", async () => {
+  const O = await import("../../supabase/functions/_shared/options.ts");
+  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000002_launch_forms.sql", import.meta.url));
+  const core = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000001_core.sql", import.meta.url));
+  const quoted = (list: readonly string[]) => list.map(v => `'${v}'`).join(",");
+  for (const [name, list] of Object.entries(O)) {
+    const src = name === "WAITLIST_CATEGORIES" ? core : sql;
+    assertStringIncludes(src, quoted(list as readonly string[]), `${name} not identical in migration`);
+  }
+  const html = (f: string) => Deno.readTextFile(new URL(`../../public/${f}`, import.meta.url));
+  const values = (h: string, name: string) => {
+    const sel = h.match(new RegExp(`<select[^>]*name="${name}"[^>]*>([\\s\\S]*?)</select>`))?.[1] ?? "";
+    const opts = [...sel.matchAll(/<option value="([^"]*)"/g)].map(m => m[1]).filter(Boolean);
+    const boxes = [...h.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, "g"))].map(m => m[1]);
+    return [...opts, ...boxes];
+  };
+  const cases: [string, string, readonly string[]][] = [
+    ["pitch.html", "stage", O.STAGES], ["pitch.html", "looking_for", O.LOOKING_FOR],
+    ["investors.html", "category", O.INVESTOR_CATEGORIES], ["investors.html", "preferred_stages", O.STAGES],
+    ["partners.html", "partnership_interest", O.PARTNER_INTERESTS], ["partners.html", "contributions", O.CONTRIBUTIONS],
+    ["contact.html", "topic", O.CONTACT_TOPICS], ["index.html", "category", O.WAITLIST_CATEGORIES],
+  ];
+  for (const [file, field, allowed] of cases) {
+    const v = values(await html(file), field);
+    assertEquals([...v].sort(), [...allowed].sort(), `${file} ${field}`);
+  }
+});

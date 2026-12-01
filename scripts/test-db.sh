@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs migrations + seed + security tests against a throwaway local Postgres (needs psql).
+# Runs migrations + seed + all database tests against a throwaway local Postgres (needs psql).
 # Usage: PGHOST=/tmp PGPORT=5499 PGUSER=postgres scripts/test-db.sh
+# Test order: security.test.sql first (it checks fresh-database counts), then NN_*.test.sql in order.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DB=apb_test_$$
@@ -9,4 +10,23 @@ trap 'psql -q -c "drop database if exists $DB"' EXIT
 psql -q -v ON_ERROR_STOP=1 -d $DB -f tests/db/supabase_stub.sql
 for f in supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 -d $DB -f "$f"; done
 psql -q -v ON_ERROR_STOP=1 -d $DB -f supabase/seed.sql
-psql -v ON_ERROR_STOP=1 -d $DB -f tests/db/security.test.sql
+for f in tests/db/security.test.sql tests/db/[0-9]*.test.sql; do
+  [ -e "$f" ] || continue
+  echo "== $f"
+  psql -q -v ON_ERROR_STOP=1 -d $DB -f "$f"
+done
+
+# Production-like check: Supabase's GitHub integration applies each migration in its own transaction and does
+# NOT run seed.sql. Apply migrations only, each with -1 (single transaction), and confirm the business data exists.
+PROD=apb_prod_$$
+psql -q -c "create database $PROD"
+trap 'psql -q -c "drop database if exists $DB"; psql -q -c "drop database if exists $PROD"' EXIT
+psql -q -v ON_ERROR_STOP=1 -d $PROD -f tests/db/supabase_stub.sql
+for f in supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 -1 -d $PROD -f "$f" >/dev/null; done
+psql -q -v ON_ERROR_STOP=1 -d $PROD -c "do \$\$ begin
+  assert (select count(*) from public.events) = 21, 'production apply: expected 21 events';
+  assert (select count(*) from public.ticket_types) = 9, 'production apply: expected 9 ticket types';
+  assert (select count(*) from public.event_agenda_items) = 132, 'production apply: expected 132 agenda items';
+  assert (select count(*) from public.platform_settings) >= 6, 'production apply: settings missing';
+end \$\$;"
+echo " PRODUCTION-LIKE APPLY (migrations only, no seed) PASSED"

@@ -8,3 +8,8 @@ export function eventWhen(ev){
   return { date, full:date };
 }
 export const STATUS_LABEL = { planned:"Planned", coming_soon:"Coming soon", registration_open:"Registration open", sold_out:"Sold out", completed:"Past event", cancelled:"Cancelled" };
+// A contact address worth showing: well-formed and not a placeholder (example.com, .test, .invalid…).
+export const isRealEmail = e => typeof e === "string" && /^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/i.test(e)
+  && !/@(.+\.)?example\.(com|org|net)$|\.(test|invalid|example|localhost)$/i.test(e);
+// "40+ expected attendees": the number is a minimum estimate, never shown as an exact count.
+export const attendanceLabel = n => Number.isFinite(Number(n)) && Number(n) > 0 ? `${Number(n)}+ expected attendees` : "";

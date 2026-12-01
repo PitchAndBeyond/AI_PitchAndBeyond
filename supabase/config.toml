@@ -1,8 +1,16 @@
+# Supabase project configuration.
+# How the GitHub integration uses this file on the production branch (main):
+#   - supabase/migrations/*.sql are applied to the production database (only ones not applied before).
+#   - Every [functions.NAME] listed below is deployed as an Edge Function (with its verify_jwt setting).
+#   - Everything else here ([auth], site_url, redirect URLs, …) is for LOCAL development only and is NOT applied
+#     to production (there is deliberately no [remotes.production] block). Set production Auth URLs in the
+#     dashboard: Authentication → URL Configuration (see DEPLOYMENT.md step 9).
+#   - seed.sql is NOT run on production. Real business data is in migration 20261201000014_initial_business_data.sql.
 project_id = "ai-pitch-and-beyond"
 
 [auth]
 site_url = "http://localhost:8080"
-additional_redirect_urls = ["http://localhost:8080/reset-password.html"]
+additional_redirect_urls = ["http://localhost:8080/login.html"]
 enable_signup = true
 
 [auth.email]
@@ -10,3 +18,31 @@ enable_confirmations = true
 
 [functions.join-waitlist]
 verify_jwt = false  # public form; protected by honeypot, rate limit and optional Turnstile
+
+# Launch-stage public forms: same protections as join-waitlist (see supabase/functions/_shared/form.ts)
+[functions.submit-startup-application]
+verify_jwt = false
+[functions.submit-investor-interest]
+verify_jwt = false
+[functions.submit-partner-inquiry]
+verify_jwt = false
+[functions.submit-contact]
+verify_jwt = false
+[functions.join-vip-list]
+verify_jwt = false
+
+# Email worker: called by the scheduled job with the x-cron-secret header (checked in code), never by browsers.
+[functions.send-emails]
+verify_jwt = false
+
+# Payments & check-in stage
+[functions.create-checkout]
+verify_jwt = false   # public; honeypot, rate limit, optional Turnstile; price from the database
+[functions.presenter-checkout]
+verify_jwt = false   # public; requires the founder's payment token
+[functions.resend-tickets]
+verify_jwt = false   # public; same response whether or not tickets exist
+[functions.stripe-webhook]
+verify_jwt = false   # called by Stripe; authenticated by the Stripe-Signature header
+[functions.admin-invite-staff]
+verify_jwt = true    # signed-in admins only; is_admin() (with MFA) is re-checked inside

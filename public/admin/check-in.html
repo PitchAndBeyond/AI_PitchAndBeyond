@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Check-in — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/checkin.js"></script>
+</head>
+<body class="checkin-page">
+<main id="main">
+  <div class="offline" id="offline" role="alert" hidden>
+    <strong>No connection.</strong> Scans aren't being recorded. Use the printed attendee list until the connection is back.
+  </div>
+  <section class="section--tight"><div class="wrap checkin">
+    <h1>Check-in</h1>
+    <nav class="admin-nav" aria-label="Admin sections" id="admin-nav" hidden><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="check-in.html" aria-current="page">Check-in</a></nav>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <div class="field"><label for="event">Event</label><select id="event"></select></div>
+      <p class="count" id="count" aria-live="polite"></p>
+
+      <div class="result" id="result" role="status" aria-live="assertive" aria-atomic="true" hidden></div>
+
+      <div class="scanner">
+        <video id="video" muted playsinline aria-label="Camera view for scanning tickets" hidden></video>
+        <button class="btn btn--primary" type="button" id="scan-toggle">Start scanning</button>
+        <p class="muted m0" id="scan-help">Point the camera at the QR code on the attendee's ticket.</p>
+      </div>
+
+      <h2 class="checkin-h">Find someone by name or email</h2>
+      <div class="field"><label for="search">Name or email</label><input id="search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+      <ul class="matches" id="matches" aria-live="polite"></ul>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

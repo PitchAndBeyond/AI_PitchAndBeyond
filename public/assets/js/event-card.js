@@ -1,34 +1,54 @@
-import { esc, money, eventWhen, monthLabel, STATUS_LABEL } from "./util.js";
-// Renders the ticket-stub card for one event. Ticket buttons appear ONLY when the backend says registration is open.
-export function ticketCard(ev){
+import { attendanceLabel, esc, money, eventWhen, monthLabel, STATUS_LABEL } from "./util.js";
+// Renders the ticket-stub card for one event. "Get your ticket" appears ONLY when the database says the
+// event is on sale (sales_state, computed server-side from registration status, capacity and sales window).
+// opts.buy: render the checkout button itself (event page); otherwise link to the event page.
+const SALES_PILL = { on_sale: "Tickets on sale", sold_out: "Sold out", closed: "Sales closed" };
+
+export function ticketCard(ev, { h = 2, buy = false } = {}){
   const when = eventWhen(ev);
-  const open = ev.registration_status === "open";
-  const ga = (ev.ticket_types||[]).find(t => /general/i.test(t.name));
+  const state = ev.sales_state || "waitlist";
+  const types = ev.ticket_types || [];
+  const ga = types.find(t => t.kind === "general" && t.state === "on_sale") || types.find(t => t.kind === "general" || /general/i.test(t.name));
   const facts = [
     ["Month", monthLabel(ev.planned_month)], ["Day", when.date], ["Time", ev.time_label || "TBD"],
     ["Venue", ev.venue_name || "TBD"], ["City", ev.city_name]
   ];
   const stats = ev.event_type === "AI Pitch Night"
-    ? `<p class="muted" style="margin:0">${esc(ev.startup_slots||"4–5")} startups · ${ev.expected_attendance||40}+ expected attendees · 3-hour experience</p>` : "";
-  const ctas = open
-    ? `<a class="btn btn--primary" href="event.html?e=${encodeURIComponent(ev.slug)}">Get your ticket</a>
-       <a class="btn btn--ghost" href="pitch.html">Apply to pitch</a>
-       <a class="btn btn--ghost" href="investors.html">Investor registration</a>`
-    : `<a class="btn btn--primary" href="#waitlist">Join the waitlist</a>
-       <a class="btn btn--ghost" href="pitch.html">Apply to pitch</a>
-       <a class="btn btn--ghost" href="investors.html">Investor interest</a>`;
+    ? `<p class="muted m0">${esc(ev.startup_slots||"4–5")} startups · ${esc(attendanceLabel(ev.expected_attendance ?? 40))} · 3-hour experience</p>` : "";
+  const extra = `<a class="btn btn--ghost" href="pitch.html">Apply to pitch</a>
+       <a class="btn btn--ghost" href="investors.html">${state === "on_sale" ? "Investor registration" : "Investor interest"}</a>`;
+  let primary;
+  if (state === "on_sale" && ga && buy) {
+    primary = `<form class="buy" data-fn="create-checkout" data-success="Taking you to secure checkout…" novalidate>
+        <input type="hidden" name="event_slug" value="${esc(ev.slug)}"><input type="hidden" name="ticket_type_id" value="${esc(ga.id)}">
+        <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <button class="btn btn--primary" type="submit">Get your ticket</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p></form>`;
+  } else if (state === "on_sale") {
+    primary = `<a class="btn btn--primary" href="event.html?e=${encodeURIComponent(ev.slug)}#tickets">Get your ticket</a>`;
+  } else if (state === "closed") {
+    primary = "";
+  } else {
+    primary = `<a class="btn btn--primary" href="${buy ? "" : `event.html?e=${encodeURIComponent(ev.slug)}`}#waitlist">Join the waitlist</a>`;
+  }
+  const note = {
+    on_sale: "Tickets available now. One ticket per checkout.",
+    sold_out: "Sold out. Join the waitlist and we'll email you if seats open up.",
+    closed: ev.status === "cancelled" ? "This event has been cancelled." : "Ticket sales for this event have closed.",
+  }[state] || "Tickets go on sale once the date and venue are confirmed.";
   const priceBlock = ga ? `<div><div class="price">${money(ga.price_cents)}</div>
-      <div class="price-note">Founding Season price</div>
+      <div class="price-note">${new Date(ev.planned_month) < new Date("2027-04-01") ? "Founding Season price" : "Ticket price"}</div>
       ${ga.planned_standard_cents ? `<div class="price-note">Planned standard price: ${money(ga.planned_standard_cents)}</div>` : ""}</div>` : "";
-  return `<article class="ticket" aria-labelledby="ev-title">
+  const pill = SALES_PILL[state] || STATUS_LABEL[ev.status] || ev.status;
+  return `<article class="ticket" aria-labelledby="ev-title" id="tickets">
     <div class="ticket__main">
-      <p class="ticket__type">${esc(ev.event_type)} <span class="status${ev.status==="planned"?" status--planned":""}">${esc(STATUS_LABEL[ev.status]||ev.status)}</span></p>
-      <h2 id="ev-title" class="ticket__theme">${esc(ev.theme)}</h2>
+      <p class="ticket__type">${esc(ev.event_type)} <span class="status${ev.status==="planned" && state==="waitlist"?" status--planned":""}">${esc(pill)}</span></p>
+      <h${h} id="ev-title" class="ticket__theme">${esc(ev.theme)}</h${h}>
       <dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${stats}
-      <div class="actions">${ctas}</div>
+      <div class="actions">${primary}${extra}</div>
     </div>
     <div class="ticket__stub">${priceBlock}
-      <p class="price-note" style="margin:0">${open ? "Tickets available now." : "Tickets go on sale once the date and venue are confirmed."}</p>
+      <p class="price-note m0">${esc(note)}</p>
     </div></article>`;
 }

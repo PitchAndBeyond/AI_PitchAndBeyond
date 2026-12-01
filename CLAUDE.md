@@ -1,0 +1,74 @@
+# CLAUDE.md — AI Pitch & Beyond
+
+Website + event platform for AI Pitch & Beyond (Boston, launching January 2027).
+Read `README.md` (architecture + progress checklist) and `docs/MASTER_SPEC.md` (product spec) before changing anything.
+If the spec conflicts with these conventions, these conventions win; ask the owner if it matters.
+
+## Frontend
+- Plain HTML, CSS and vanilla JS ES modules. No build step, no npm for the frontend, no frameworks. Only `public/` is deployed.
+- Reuse, don't duplicate: `assets/js/layout.js` (header/footer), `assets/css/main.css` tokens and components,
+  `assets/js/util.js` (`esc()` for ALL dynamic HTML), `assets/js/data.js` and `assets/js/supabase.js`.
+- Preview mode must keep working: with no Supabase config, pages render from fallback data and forms show a clear
+  "not connected yet" message.
+- Forms use `assets/js/forms.js` via data attributes (`data-fn`, `data-success`, `data-events`, `data-list`, `data-min`).
+- CSP is `style-src 'self'`: no inline `style="…"` attributes. Use classes in main.css.
+
+## Database
+- One new migration file per change in `supabase/migrations/`. Never edit an applied migration.
+- UUID PKs, `timestamptz`, money as integer cents. RLS enabled on every table.
+- Every new table gets negative tests in `tests/db/` (anon, standard user, wrong city manager).
+- Run tests after every migration: start a local Postgres, then
+  `PGHOST=/tmp PGPORT=5499 PGUSER=postgres scripts/test-db.sh`.
+  `security.test.sql` runs first (it checks fresh-database counts); new test files are `tests/db/NN_name.test.sql`.
+- Privileged permissions require MFA: `is_admin()` / `manages_city()` need `auth.jwt()->>'aal' = 'aal2'`.
+  Tests simulate it with `set request.jwt.claims = '{"aal":"aal2"}'`.
+- Status changes go through `admin_set_status()` (allow-list + audit log). Don't add UPDATE policies for status.
+- Payments: only the Stripe webhook confirms tickets (`confirm_checkout()`); never from a redirect or the browser.
+  Seat decisions lock the event row (`reserve_ticket()`, `confirm_checkout()`, comp/presenter functions) and count
+  EVERY valid ticket plus active holds (`seats_taken()`). Capacity (event and ticket type) is optional:
+  NULL = no limit, never sold out; keep every capacity check written as `capacity is null or …`.
+- Ticket tokens are bearer credentials: never selectable through the API; look up with `get_ticket(token)`.
+- Door staff (`event_staff`) are per event with an expiry and MFA; they use `staff_*`/`check_in_ticket()` only and
+  must never receive email addresses. `manages_city()` = admins + city managers only.
+- Concurrency tests use `dblink` (test database only).
+- Production deploys come from the Supabase GitHub integration on `main`: migrations + functions listed in
+  `config.toml` only. `seed.sql` and `config.toml [auth]` are NOT applied to production. Real data that production
+  needs goes in an idempotent migration (see `20261201000014_initial_business_data.sql`), never only in seed.sql.
+- The test stub mirrors Supabase default privileges (anon/authenticated/service_role get EXECUTE on every new
+  function): revoke EXECUTE from `anon, authenticated` explicitly for anything private, and grant `service_role`
+  explicitly for Edge-Function-only functions. `tests/db/96_security_review.test.sql` keeps reviewed allow-lists of
+  write policies and user-callable SECURITY DEFINER functions: update them deliberately when adding one.
+- Events, ticket types and agendas are written by admins only (`is_admin()`); city managers read their city.
+
+## Edge Functions (`supabase/functions/`)
+- Writes from public forms go through Edge Functions using `_shared/http.ts`: CORS allow-list, honeypot,
+  `rate_limit_hit`, optional Turnstile, server-side validation.
+- Never trust prices, roles, user IDs or status values from the browser.
+- New public forms: add `<name>/handler.ts` exporting a `FormSpec` (see `_shared/form.ts`) and a 3-line `index.ts`;
+  keep allowed values in `_shared/options.ts` in sync with the migration's CHECK constraints and the HTML options.
+- Emails: queue with `queueEmail()` (unique dedupe key); add the template to `_shared/email-templates.ts` AND the
+  `email_outbox.template` CHECK list (new migration).
+- Stripe: TEST mode only (`assertTestModeKey`); prices always from the database; Checkout via `checkoutParams()`.
+  Webhook handlers must stay idempotent and throw (non-2xx) when they can't finish, so Stripe retries.
+- Third-party browser libraries are vendored and pinned in `public/assets/vendor/` (see its README), not loaded from CDNs.
+- Test: `scripts/test-functions.sh` (Deno) and `scripts/test-browser.sh` (Playwright).
+
+## Secrets
+- Only in Supabase secrets / `.env` (gitignored). Never in `public/`.
+
+## Design
+- Follow the existing black/gold system and the ticket-stub style.
+- No all-caps eyebrow labels, no fade-in on every section, sentence-case buttons that say exactly what they do.
+- Mobile-first, visible focus, reduced motion respected.
+
+## Content
+- Never invent dates, venues, sponsors, attendees, presenters, testimonials or stats. TBD stays TBD.
+- No placeholder contact details on the site: the contact email is empty until configured (`isRealEmail()`).
+
+## Honesty
+- Never say something is tested unless the test was actually run.
+- Mark items "Requires deployed Supabase" or "Requires external account" when they can't be tested locally.
+
+## Workflow
+- Commit after each logical piece with a clear message. Keep README.md's progress checklist current.
+- Don't create accounts, deploy, or touch any live service without asking the owner first.
