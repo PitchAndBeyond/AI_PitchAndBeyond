@@ -11,6 +11,8 @@ do $$ begin
           and value->>'fallback_title' like 'Can AI Grade Better Than Teachers?%' from platform_settings where key = 'media_video'), 'M1a defaults (migration 23 default video)';
   -- the last successfully retrieved video is seeded (persistent fallback) but not marked as checked, so a newer one is still looked for
   assert (select value->>'video_id' = 'iFRvtWEwZfY' and not (value ? 'checked_at') from platform_settings where key = 'media_latest_video'), 'M1c seeded cache';
+  assert (select string_agg(e->>'video_id', ',' order by o) from platform_settings, jsonb_array_elements(value->'videos') with ordinality t(e, o)
+          where key = 'media_latest_video') = 'iFRvtWEwZfY,sa6hGksnxlU,N2japLcXHxo', 'M1d seeded three latest (migration 24)';
   assert (select is_public from platform_settings where key = 'media_video') and (select is_public from platform_settings where key = 'media_latest_video'), 'M1b public';
 end $$;
 
@@ -62,6 +64,18 @@ do $$ declare r jsonb; begin
   r := media_save_latest(null, null, null, null, 'feed returned 500');
   assert r->>'video_id' = 'iFRvtWEwZfY' and r->>'last_error' = 'feed returned 500' and r ? 'last_attempt_at', 'M4c failure keeps the last video ' || r::text;
   begin perform media_save_latest('bad id!', 't', now(), null); raise exception 'M4d bad id'; exception when invalid_parameter_value then null; end;
+  -- three latest (migration 24): validated, de-duplicated, newest first, at most 3; single fields = newest
+  r := media_save_latest('iFRvtWEwZfY', 'Can AI Grade', '2026-11-30 16:45:23+00', 'UCLmwQ_JmL9Q-n2Da4Z10_6w', null, jsonb_build_array(
+         jsonb_build_object('video_id', 'N2japLcXHxo', 'title', 'Paul Rios', 'published_at', '2026-11-03T16:45:20Z'),
+         jsonb_build_object('video_id', 'iFRvtWEwZfY', 'title', 'Can AI Grade', 'published_at', '2026-11-30T16:45:23Z'),
+         jsonb_build_object('video_id', 'bad id!', 'title', 'x', 'published_at', '2026-12-30T00:00:00Z'),
+         jsonb_build_object('video_id', 'sa6hGksnxlU', 'title', 'Agency', 'published_at', '2026-11-16T17:00:32Z'),
+         jsonb_build_object('video_id', 'ASqADC92mnI', 'title', 'Givvy', 'published_at', '2026-10-19T16:00:07Z')));
+  assert (select string_agg(e->>'video_id', ',' order by o) from jsonb_array_elements(r->'videos') with ordinality t(e, o))
+       = 'iFRvtWEwZfY,sa6hGksnxlU,N2japLcXHxo', 'M4e three newest, valid, unique ' || r::text;
+  assert r->>'video_id' = 'iFRvtWEwZfY' and r ? 'checked_at', 'M4f single fields = newest';
+  r := media_save_latest(null, null, null, null, 'feed down');
+  assert jsonb_array_length(r->'videos') = 3 and r->>'last_error' = 'feed down', 'M4g failure keeps the list';
 end $$;
 reset role;
 
