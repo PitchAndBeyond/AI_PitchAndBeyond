@@ -82,6 +82,9 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
     body: FAKE.replace("export function createClient()", "window.supabase = { createClient }; function createClient()") }));
 
+  // Supabase public Auth settings (decides whether "Continue with LinkedIn" is shown): provider off unless a test turns it on.
+  await ctx.route("**/auth/v1/settings", r => r.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ external: { email: true, linkedin_oidc: Boolean(state?.linkedin) } }) }));
   await ctx.route("https://checkout.stripe.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>Stripe Checkout</title>" }));
   await ctx.addInitScript(s => { window.__fake = s; }, { rpc: {}, fn: {}, tables: { public_events: [EV], public_settings: [] }, session: null, aal: "aal1", ...state });
   const page = await ctx.newPage();

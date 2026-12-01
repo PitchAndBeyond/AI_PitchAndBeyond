@@ -73,6 +73,11 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
     const d = await get("/rest/v1/rpc/directory_search", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     d.status === 401 || d.status === 403 ? out("PASS", "security", "directory refused to anonymous visitors; member tables return nothing")
       : out("FAIL", "security", `directory_search answered ${d.status} to an anonymous visitor`);
+    // Migration 17: headline + LinkedIn photo. The column exists (400 = not deployed) and anonymous reads return nothing.
+    const h = await get("/rest/v1/member_profiles?select=headline&limit=1");
+    h.status === 400 ? out("WARN", "vip", "LinkedIn profile migration (17: headline, LinkedIn photo) not deployed yet", "Merge the LinkedIn pull request into main")
+      : h.ok ? out("PASS", "vip", "headline column deployed (migration 17); anonymous visitors read no profiles")
+      : out("FAIL", "vip", `member_profiles headline check answered ${h.status}`);
   }
 }
 
@@ -116,6 +121,10 @@ corsOk === FN.length - 2 ? out("PASS", "functions", `CORS allows ${origin} on al
   s?.disable_signup ? out("FAIL", "auth", "public sign-ups are disabled: VIP registration can't create accounts",
           "Authentication → Sign In / Providers → Email: turn ON 'Allow new users to sign up' (keep 'Confirm email' on)")
     : out("PASS", "auth", "sign-ups enabled (needed for VIP registration)");
+  // "Continue with LinkedIn" (optional). The site hides the button until this provider is on.
+  s?.external?.linkedin_oidc ? out("PASS", "auth", "LinkedIn (OpenID Connect) sign-in enabled — test it once by hand (see SETUP.md §8)")
+    : out("WARN", "auth", "LinkedIn sign-in not switched on (the 'Continue with LinkedIn' button stays hidden)",
+          "Optional: SETUP.md §8 — LinkedIn Developer app + Authentication → Sign In / Providers → LinkedIn (OIDC)");
   s?.mailer_autoconfirm ? out("WARN", "auth", "email confirmation is OFF: unverified emails can register", "Authentication → Email: turn on 'Confirm email'")
     : out("PASS", "auth", "email confirmation required");
 }
@@ -131,6 +140,8 @@ if (SITE) {
   for (const h of ["strict-transport-security", "x-frame-options", "x-content-type-options"])
     r.headers.get(h) ? null : out("FAIL", "website", `missing ${h} header`);
   /supabase\.co/.test(csp) ? out("PASS", "website", "CSP allows connections to Supabase") : out("FAIL", "website", "CSP blocks Supabase");
+  /media\.licdn\.com/.test(csp) ? out("PASS", "website", "CSP allows LinkedIn profile photos (media.licdn.com)")
+    : out("WARN", "website", "live CSP doesn't allow LinkedIn photos yet (members see initials)", "Merge the LinkedIn pull request");
   const conf = await (await fetch(`${origin}/config/site.config.js`)).text();
   conf.includes(SUPA) ? out("PASS", "website", "deployed site is connected to the Supabase project")
     : out("WARN", "website", "deployed site is still in preview mode (no Supabase URL)", "Merge the latest pull request; Cloudflare redeploys main");

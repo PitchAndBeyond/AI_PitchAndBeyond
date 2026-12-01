@@ -307,6 +307,13 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .member__head{display:flex;align-items:center;gap:.85rem}
 .avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:50%;border:1px solid var(--gold-2);color:var(--gold);font:600 1.1rem/1 var(--serif);letter-spacing:.02em}
 .member__name{font-size:1.2rem;margin:0}
+.avatar--photo{object-fit:cover;background:var(--card);padding:0}
+.member__headline{margin:.15rem 0 0;color:var(--text-2);font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}
+.oauth{display:flex;flex-direction:column;gap:var(--s2);margin-bottom:var(--s3)}
+.oauth .btn{align-self:flex-start}
+.or-divider{display:flex;align-items:center;gap:.75rem;color:var(--text-2);font-size:.9rem;margin:0}
+.or-divider::before,.or-divider::after{content:"";flex:1;border-top:1px solid var(--border)}
+.linkedin-box{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0}
 .member__label{margin:0 0 .35rem;color:var(--text-2);font-size:.85rem}
 .member__note{margin:0;color:var(--text-2);font-size:.95rem;overflow-wrap:anywhere}
 .member__why{margin:0;color:var(--gold-2);font-size:.9rem}

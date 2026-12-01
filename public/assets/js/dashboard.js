@@ -3,7 +3,7 @@
 import { callFunction, getClient, isConfigured } from "./supabase.js";
 import { listEvents } from "./data.js";
 import { esc, monthLabel } from "./util.js";
-import { checkedValues, loadCategories, memberCard, priceLabel, tagPicker, validLinkedIn } from "./vip-common.js";
+import { checkedValues, connectLinkedIn, linkedinEnabled, linkedinErrorText, linkedinReturnError, loadCategories, memberCard, priceLabel, tagPicker, validLinkedIn } from "./vip-common.js";
 
 const $ = id => document.getElementById(id);
 const status = $("dash-status");
@@ -30,7 +30,8 @@ async function main(c, session){
   const pending = session.user.user_metadata?.vip;
   if (pending && !me?.profile) {
     const { error: jErr } = await c.rpc("vip_join", { p_full_name: pending.full_name, p_linkedin: pending.linkedin_url,
-      p_seeking: pending.seeking, p_offering: pending.offering, p_note: pending.note || null, p_consent: !!pending.consent });
+      p_seeking: pending.seeking, p_offering: pending.offering, p_note: pending.note || null, p_consent: !!pending.consent,
+      p_headline: pending.headline || null });
     if (!jErr) { await c.auth.updateUser({ data: { vip: null } }); ({ data: me } = await c.rpc("my_vip")); params.set("welcome", "1"); }
     else say(status, "error", `We couldn't finish your VIP registration: ${jErr.message}. Complete your networking profile below.`);
   }
@@ -43,6 +44,7 @@ async function main(c, session){
   renderEvents(me);
   renderTickets(c);
   wireAccount(c);
+  renderLinkedIn(c, me);
   if (params.get("vip") === "subscribed") waitForSubscription(c);
 }
 
@@ -93,8 +95,10 @@ function renderMembership(c, me){
 function renderPrefs(c, me, cats){
   const f = $("prefs-form"); $("prefs-section").hidden = false;
   const p = me.profile || { full_name: me.prefill?.full_name || "", linkedin_url: me.prefill?.linkedin_url || "", seeking: [], offering: [],
-    note: "", directory_consent: false, email_reminders: true };
-  f.full_name.value = p.full_name || ""; f.linkedin_url.value = p.linkedin_url || ""; f.note.value = p.note || "";
+    note: "", directory_consent: false, email_reminders: true, show_photo: true };
+  f.full_name.value = p.full_name || ""; f.headline.value = p.headline || "";
+  // Photo preference only matters once LinkedIn is connected (the photo comes from LinkedIn, never from an upload).
+  $("pf-photo-row").hidden = !me.linkedin?.connected; f.show_photo.checked = p.show_photo !== false; f.linkedin_url.value = p.linkedin_url || ""; f.note.value = p.note || "";
   f.consent.checked = !!p.directory_consent; f.email_reminders.checked = p.email_reminders !== false;
   f.querySelectorAll(".tags-slot").forEach(s => { s.innerHTML = tagPicker(s.dataset.kind, cats[s.dataset.kind], p[s.dataset.kind] || []); });
   f.addEventListener("submit", async e => {
@@ -105,13 +109,46 @@ function renderPrefs(c, me, cats){
     f.linkedin_url.setCustomValidity(validLinkedIn(f.linkedin_url.value) ? "" : "Enter your personal LinkedIn profile link (linkedin.com/in/…)");
     if (!f.checkValidity()) { f.reportValidity(); return; }
     const args = { p_full_name: f.full_name.value, p_linkedin: f.linkedin_url.value, p_seeking: checkedValues(f, "seeking"),
-      p_offering: checkedValues(f, "offering"), p_note: f.note.value || null };
+      p_offering: checkedValues(f, "offering"), p_note: f.note.value || null, p_headline: f.headline.value.trim() };
     const { data, error } = me.profile
-      ? await c.rpc("vip_update_profile", { ...args, p_consent: f.consent.checked, p_email_reminders: f.email_reminders.checked })
-      : await c.rpc("vip_join", { ...args, p_consent: f.consent.checked });
+      ? await c.rpc("vip_update_profile", { ...args, p_consent: f.consent.checked, p_email_reminders: f.email_reminders.checked,
+          p_show_photo: me.linkedin?.connected ? f.show_photo.checked : null })
+      : await c.rpc("vip_join", { ...args, p_headline: args.p_headline || null, p_consent: f.consent.checked });
     if (error) return say(m, "error", error.message);
     say(m, "ok", data?.listed === false && f.consent.checked === false ? "Saved. Your profile is now hidden from the directory." : "Saved.");
     if (!me.profile) location.reload();
+  });
+}
+
+// LinkedIn connection for this account. Connecting adds LinkedIn to THIS account (Supabase manual identity linking),
+// so existing members never end up with a second account. Disconnecting needs another way to sign in (email).
+async function renderLinkedIn(c, me){
+  const box = $("li-box"), state = $("li-state"), msg = $("li-msg"), btnC = $("li-connect"), btnD = $("li-disconnect");
+  const returnErr = linkedinReturnError();
+  const enabled = await linkedinEnabled();
+  const { data } = await c.auth.getUserIdentities();
+  const ids = data?.identities || [];
+  const li = ids.find(i => i.provider === "linkedin_oidc");
+  if (!enabled && !li) { if (returnErr) say(status, "error", returnErr); return; }
+  box.hidden = false;
+  if (returnErr) say(msg, "error", returnErr);
+  if (li) {
+    state.textContent = `Connected. You can sign in with LinkedIn${me.linkedin?.photo_url ? ", and your LinkedIn photo can appear on your profile" : ""}.`;
+    btnD.hidden = ids.length < 2;
+    if (ids.length < 2) state.textContent += " LinkedIn is the only way to sign in to this account, so it can't be disconnected here.";
+  } else {
+    state.textContent = "Sign in with LinkedIn and show your LinkedIn photo on your profile. Your membership and profile stay the same.";
+    btnC.hidden = false;
+  }
+  btnC.addEventListener("click", async () => {
+    btnC.disabled = true;
+    try { await connectLinkedIn(c); } catch (err) { btnC.disabled = false; say(msg, "error", linkedinErrorText(err)); }
+  });
+  btnD.addEventListener("click", async () => {
+    btnD.disabled = true;
+    const { error } = await c.auth.unlinkIdentity(li);
+    if (error) { btnD.disabled = false; return say(msg, "error", "Couldn't disconnect LinkedIn. Try again in a minute."); }
+    location.reload();
   });
 }
 
