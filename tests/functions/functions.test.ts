@@ -60,7 +60,8 @@ class FakeDb {
 
 function run(spec: Parameters<typeof formHandler>[0], body: unknown, opts: { db?: FakeDb; human?: boolean; method?: string; origin?: string; raw?: string } = {}) {
   const db = opts.db ?? new FakeDb();
-  const h = formHandler(spec, { db: () => db, verifyTurnstile: () => Promise.resolve(opts.human ?? true) });
+  const h = formHandler(spec, { db: () => db, verifyTurnstile: () => Promise.resolve(opts.human ?? true),
+    stripe: () => { throw new Error("no stripe in form tests"); }, env: () => undefined });
   const req = new Request("https://fn.test/", {
     method: opts.method ?? "POST",
     headers: { "content-type": "application/json", origin: opts.origin ?? "https://aipitch.test", "cf-connecting-ip": "1.2.3.4" },
@@ -227,19 +228,32 @@ Deno.test("Validators: strip control chars, de-duplicate lists", () => {
 // ---------- email templates ----------
 Deno.test("Templates: every template renders, payload is escaped, text has no HTML", () => {
   for (const t of TEMPLATE_NAMES) {
-    const r = renderEmail(t, { name: "<script>x</script>", startup_name: "A&B", event_label: "E", organization: "O", company: "C" }, "https://aipitch.test/");
-    assert(r.subject.length > 0);
+    const X = "<script>x</script>";
+    const fields = ["name", "startup_name", "event_label", "organization", "company", "event_when", "venue", "venue_address",
+      "city", "ticket_kind", "deadline"];
+    const payload: Record<string, unknown> = Object.fromEntries(fields.map(f => [f, X]));
+    Object.assign(payload, { ticket_path: "/ticket.html?t=abc", pay_path: "/presenter-pay.html?p=abc", event_path: "/event.html?e=x",
+      amount_cents: 2900, price_cents: 5900, currency: "usd", reason: t === "ticket_cancelled" ? "event_cancelled" : undefined, paid: true });
+    const r = renderEmail(t, payload, "https://aipitch.test/");
+    assert(r.subject.length > 0 && !r.subject.includes("\n"), t);
     assertFalse(r.html.includes("<script>x"), t);
-    assertStringIncludes(r.html, "&lt;script&gt;");
-    assertFalse(/<[a-z]/i.test(r.text.replace("<script>x</script>", "")), t);
-    assertFalse(r.subject.includes("\n"));
+    assertStringIncludes(r.html, "&lt;script&gt;", t);
+    assertFalse(/<[a-z]/i.test(r.text.replaceAll(X, "")), t);
+    assertFalse(/undefined|NaN|\[object/.test(r.text), `${t}: ${r.text}`);
   }
   assertThrows(() => renderEmail("nope", {}, "https://x.test"));
+  const refund = renderEmail("ticket_cancelled", { reason: "refunded", amount_cents: 2900, currency: "usd", event_label: "E" }, "https://a.test");
+  assertStringIncludes(refund.text, "$29.00");
+  const tk = renderEmail("ticket_confirmation", { name: "Ann", event_label: "E", ticket_kind: "General admission", ticket_path: "/ticket.html?t=TOK" }, "https://a.test/");
+  assertStringIncludes(tk.text, "https://a.test/ticket.html?t=TOK");
 });
 
 Deno.test("Templates match the database CHECK list", async () => {
-  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000003_email_outbox.sql", import.meta.url));
-  for (const t of TEMPLATE_NAMES) assertStringIncludes(sql, `'${t}'`);
+  // The latest migration that rewrites the template CHECK list must contain every template, and vice versa.
+  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000006_ticketing.sql", import.meta.url));
+  const check = sql.slice(sql.indexOf("add constraint email_outbox_template_check"));
+  const listed = [...check.slice(0, check.indexOf(";")).matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort();
+  assertEquals(listed, [...TEMPLATE_NAMES].sort());
 });
 
 // ---------- send-emails worker ----------

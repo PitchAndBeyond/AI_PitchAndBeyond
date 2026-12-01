@@ -7,6 +7,13 @@ type P = Record<string, unknown>;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const s = (v: unknown, max = 200) => String(v ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, max);
+const money = (cents: unknown, cur: unknown = "usd") => new Intl.NumberFormat("en-US",
+  { style: "currency", currency: String(cur || "usd").toUpperCase(), minimumFractionDigits: 2 }).format(Number(cents ?? 0) / 100);
+// Event block shared by ticket emails: when, where, ticket type.
+const eventLines = (p: P) => [
+  `When: ${s(p.event_when)}`,
+  `Where: ${s(p.venue)}${p.venue_address ? `, ${s(p.venue_address, 300)}` : ""}${p.city ? ` (${s(p.city)})` : ""}`,
+];
 
 interface Body { subject: string; heading: string; paragraphs: string[]; cta?: { label: string; path: string } }
 
@@ -48,6 +55,95 @@ const TEMPLATES: Record<string, (p: P) => Body> = {
     ],
   }),
 };
+
+// ---------- Payments & check-in stage ----------
+Object.assign(TEMPLATES, {
+  ticket_confirmation: (p: P) => ({
+    subject: `Your ticket: ${s(p.event_label)}`,
+    heading: `You're going, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `Here's your ${s(p.ticket_kind, 60).toLowerCase()} ticket for ${s(p.event_label)}.`,
+      ...eventLines(p),
+      "Open your ticket and show the QR code at the door. The link is your ticket, so don't share it.",
+    ],
+    cta: { label: "View your ticket", path: s(p.ticket_path, 300) },
+  }),
+  complimentary_ticket: (p: P) => ({
+    subject: `Your complimentary ticket: ${s(p.event_label)}`,
+    heading: `You're on the guest list, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `You've been given a complimentary ticket (${s(p.ticket_kind, 60)}) for ${s(p.event_label)}.`,
+      ...eventLines(p),
+      "Open your ticket and show the QR code at the door. The link is your ticket, so don't share it.",
+    ],
+    cta: { label: "View your ticket", path: s(p.ticket_path, 300) },
+  }),
+  event_reminder: (p: P) => ({
+    subject: `Tomorrow: ${s(p.event_label)}`,
+    heading: `See you soon, ${s(p.name, 80)}.`,
+    paragraphs: [`A reminder that ${s(p.event_label)} is coming up.`, ...eventLines(p),
+      "Have your ticket ready on your phone. The QR code is all you need at the door."],
+    cta: { label: "View your ticket", path: s(p.ticket_path, 300) },
+  }),
+  late_payment_refund: (p: P) => ({
+    subject: "Your payment has been refunded",
+    heading: "Sorry, we couldn't confirm your ticket.",
+    paragraphs: [
+      p.presenter
+        ? `Your presenter payment for ${s(p.event_label)} arrived after the slot could no longer be confirmed.`
+        : `Your payment for ${s(p.event_label)} arrived after your seat hold ended, and the event sold out in the meantime.`,
+      `We've refunded ${money(p.amount_cents, p.currency)} to your original payment method. Refunds usually appear within 5 to 10 business days.`,
+      "No ticket was issued, so there's nothing else you need to do.",
+    ],
+    cta: p.presenter ? undefined : { label: "Join the waitlist", path: `${s(p.event_path, 300)}#waitlist` },
+  }),
+  ticket_cancelled: (p: P) => p.reason === "event_cancelled" ? ({
+    subject: `Cancelled: ${s(p.event_label)}`,
+    heading: "We're sorry: this event has been cancelled.",
+    paragraphs: [
+      `${s(p.event_label)} (${s(p.event_when)}) won't go ahead, and your ticket is no longer valid.`,
+      p.paid ? "We'll refund your ticket to your original payment method. You'll get a confirmation email when the refund is processed."
+             : "Your ticket was complimentary, so there's nothing to refund.",
+      "We'll let you know about future events.",
+    ],
+    cta: { label: "See upcoming events", path: "/events.html" },
+  }) : ({
+    subject: "Your ticket has been refunded",
+    heading: "Your refund is on its way.",
+    paragraphs: [
+      `We've refunded ${money(p.amount_cents, p.currency)} for your ticket to ${s(p.event_label)}. Refunds usually appear within 5 to 10 business days.`,
+      "Your ticket has been cancelled and its QR code no longer works.",
+    ],
+    cta: { label: "See upcoming events", path: "/events.html" },
+  }),
+  presenter_payment_link: (p: P) => ({
+    subject: `You're approved to present ${s(p.startup_name, 80)}`,
+    heading: `Congratulations, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `${s(p.startup_name, 120)} has been approved to present at ${s(p.event_label)}.`,
+      ...eventLines(p),
+      `To confirm your slot, pay the presenter fee of ${money(p.price_cents, p.currency)} by ${s(p.deadline)}. Your slot is held until then.`,
+      "Once you've paid, we'll email your presenter ticket for entry.",
+    ],
+    cta: { label: "Pay the presenter fee", path: s(p.pay_path, 300) },
+  }),
+  presenter_payment_reminder: (p: P) => ({
+    subject: `Reminder: confirm your presenter slot by ${s(p.deadline, 80)}`,
+    heading: `Your slot is still held, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `The presenter fee for ${s(p.startup_name, 120)} at ${s(p.event_label)} hasn't been paid yet.`,
+      `Pay ${money(p.price_cents, p.currency)} by ${s(p.deadline)} to keep your slot. After that, it's released.`,
+    ],
+    cta: { label: "Pay the presenter fee", path: s(p.pay_path, 300) },
+  }),
+  waitlist_tickets_on_sale: (p: P) => ({
+    subject: `Tickets are on sale: ${s(p.event_label)}`,
+    heading: `Tickets are on sale, ${s(p.name, 80)}.`,
+    paragraphs: [`You joined the waitlist for ${s(p.event_label)}. Tickets are now available.`, ...eventLines(p),
+      "Seats are limited and sold first come, first served."],
+    cta: { label: "Get your ticket", path: s(p.event_path, 300) },
+  }),
+} satisfies Record<string, (p: P) => Body>);
 
 export const TEMPLATE_NAMES = Object.keys(TEMPLATES);
 

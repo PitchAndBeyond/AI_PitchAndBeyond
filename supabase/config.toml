@@ -26,3 +26,15 @@ verify_jwt = false
 # Email worker: called by the scheduled job with the x-cron-secret header (checked in code), never by browsers.
 [functions.send-emails]
 verify_jwt = false
+
+# Payments & check-in stage
+[functions.create-checkout]
+verify_jwt = false   # public; honeypot, rate limit, optional Turnstile; price from the database
+[functions.presenter-checkout]
+verify_jwt = false   # public; requires the founder's payment token
+[functions.resend-tickets]
+verify_jwt = false   # public; same response whether or not tickets exist
+[functions.stripe-webhook]
+verify_jwt = false   # called by Stripe; authenticated by the Stripe-Signature header
+[functions.admin-invite-staff]
+verify_jwt = true    # signed-in admins only; is_admin() (with MFA) is re-checked inside

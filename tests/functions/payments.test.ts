@@ -1,0 +1,287 @@
+// Payment Edge Functions: create-checkout, presenter-checkout, stripe-webhook, resend-tickets, admin-invite-staff.
+// Stripe API calls are faked; webhook SIGNATURES are verified with the real Stripe SDK and a test secret.
+import { assert, assertEquals, assertFalse, assertMatch, assertStringIncludes, assertThrows } from "jsr:@std/assert@1";
+import Stripe from "npm:stripe@17.7.0";
+import type { StripeApi, StripeEvent } from "../../supabase/functions/_shared/stripe.ts";
+
+Deno.env.set("ALLOWED_ORIGINS", "https://aipitch.test");
+Deno.env.delete("TURNSTILE_SECRET");
+const { formHandler } = await import("../../supabase/functions/_shared/form.ts");
+const { spec: checkout } = await import("../../supabase/functions/create-checkout/handler.ts");
+const { spec: presenter } = await import("../../supabase/functions/presenter-checkout/handler.ts");
+const { spec: resend } = await import("../../supabase/functions/resend-tickets/handler.ts");
+const { webhookHandler } = await import("../../supabase/functions/stripe-webhook/handler.ts");
+const { inviteHandler } = await import("../../supabase/functions/admin-invite-staff/handler.ts");
+const S = await import("../../supabase/functions/_shared/stripe.ts");
+
+type Row = Record<string, any>;
+// ---------- fakes ----------
+class FakeDb {
+  calls: [string, Row][] = [];
+  results: Record<string, any> = {};
+  errors: Record<string, any> = {};
+  events: Record<string, Row> = { "2027-01-ai": { id: "ev-1", is_published: true } };
+  rpc(name: string, args: Row = {}) {
+    this.calls.push([name, args]);
+    if (this.errors[name]) return Promise.resolve({ data: null, error: this.errors[name] });
+    let r = this.results[name];
+    if (typeof r === "function") r = r(args);
+    if (Array.isArray(r) && name !== "admin_list_event_staff") r = r.shift();
+    if (name === "rate_limit_hit" && r === undefined) r = true;
+    if (name === "webhook_begin" && r === undefined) r = true;
+    return Promise.resolve({ data: r ?? null, error: null });
+  }
+  from(_t: string) {
+    let slug = "";
+    const q = { select: () => q, eq: (_c: string, v: string) => { slug = v; return q; },
+      maybeSingle: () => Promise.resolve({ data: this.events[slug] ?? null, error: null }) };
+    return q;
+  }
+  named(n: string) { return this.calls.filter(([c]) => c === n).map(([, a]) => a); }
+}
+class FakeStripe implements StripeApi {
+  sessions: { params: Row; key: string }[] = [];
+  refunds: { pi: string; key: string; metadata: Row }[] = [];
+  fail = false;
+  verify: (raw: string, sig: string) => Promise<StripeEvent> = raw => Promise.resolve(JSON.parse(raw));
+  createCheckoutSession(params: Row, key: string) {
+    if (this.fail) return Promise.reject(new Error("stripe down"));
+    this.sessions.push({ params, key });
+    return Promise.resolve({ id: `cs_test_${this.sessions.length}`, url: `https://checkout.stripe.com/c/pay/cs_test_${this.sessions.length}` });
+  }
+  getPaymentDetails(_pi: string) { return Promise.resolve({ chargeId: "ch_1", feeCents: 117 }); }
+  refund(pi: string, key: string, metadata: Row) { this.refunds.push({ pi, key, metadata }); return Promise.resolve({ id: "re_1" }); }
+  verifyWebhook(raw: string, sig: string) { return this.verify(raw, sig); }
+}
+const env = (k: string) => ({ SITE_URL: "https://aipitch.test" } as Row)[k];
+
+function post(spec: any, body: unknown, db = new FakeDb(), stripe: StripeApi | (() => StripeApi) = new FakeStripe()) {
+  const h = formHandler(spec, { db: () => db, verifyTurnstile: () => Promise.resolve(true),
+    stripe: typeof stripe === "function" ? stripe : () => stripe, env });
+  return h(new Request("https://fn.test/", { method: "POST", headers: { "content-type": "application/json", origin: "https://aipitch.test", "cf-connecting-ip": "9.9.9.9" },
+    body: JSON.stringify(body) })).then(async r => ({ status: r.status, body: await r.json(), db }));
+}
+const TT = "11111111-2222-3333-4444-555555555555";
+const RES = { ok: true, reservation_id: "res-1", price_cents: 2900, currency: "usd", ticket_name: "General Admission",
+  event_slug: "2027-01-ai", hold_minutes: 15, event_label: "AI Pitch Night: AI Beyond the Hype" };
+
+// ---------- create-checkout ----------
+Deno.test("create-checkout: price from the database, one ticket, promo codes, attendee name, policy links", async () => {
+  const db = new FakeDb(); db.results.reserve_ticket = RES; const stripe = new FakeStripe();
+  const r = await post(checkout, { event_slug: "2027-01-ai", ticket_type_id: TT, price_cents: 1, quantity: 9, unit_amount: 1 }, db, stripe);
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.url, "https://checkout.stripe.com/c/pay/cs_test_1");
+  assertEquals(db.named("reserve_ticket")[0], { p_event: "ev-1", p_type: TT });
+  const { params: p, key } = stripe.sessions[0];
+  assertEquals(key, "checkout:res-1");
+  assertEquals(p.line_items, [{ quantity: 1, price_data: { currency: "usd", unit_amount: 2900,
+    product_data: { name: "General Admission: AI Pitch Night: AI Beyond the Hype", description: "One ticket. Held for you while you check out." } } }]);
+  assertEquals(p.allow_promotion_codes, true);
+  assertEquals(p.custom_fields[0].key, "attendee_name");
+  assertStringIncludes(p.custom_text.submit.message, "[Terms of Service](https://aipitch.test/terms.html)");
+  assertStringIncludes(p.custom_text.submit.message, "[Refund Policy](https://aipitch.test/refunds.html)");
+  assertEquals(p.metadata, { app: "aipb", kind: "ticket", reservation_id: "res-1" });
+  assertEquals(p.payment_intent_data.metadata.app, "aipb");
+  assertEquals(p.success_url, "https://aipitch.test/checkout-success.html?session_id={CHECKOUT_SESSION_ID}");
+  const ttl = p.expires_at - Date.now() / 1000;
+  assert(ttl >= 30 * 60 && ttl <= 32 * 60, `Stripe needs ≥30 min; got ${ttl}s`);
+  assertEquals(db.named("attach_checkout_session")[0], { p_reservation: "res-1", p_session: "cs_test_1" });
+});
+
+Deno.test("create-checkout: sold out / not open / closed / bad input → clear messages, no Stripe call", async () => {
+  for (const [reason, re] of [["sold_out", /sold out/], ["not_open", /aren't on sale/], ["closed", /closed/]] as const) {
+    const db = new FakeDb(); db.results.reserve_ticket = { ok: false, reason }; const stripe = new FakeStripe();
+    const r = await post(checkout, { event_slug: "2027-01-ai", ticket_type_id: TT }, db, stripe);
+    assertEquals(r.status, 400); assertMatch(r.body.error, re); assertEquals(stripe.sessions.length, 0);
+  }
+  assertEquals((await post(checkout, { event_slug: "2027-01-ai", ticket_type_id: "x' or 1=1" })).status, 400);
+  assertEquals((await post(checkout, { event_slug: "nope", ticket_type_id: TT })).status, 400);
+});
+
+Deno.test("create-checkout: Stripe failure gives the seat back; missing/live keys refused", async () => {
+  const db = new FakeDb(); db.results.reserve_ticket = RES; const stripe = new FakeStripe(); stripe.fail = true;
+  const r = await post(checkout, { event_slug: "2027-01-ai", ticket_type_id: TT }, db, stripe);
+  assertEquals(r.status, 500);
+  assertEquals(db.named("release_reservation")[0], { p_reservation: "res-1" });
+  const notSet = await post(checkout, { event_slug: "2027-01-ai", ticket_type_id: TT }, new FakeDb(), () => S.realStripe(() => undefined));
+  assertEquals(notSet.status, 503);
+  assertThrows(() => S.assertTestModeKey("sk_live_123", undefined), S.PaymentsNotConfigured);
+  assertThrows(() => S.assertTestModeKey("pk_test_123", undefined), S.PaymentsNotConfigured);
+  S.assertTestModeKey("sk_test_123", undefined);
+  S.assertTestModeKey("rk_test_123", undefined);
+  S.assertTestModeKey("sk_live_123", "true");   // only with an explicit switch (documented for later)
+});
+
+Deno.test("Stripe session expiry is kept between 30 minutes and 24 hours", () => {
+  const now = new Date("2027-01-01T12:00:00Z");
+  assertEquals(S.sessionExpiry(new Date(now.getTime() + 15 * 60_000), now).getTime(), now.getTime() + 31 * 60_000);
+  assertEquals(S.sessionExpiry(new Date(now.getTime() + 5 * 86_400_000), now).getTime(), now.getTime() + 23.5 * 3_600_000);
+});
+
+// ---------- presenter-checkout ----------
+Deno.test("presenter-checkout: founder email prefilled, no promo codes, deadline respected, reasons", async () => {
+  const db = new FakeDb(); const stripe = new FakeStripe();
+  db.results.begin_presenter_checkout = { ok: true, reservation_id: "pres-1", price_cents: 5900, currency: "usd",
+    email: "bea@test.dev", founder_name: "Bea", startup_name: "Beacon", deadline: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    application_id: "app-1", event_label: "AI Pitch Night: X" };
+  const tok = "A".repeat(32);
+  const r = await post(presenter, { token: tok }, db, stripe);
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  const p = stripe.sessions[0].params;
+  assertEquals(p.customer_email, "bea@test.dev");
+  assertEquals(p.allow_promotion_codes, false);
+  assertFalse("custom_fields" in p);
+  assertEquals(p.line_items[0].price_data.unit_amount, 5900);
+  assertEquals(p.metadata.kind, "presenter");
+  assertEquals(p.cancel_url, `https://aipitch.test/presenter-pay.html?p=${tok}`);
+  for (const [reason, re] of [["paid", /already been paid/], ["expired", /deadline/], ["not_found", /isn't valid/]] as const) {
+    const d = new FakeDb(); d.results.begin_presenter_checkout = { ok: false, reason };
+    const x = await post(presenter, { token: tok }, d);
+    assertEquals(x.status, 400); assertMatch(x.body.error, re);
+  }
+  assertEquals((await post(presenter, { token: "short" })).status, 400);
+});
+
+// ---------- resend-tickets ----------
+Deno.test("resend-tickets: same response with or without tickets; per-email limit is silent", async () => {
+  const a = new FakeDb(); a.results.queue_ticket_resend = 2;
+  const b = new FakeDb(); b.results.queue_ticket_resend = 0;
+  const c = new FakeDb(); c.results.rate_limit_hit = [true, false];
+  const ra = await post(resend, { email: "Has@Tickets.dev" }, a);
+  const rb = await post(resend, { email: "none@tickets.dev" }, b);
+  const rc = await post(resend, { email: "spam@tickets.dev" }, c);
+  assertEquals([ra.status, rb.status, rc.status], [200, 200, 200]);
+  assertEquals(ra.body, rb.body); assertEquals(rb.body, rc.body);
+  assertEquals(a.named("queue_ticket_resend")[0], { p_email: "has@tickets.dev" });
+  assertEquals(c.named("queue_ticket_resend").length, 0);
+  assertEquals(c.named("rate_limit_hit")[1].p_bucket, "resend_email:spam@tickets.dev");
+});
+
+// ---------- stripe-webhook ----------
+const WHSEC = "whsec_test_secret_for_unit_tests";
+const sdk = new Stripe("sk_test_dummy", { httpClient: Stripe.createFetchHttpClient() });
+async function signed(payload: Row, opts: { secret?: string; timestamp?: number; tamper?: boolean } = {}) {
+  const raw = JSON.stringify(payload);
+  const header = await sdk.webhooks.generateTestHeaderStringAsync({ payload: raw, secret: opts.secret ?? WHSEC,
+    timestamp: opts.timestamp, cryptoProvider: Stripe.createSubtleCryptoProvider() });
+  return new Request("https://fn.test/", { method: "POST", headers: { "stripe-signature": header },
+    body: opts.tamper ? raw.replace("2900", "1") : raw });
+}
+function hook(db: FakeDb, fake = new FakeStripe()) {
+  const real = S.realStripe(k => ({ STRIPE_SECRET_KEY: "sk_test_dummy", STRIPE_WEBHOOK_SECRET: WHSEC } as Row)[k]);
+  fake.verify = (raw, sig) => real.verifyWebhook(raw, sig);   // real signature check
+  return { h: webhookHandler({ db: () => db, stripe: () => fake }), fake };
+}
+const completed = (extra: Row = {}) => ({ id: "evt_1", type: "checkout.session.completed", livemode: false, data: { object: {
+  id: "cs_test_A", payment_status: "paid", payment_intent: "pi_A", amount_total: 2900, currency: "usd",
+  total_details: { amount_discount: 0 }, customer_details: { email: "buyer@test.dev", name: "Card Holder" },
+  custom_fields: [{ key: "attendee_name", text: { value: "Ana Attendee" } }], metadata: { app: "aipb", kind: "ticket", reservation_id: "res-1" }, ...extra } } });
+
+Deno.test("webhook: signature verified on the raw body (valid / tampered / stale / wrong secret / missing)", async () => {
+  const db = new FakeDb(); db.results.confirm_checkout = { result: "confirmed" };
+  const { h } = hook(db);
+  assertEquals((await h(await signed(completed()))).status, 200);
+  assertEquals((await h(await signed(completed(), { tamper: true }))).status, 400);
+  assertEquals((await h(await signed(completed(), { timestamp: Math.floor(Date.now() / 1000) - 3600 }))).status, 400);
+  assertEquals((await h(await signed(completed(), { secret: "whsec_other" }))).status, 400);
+  assertEquals((await h(new Request("https://fn.test/", { method: "POST", body: JSON.stringify(completed()) }))).status, 400);
+  assertEquals(db.named("confirm_checkout").length, 1, "only the valid delivery was processed");
+});
+
+Deno.test("webhook: completed → confirm with attendee name, buyer email, discount and Stripe fee; finished", async () => {
+  const db = new FakeDb(); db.results.confirm_checkout = { result: "confirmed" };
+  const { h } = hook(db);
+  const r = await h(await signed(completed({ amount_total: 1450, total_details: { amount_discount: 1450 } })));
+  assertEquals(r.status, 200);
+  assertEquals(db.named("confirm_checkout")[0], { p_session: "cs_test_A", p_payment_intent: "pi_A", p_charge: "ch_1",
+    p_amount_total: 1450, p_discount: 1450, p_fee: 117, p_currency: "usd", p_email: "buyer@test.dev", p_name: "Ana Attendee", p_livemode: false });
+  assertEquals(db.named("webhook_finish")[0], { p_id: "evt_1" });
+});
+
+Deno.test("webhook: duplicate delivery is acknowledged and ignored", async () => {
+  const db = new FakeDb(); db.results.webhook_begin = false;
+  const { h } = hook(db);
+  const r = await h(await signed(completed()));
+  assertEquals(r.status, 200); assertEquals((await r.json()).duplicate, true);
+  assertEquals(db.named("confirm_checkout").length, 0);
+});
+
+Deno.test("webhook: late payment with no seat → automatic refund (idempotent key) + notice", async () => {
+  const db = new FakeDb(); db.results.confirm_checkout = { result: "refund_required", reason: "sold_out" };
+  const { h, fake } = hook(db);
+  assertEquals((await h(await signed(completed()))).status, 200);
+  assertEquals(fake.refunds, [{ pi: "pi_A", key: "autorefund:cs_test_A", metadata: { app: "aipb", reason: "sold_out" } }]);
+  assertEquals(db.named("record_auto_refund")[0], { p_session: "cs_test_A", p_refund_id: "re_1" });
+});
+
+Deno.test("webhook: async payments, expiry, unknown session recovered from metadata, foreign events ignored", async () => {
+  let db = new FakeDb(); db.results.mark_checkout_processing = { result: "holding" };
+  let { h } = hook(db);
+  await h(await signed(completed({ payment_status: "unpaid" })));
+  assertEquals(db.named("mark_checkout_processing")[0].p_session, "cs_test_A");
+  assertEquals(db.named("confirm_checkout").length, 0);
+
+  db = new FakeDb(); db.results.fail_checkout = { result: "recorded" }; ({ h } = hook(db));
+  await h(await signed({ ...completed(), type: "checkout.session.async_payment_failed" }));
+  await h(await signed({ ...completed(), id: "evt_2", type: "checkout.session.expired" }));
+  assertEquals(db.named("fail_checkout").map(a => a.p_status), ["failed", "expired"]);
+
+  db = new FakeDb(); db.results.confirm_checkout = [{ result: "unknown" }, { result: "confirmed" }]; ({ h } = hook(db));
+  assertEquals((await h(await signed(completed()))).status, 200);
+  assertEquals(db.named("attach_checkout_session")[0].p_reservation, "res-1");
+
+  db = new FakeDb(); ({ h } = hook(db));
+  const r = await h(await signed(completed({ metadata: { app: "something-else" } })));
+  assertEquals((await r.json()).result, "ignored");
+  assertEquals(db.named("confirm_checkout").length, 0);
+});
+
+Deno.test("webhook: charge.refunded recorded; unknown payment → 500 so Stripe retries; errors not marked processed", async () => {
+  const refunded = { id: "evt_r", type: "charge.refunded", livemode: false, data: { object: { id: "ch_1", payment_intent: "pi_A",
+    amount_refunded: 2900, metadata: { app: "aipb" } } } };
+  let db = new FakeDb(); db.results.record_refund = { result: "ticket_cancelled" };
+  let { h } = hook(db);
+  assertEquals((await h(await signed(refunded))).status, 200);
+  assertEquals(db.named("record_refund")[0], { p_payment_intent: "pi_A", p_charge: "ch_1", p_amount_refunded: 2900 });
+
+  db = new FakeDb(); db.results.record_refund = { result: "unknown" }; ({ h } = hook(db));
+  assertEquals((await h(await signed(refunded))).status, 500);
+  assertMatch(db.named("webhook_finish")[0].p_error, /No payment/);
+
+  db = new FakeDb(); db.errors.confirm_checkout = { message: "db down" }; ({ h } = hook(db));
+  assertEquals((await h(await signed(completed()))).status, 500);
+  assert(db.named("webhook_finish")[0].p_error, "failure recorded, event left unprocessed for retry");
+});
+
+// ---------- admin-invite-staff ----------
+function invite(body: Row, opts: { auth?: string; isAdmin?: boolean; exists?: boolean; grantError?: string } = {}) {
+  const svc = new FakeDb() as FakeDb & { auth: any }; const me = new FakeDb();
+  svc.results.auth_user_exists = opts.exists ?? false;
+  const invites: Row[] = [];
+  svc.auth = { admin: { inviteUserByEmail: (email: string, o: Row) => { invites.push({ email, ...o }); return Promise.resolve({ error: null }); } } };
+  me.results.is_admin = opts.isAdmin ?? true;
+  if (opts.grantError) me.errors.admin_grant_event_staff = { message: opts.grantError };
+  else me.results.admin_grant_event_staff = { expires_at: "2027-01-24T05:00:00Z" };
+  let usedAuth = "";
+  const h = inviteHandler({ db: () => svc, userDb: a => { usedAuth = a; return me; }, env });
+  return h(new Request("https://fn.test/", { method: "POST", headers: { origin: "https://aipitch.test", ...(opts.auth === "" ? {} : { authorization: opts.auth ?? "Bearer jwt-of-admin" }) },
+    body: JSON.stringify(body) })).then(async r => ({ status: r.status, body: await r.json(), invites, me, usedAuth }));
+}
+const EV = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+Deno.test("admin-invite-staff: admin + MFA only; invites new people; grant runs as the admin", async () => {
+  assertEquals((await invite({ email: "d@x.dev", event_id: EV }, { auth: "" })).status, 401);
+  assertEquals((await invite({ email: "d@x.dev", event_id: EV }, { isAdmin: false })).status, 403);
+  assertEquals((await invite({ email: "nope", event_id: EV })).status, 400);
+  assertEquals((await invite({ email: "d@x.dev", event_id: "x" })).status, 400);
+  const r = await invite({ email: "Door@X.dev", event_id: EV });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.invited, true);
+  assertEquals(r.invites, [{ email: "door@x.dev", redirectTo: "https://aipitch.test/login.html" }]);
+  assertEquals(r.usedAuth, "Bearer jwt-of-admin");
+  assertEquals(r.me.named("admin_grant_event_staff")[0], { p_email: "door@x.dev", p_event: EV, p_expires: null });
+  const again = await invite({ email: "door@x.dev", event_id: EV, expires_at: "2027-01-25T12:00:00Z" }, { exists: true });
+  assertEquals(again.body.invited, false); assertEquals(again.invites.length, 0);
+  assertEquals(again.me.named("admin_grant_event_staff")[0].p_expires, "2027-01-25T12:00:00.000Z");
+  const refused = await invite({ email: "d@x.dev", event_id: EV }, { exists: true, grantError: "The access expiry must be in the future." });
+  assertEquals(refused.status, 400); assertMatch(refused.body.error, /future/);
+});

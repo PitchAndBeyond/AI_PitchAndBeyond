@@ -1,0 +1,82 @@
+// Thin, testable wrapper around the Stripe SDK. Test mode only unless ALLOW_LIVE_PAYMENTS=true is set
+// deliberately (see SETUP.md "Switching to live mode").
+import Stripe from "npm:stripe@17.7.0";
+
+export interface StripeApi {
+  createCheckoutSession(params: Record<string, unknown>, idempotencyKey: string): Promise<{ id: string; url: string | null }>;
+  // Payment intent with latest_charge.balance_transaction expanded (for the Stripe fee).
+  getPaymentDetails(paymentIntentId: string): Promise<{ chargeId: string | null; feeCents: number | null }>;
+  refund(paymentIntentId: string, idempotencyKey: string, metadata: Record<string, string>): Promise<{ id: string }>;
+  verifyWebhook(rawBody: string, signature: string): Promise<StripeEvent>;
+}
+export interface StripeEvent { id: string; type: string; livemode: boolean; data: { object: Record<string, any> } }
+
+export class PaymentsNotConfigured extends Error {}
+
+export function assertTestModeKey(key: string | undefined, allowLive: string | undefined) {
+  if (!key) throw new PaymentsNotConfigured("STRIPE_SECRET_KEY is not set");
+  const live = /^(sk|rk)_live_/.test(key);
+  if (live && allowLive !== "true") throw new PaymentsNotConfigured("Live Stripe key refused: this stage runs in test mode only");
+  if (!live && !/^(sk|rk)_test_/.test(key)) throw new PaymentsNotConfigured("STRIPE_SECRET_KEY doesn't look like a Stripe secret key");
+}
+
+export function realStripe(env: (k: string) => string | undefined = k => Deno.env.get(k)): StripeApi {
+  const key = env("STRIPE_SECRET_KEY");
+  assertTestModeKey(key, env("ALLOW_LIVE_PAYMENTS"));
+  const stripe = new Stripe(key!, { apiVersion: "2024-12-18.acacia" as Stripe.LatestApiVersion, httpClient: Stripe.createFetchHttpClient() });
+  const crypto = Stripe.createSubtleCryptoProvider();
+  return {
+    async createCheckoutSession(params, idempotencyKey) {
+      const s = await stripe.checkout.sessions.create(params as Stripe.Checkout.SessionCreateParams, { idempotencyKey });
+      return { id: s.id, url: s.url };
+    },
+    async getPaymentDetails(pi) {
+      const p = await stripe.paymentIntents.retrieve(pi, { expand: ["latest_charge.balance_transaction"] });
+      const charge = p.latest_charge as Stripe.Charge | null;
+      const bt = charge?.balance_transaction as Stripe.BalanceTransaction | null | undefined;
+      return { chargeId: charge?.id ?? null, feeCents: bt && typeof bt === "object" ? bt.fee : null };
+    },
+    async refund(pi, idempotencyKey, metadata) {
+      const r = await stripe.refunds.create({ payment_intent: pi, reason: "requested_by_customer", metadata }, { idempotencyKey });
+      return { id: r.id };
+    },
+    async verifyWebhook(raw, sig) {
+      const secret = env("STRIPE_WEBHOOK_SECRET");
+      if (!secret) throw new PaymentsNotConfigured("STRIPE_WEBHOOK_SECRET is not set");
+      return await stripe.webhooks.constructEventAsync(raw, sig, secret, undefined, crypto) as unknown as StripeEvent;
+    },
+  };
+}
+
+// Shared Checkout settings. The price always comes from the database (unit_amount), never from the browser.
+export function checkoutParams(o: {
+  kind: "ticket" | "presenter"; reservationId: string; applicationId?: string; productName: string; description: string;
+  priceCents: number; currency: string; siteUrl: string; expiresAt: Date; customerEmail?: string; cancelPath: string;
+  allowPromotionCodes: boolean; collectAttendeeName: boolean;
+}): Record<string, unknown> {
+  const site = o.siteUrl.replace(/\/+$/, "");
+  const metadata: Record<string, string> = { app: "aipb", kind: o.kind, reservation_id: o.reservationId,
+    ...(o.applicationId ? { application_id: o.applicationId } : {}) };
+  return {
+    mode: "payment",
+    line_items: [{ quantity: 1, price_data: { currency: o.currency, unit_amount: o.priceCents,
+      product_data: { name: o.productName.slice(0, 250), description: o.description.slice(0, 500) } } }],
+    allow_promotion_codes: o.allowPromotionCodes,
+    ...(o.collectAttendeeName ? { custom_fields: [{ key: "attendee_name", type: "text",
+      label: { type: "custom", custom: "Attendee full name" }, text: { minimum_length: 2, maximum_length: 120 } }] } : {}),
+    custom_text: { submit: { message: `By paying you agree to our [Terms of Service](${site}/terms.html) and [Refund Policy](${site}/refunds.html).` } },
+    ...(o.customerEmail ? { customer_email: o.customerEmail } : {}),
+    client_reference_id: o.reservationId,
+    metadata,
+    payment_intent_data: { metadata, description: o.productName.slice(0, 250) },
+    expires_at: Math.floor(o.expiresAt.getTime() / 1000),
+    success_url: `${site}/checkout-success.html?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${site}${o.cancelPath}`,
+  };
+}
+
+// Stripe requires a session to stay open 30 minutes to 24 hours.
+export function sessionExpiry(wanted: Date, now = new Date()): Date {
+  const min = now.getTime() + 31 * 60_000, max = now.getTime() + 23.5 * 3_600_000;
+  return new Date(Math.min(Math.max(wanted.getTime(), min), max));
+}

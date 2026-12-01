@@ -4,6 +4,7 @@
 // from the browser: save() builds the row itself, and the database applies defaults.
 import { admin, clientIp, cors, json, verifyTurnstile } from "./http.ts";
 import { type Body, Invalid } from "./validate.ts";
+import { PaymentsNotConfigured, realStripe, type StripeApi } from "./stripe.ts";
 
 // deno-lint-ignore no-explicit-any
 export type Db = any; // supabase-js client (or a test double with the same calls)
@@ -12,13 +13,16 @@ export interface FormSpec<T> {
   name: string;                                   // also the rate-limit bucket prefix
   rate: { max: number; windowSeconds: number };
   validate(body: Body): T;
-  save(data: T, db: Db): Promise<{ already?: boolean }>;
+  // response: extra fields for the browser (e.g. a Stripe Checkout url). Never personal data of others.
+  save(data: T, db: Db, deps: Deps): Promise<{ already?: boolean; response?: Record<string, unknown> }>;
 }
 export interface Deps {
   db: () => Db;
   verifyTurnstile: (token: string, ip: string) => Promise<boolean>;
+  stripe: () => StripeApi;
+  env: (k: string) => string | undefined;
 }
-export const defaultDeps: Deps = { db: admin, verifyTurnstile };
+export const defaultDeps: Deps = { db: admin, verifyTurnstile, stripe: () => realStripe(), env: k => Deno.env.get(k) };
 
 const MAX_BYTES = 20_000;
 
@@ -59,11 +63,15 @@ export function formHandler<T>(spec: FormSpec<T>, deps: Deps = defaultDeps) {
       return json(req, { error: "Too many submissions from this connection. Try again in an hour." }, 429);
 
     try {
-      const r = await spec.save(data, db);
+      const r = await spec.save(data, db, deps);
       // A duplicate looks like success so the form can't be used to check who has signed up.
-      return json(req, { ok: true, ...(r.already ? { already: true } : {}) });
+      return json(req, { ok: true, ...(r.already ? { already: true } : {}), ...(r.response ?? {}) });
     } catch (e) {
       if (e instanceof Invalid) return json(req, { error: e.message }, 400);
+      if (e instanceof PaymentsNotConfigured) {
+        console.error(`${spec.name}: ${e.message}`);
+        return json(req, { error: "Payments aren't set up yet. Please try again later." }, 503);
+      }
       console.error(`${spec.name} save failed`, e);
       return json(req, { error: "Your submission didn't save. Try again in a minute." }, 500);
     }
