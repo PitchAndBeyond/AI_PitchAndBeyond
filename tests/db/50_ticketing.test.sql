@@ -4,7 +4,7 @@ create extension if not exists dblink;   -- test-only: real concurrent connectio
 
 -- Setup: February Pitch Night confirmed, capacity 2, on sale. (Runs as the service role / owner.)
 update events set starts_at = now() + interval '30 days', venue_name = 'Test Hall', venue_commercial_ok = true,
-  capacity = 2, registration_status = 'open' where slug = '2027-02-ai-agents-the-digital-workforce';
+  capacity = 2, logistics_published = true, registration_status = 'open' where slug = '2027-02-ai-agents-the-digital-workforce';
 create temp table k as select e.id ev, e.city_id city,
   (select id from ticket_types where event_id = e.id and kind = 'general') ga,
   (select id from ticket_types where event_id = e.id and kind = 'presenter') pres,

@@ -74,7 +74,10 @@ do $$ begin
   update events set venue_name='Test Venue' where slug='2027-01-ai-beyond-the-hype';
   begin update events set registration_status='open' where slug='2027-01-ai-beyond-the-hype';
         raise exception 'T6c opened without venue permission'; exception when check_violation then null; end;
-  update events set venue_commercial_ok=true, registration_status='open' where slug='2027-01-ai-beyond-the-hype';
+  update events set venue_commercial_ok=true where slug='2027-01-ai-beyond-the-hype';
+  begin update events set registration_status='open' where slug='2027-01-ai-beyond-the-hype';
+        raise exception 'T6c2 opened with unpublished date/time/venue'; exception when check_violation then null; end;
+  update events set logistics_published=true, registration_status='open' where slug='2027-01-ai-beyond-the-hype';
   assert (select capacity from events where slug='2027-01-ai-beyond-the-hype') is null, 'T6d opened with no capacity (no limit)';
   begin update events set venue_commercial_ok=false where slug='2027-01-ai-beyond-the-hype';
         raise exception 'T6e withdrew venue permission while open'; exception when check_violation then null; end;

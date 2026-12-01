@@ -1,7 +1,7 @@
 -- Stripe webhook bookkeeping: confirmation, duplicates, late payments, async, expiry, refunds, permissions.
 \set ON_ERROR_STOP 1
 update events set starts_at = now() + interval '40 days', venue_name = 'Hall', venue_commercial_ok = true,
-  capacity = 2, registration_status = 'open' where slug = '2027-03-the-one-person-startup';
+  capacity = 2, logistics_published = true, registration_status = 'open' where slug = '2027-03-the-one-person-startup';
 create temp table p as select e.id ev, (select id from ticket_types where event_id = e.id and kind = 'general') ga
   from events e where slug = '2027-03-the-one-person-startup';
 
