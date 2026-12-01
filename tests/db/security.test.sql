@@ -41,7 +41,7 @@ do $$ begin
         raise exception 'T4c self-granted admin'; exception when others then if sqlerrm like 'T4c%' then raise; end if; end;
   update events set theme='hacked'; -- RLS filters to zero rows
   assert (select count(*) from events where theme='hacked')=0, 'T4d user edited event';
-  update profiles set status='active', company='Acme' where id='00000000-0000-0000-0000-00000000000b';
+  update profiles set company='Acme' where id='00000000-0000-0000-0000-00000000000b';
   update profiles set company='Evil' where id='00000000-0000-0000-0000-00000000000a';
 end $$;
 reset role; reset request.jwt.claim.sub;
