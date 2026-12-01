@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partners — Admin — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/admin-partners.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Partners and sponsors</h1>
+    <nav class="admin-nav" aria-label="Admin sections"><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="vip.html">VIP Club</a><a href="partners.html" aria-current="page">Partners</a><a href="check-in.html">Check-in</a></nav>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <p class="muted">Partners appear on the public Partners page only when <strong>Confirmed</strong> is ticked. Add a partner once the agreement is confirmed; keep anything still in discussion unticked (or don't add it yet).</p>
+      <div class="table-wrap" id="p-table"></div>
+
+      <h2 class="admin-h" id="pf-title">Add a partner</h2>
+      <form class="form form--wide" id="partner-form" novalidate>
+        <input type="hidden" name="id">
+        <div class="field"><label for="pf-name">Name</label><input id="pf-name" name="name" required minlength="2" maxlength="120"></div>
+        <div class="field"><label for="pf-cat">Category</label><select id="pf-cat" name="category" required></select></div>
+        <div class="field"><label for="pf-url">Website <span class="hint">(optional, must start with https://)</span></label><input id="pf-url" name="website_url" type="url" maxlength="300" placeholder="https://"></div>
+        <div class="field"><label for="pf-logo">Logo <span class="hint">(optional: PNG, JPG or WebP, up to 1 MB)</span></label><input id="pf-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"></div>
+        <div id="pf-current-logo" hidden><img class="partner-thumb" id="pf-logo-img" alt="Current logo"> <label class="check"><input type="checkbox" name="remove_logo"> Remove this logo</label></div>
+        <div class="field"><label for="pf-desc">Short description <span class="hint">(optional, up to 280 characters)</span></label><textarea id="pf-desc" name="description" maxlength="280" rows="2"></textarea></div>
+        <div class="field"><label for="pf-pos">Order <span class="hint">(lower numbers appear first)</span></label><input id="pf-pos" name="position" type="number" value="100" min="0" max="9999"></div>
+        <label class="check"><input type="checkbox" name="confirmed"> Confirmed: show on the website</label>
+        <div class="actions"><button class="btn btn--primary" type="submit">Save partner</button><button class="btn btn--ghost" type="button" id="pf-cancel" hidden>Cancel editing</button></div>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

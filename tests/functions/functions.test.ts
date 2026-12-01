@@ -329,8 +329,12 @@ Deno.test("Allowed values match the migration CHECKs and the HTML forms", async 
     ["partners.html", "partnership_interest", O.PARTNER_INTERESTS], ["partners.html", "contributions", O.CONTRIBUTIONS],
     ["contact.html", "topic", O.CONTACT_TOPICS], ["index.html", "category", O.WAITLIST_CATEGORIES],
   ];
+  // Still accepted by the server and the database (older cached pages), deliberately no longer offered on the form:
+  // venue partnerships are arranged privately.
+  const NOT_ON_FORM: Record<string, string[]> = { partnership_interest: ["founding_venue"], contributions: ["venue"] };
   for (const [file, field, allowed] of cases) {
     const v = values(await html(file), field);
-    assertEquals([...v].sort(), [...allowed].sort(), `${file} ${field}`);
+    const expected = allowed.filter(x => !(NOT_ON_FORM[field] || []).includes(x));
+    assertEquals([...v].sort(), [...expected].sort(), `${file} ${field}`);
   }
 });

@@ -325,3 +325,10 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .membership-card .ticket__theme{font-size:clamp(1.6rem,3.5vw,2.4rem)}
 .danger-zone{margin-top:var(--s3);border:1px solid var(--border);border-radius:var(--r-sm);padding:.75rem 1rem}
 .danger-zone summary{cursor:pointer;color:var(--danger)}
+/* Confirmed partners and sponsors (partners.html, admin/partners.html) */
+.partners{list-style:none;padding:0;margin:var(--s2) 0 var(--s4)}
+.partner{display:flex;flex-direction:column;gap:var(--s1)}
+.partner__logo{max-width:100%;height:4rem;width:auto;object-fit:contain;align-self:flex-start;background:#fff;border-radius:var(--r-sm);padding:.5rem}
+.partner__name{margin:0;font-size:1.1rem}
+.partner__link{margin-top:auto;color:var(--gold)}
+.partner-thumb{height:2.5rem;width:auto;max-width:8rem;object-fit:contain;background:#fff;border-radius:4px;padding:.25rem}
