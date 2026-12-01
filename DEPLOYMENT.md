@@ -27,7 +27,7 @@ Run `node scripts/check-production.mjs` at any time to re-check this list (read-
 | ❌ To do | `EMAIL_CRON_SECRET` not set (and Resend not configured): no emails can be sent | Live check |
 | ✅ OK | Public sign-ups enabled (needed for VIP registration) | Live Auth settings |
 | ✅ Done | VIP Club + Beyond Network (migrations 15–16, `vip-checkout`, `vip-portal`, `delete-account`) | Live: 26 networking categories, offer "complimentary until 2027-06-01, then $5.00/month", directory refused to visitors |
-| ⏳ Waiting for merge | LinkedIn sign-in + headline + LinkedIn photo (migration 17, CSP for `media.licdn.com`) | Built and tested locally; not in production until the LinkedIn pull request is merged |
+| ⏳ Waiting for merge | LinkedIn sign-in + headline + LinkedIn photo (migration 19, CSP for `media.licdn.com`) | Built and tested locally; not in production until the LinkedIn pull request is merged |
 | ⚠️ Not configured | "Continue with LinkedIn" provider (`linkedin_oidc` is off) | Live Auth settings. Optional: the button stays hidden until you finish SETUP.md §8. **Not tested against real LinkedIn yet** |
 | ❓ Not verifiable from outside | Auth Site URL / Redirect URLs, MFA (TOTP) setting, first super admin, Stripe and Resend secrets, Stripe Customer Portal, scheduled jobs | Only visible in your dashboards |
 
@@ -36,7 +36,7 @@ The checklist **"What's left for you"** at the end of this section is the short 
 ### What's left for you (in order)
 
 1. **Merge the LinkedIn pull request** (github.com → Pull requests → open it → *Merge pull request* → *Confirm merge*).
-   #2 and the VIP Club pull request are already merged. It adds migration 17 (headline and LinkedIn photo; existing
+   #2 and the VIP Club pull request are already merged. It adds migration 19 (headline and LinkedIn photo; existing
    members and data are kept) and website changes; the GitHub integration and Cloudflare deploy them (1–2 minutes).
    *Check:* `node scripts/check-production.mjs` shows PASS for "headline column deployed" and "CSP allows LinkedIn profile photos".
 2. **Edge Function secrets** — Supabase → **Edge Functions → Secrets → Add new secret** (one per row):

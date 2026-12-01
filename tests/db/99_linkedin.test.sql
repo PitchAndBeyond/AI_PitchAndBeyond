@@ -1,4 +1,4 @@
--- LinkedIn sign-in + profile improvements (migration 20261201000017): headline, LinkedIn photo, headline search,
+-- LinkedIn sign-in + profile improvements (migration 20261201000019): headline, LinkedIn photo, headline search,
 -- account linking, directory access. Supabase Auth itself (the OAuth round trip, automatic/manual linking) can't run
 -- here: auth.identities rows are inserted the way Supabase Auth writes them, and the database rules are tested.
 \set ON_ERROR_STOP 1

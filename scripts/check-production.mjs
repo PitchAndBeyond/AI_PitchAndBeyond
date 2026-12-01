@@ -75,8 +75,8 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
       : out("FAIL", "security", `directory_search answered ${d.status} to an anonymous visitor`);
     // Migration 17: headline + LinkedIn photo. The column exists (400 = not deployed) and anonymous reads return nothing.
     const h = await get("/rest/v1/member_profiles?select=headline&limit=1");
-    h.status === 400 ? out("WARN", "vip", "LinkedIn profile migration (17: headline, LinkedIn photo) not deployed yet", "Merge the LinkedIn pull request into main")
-      : h.ok ? out("PASS", "vip", "headline column deployed (migration 17); anonymous visitors read no profiles")
+    h.status === 400 ? out("WARN", "vip", "LinkedIn profile migration (19: headline, LinkedIn photo) not deployed yet", "Merge the LinkedIn pull request into main")
+      : h.ok ? out("PASS", "vip", "headline column deployed (migration 19); anonymous visitors read no profiles")
       : out("FAIL", "vip", `member_profiles headline check answered ${h.status}`);
   }
 }

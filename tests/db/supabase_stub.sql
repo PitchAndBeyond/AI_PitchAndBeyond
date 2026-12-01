@@ -23,3 +23,13 @@ create table auth.identities (id uuid primary key default gen_random_uuid(), pro
   email text generated always as (lower(identity_data->>'email')) stored,
   last_sign_in_at timestamptz, created_at timestamptz default now(), updated_at timestamptz default now(),
   unique (provider_id, provider));
+-- Supabase Storage (only what migrations touch): buckets + objects with RLS, as in a Supabase project.
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[], created_at timestamptz default now());
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id),
+  name text, owner uuid, metadata jsonb, created_at timestamptz default now());
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated, service_role;
+grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
+grant select on storage.buckets to anon, authenticated, service_role;
