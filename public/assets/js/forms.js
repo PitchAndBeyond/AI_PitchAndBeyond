@@ -73,16 +73,25 @@ export async function mountForm(form, { preselect } = {}){
     if (!groupsValid(form) || !form.checkValidity()) { form.reportValidity(); return; }
     if (!isConfigured()) { msg.dataset.kind = "error"; msg.textContent = NOT_CONNECTED; msg.hidden = false; return; }
     btn.disabled = true; btn.textContent = "Sending…";
+    let leaving = false;
     try {
-      await callFunction(form.dataset.fn, collect(form));
+      const result = await callFunction(form.dataset.fn, collect(form));
       msg.dataset.kind = "ok";
       msg.textContent = form.dataset.success || "Thanks. We received your submission.";
+      // Payment forms get a Stripe-hosted Checkout URL back. Only ever follow Stripe's own domain.
+      if (typeof result?.url === "string") {
+        if (!/^https:\/\/checkout\.stripe\.com\//.test(result.url)) throw new Error("Checkout couldn't start. Please try again.");
+        leaving = true;
+        location.assign(result.url);
+        return;
+      }
       form.reset();
       globalThis.turnstile?.reset?.();
     } catch (err) {
       msg.dataset.kind = "error"; msg.textContent = err.message;
     } finally {
-      msg.hidden = false; btn.disabled = false; btn.textContent = label;
+      msg.hidden = false;
+      if (!leaving) { btn.disabled = false; btn.textContent = label; }   // stay disabled while leaving for Stripe
     }
   });
 }

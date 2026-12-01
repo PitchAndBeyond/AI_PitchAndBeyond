@@ -1,0 +1,185 @@
+// One event: seats, collected revenue, sales readiness + open/close, waitlist email, details form,
+// attendees (CSV, resend), complimentary tickets, door staff, cancel. All actions are database functions
+// that re-check admin + MFA and write audit_logs; this page only displays results.
+import { callFunction } from "./supabase.js";
+import { $, downloadCsv, esc, guard, label, say, usd, when } from "./admin-common.js";
+
+const slug = new URLSearchParams(location.search).get("e") || "";
+const c = await guard("admin", `admin/event.html?e=${slug}`);
+let ev, attendees = [];
+
+// A datetime-local value is wall-clock time in the event's timezone (Boston). Convert it to a UTC instant.
+export function zonedToUtc(local, tz){
+  const asUtc = new Date(local + ":00Z");
+  const wall = new Date(asUtc.toLocaleString("sv-SE", { timeZone: tz }).replace(" ", "T") + "Z");
+  return new Date(asUtc.getTime() - (wall.getTime() - asUtc.getTime())).toISOString();
+}
+const localInput = v => v ? new Date(v).toLocaleString("sv-SE", { timeZone: ev.timezone }).slice(0, 16).replace(" ", "T") : "";
+const formMsg = (form, kind, text) => { const m = form.querySelector(".form-msg"); m.dataset.kind = kind; m.textContent = text; m.hidden = false; };
+const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } };
+
+async function loadEvent(){
+  const { data, error } = await c.from("events").select("*").eq("slug", slug).maybeSingle();
+  if (error || !data) { say("error", "Event not found."); return false; }
+  ev = data;
+  $("ev-title").textContent = `${ev.event_type}: ${ev.theme}`;
+  $("x-theme").textContent = ev.theme;
+  $("ev-links").innerHTML = `<a class="btn btn--ghost" href="../event.html?e=${encodeURIComponent(ev.slug)}">View public page</a>
+    <a class="btn btn--ghost" href="check-in.html?e=${encodeURIComponent(ev.slug)}">Open check-in</a>`;
+  return true;
+}
+
+async function renderOverview(){
+  const { data: o, error } = await c.rpc("admin_event_overview", { p_event: ev.id });
+  if (error) { say("error", error.message); return; }
+  const sold = o.sold_paid + o.sold_presenter + o.sold_comp;
+  const available = o.capacity == null ? "—" : Math.max(o.capacity - o.seats_taken, 0);
+  $("stats").innerHTML = [
+    ["Sold", `${sold} / ${o.capacity ?? "TBD"}`, `${o.sold_paid} paid · ${o.sold_presenter} presenter · ${o.sold_comp} complimentary`],
+    ["Presenter seats held", o.presenter_held, "Approved, awaiting payment"],
+    ["Held in checkout", o.checkout_held, "Released if not paid"],
+    ["Available", available, "Capacity minus sold and held"],
+    ["Checked in", o.checked_in, `of ${sold}`],
+    ["Waitlist", o.waitlist, `${o.waitlist_not_emailed} not yet emailed`],
+  ].map(([k, v, s]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}<small>${esc(s)}</small></dd></div>`).join("");
+  const r = o.revenue;
+  $("revenue").innerHTML = [["Collected", usd(r.gross_cents), `${r.payments} payments`], ["Refunded", usd(r.refunded_cents), ""],
+    ["Stripe fees", usd(r.fee_cents), r.payments_missing_fee ? `${r.payments_missing_fee} payment(s) without a reported fee yet` : ""],
+    ["Net collected", usd(r.net_cents), "Collected − refunds − fees"]]
+    .map(([k, v, s]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}<small>${esc(s)}</small></dd></div>`).join("");
+
+  const ALL = ["Date and start time not set", "Venue not set", "Venue permission for paid events not confirmed", "Capacity not set",
+    "No general admission ticket type with a price"];
+  const missing = o.missing || [];
+  const done = { "Date and start time not set": "Date and start time set", "Venue not set": "Venue set",
+    "Venue permission for paid events not confirmed": "Venue permission confirmed", "Capacity not set": "Capacity set",
+    "No general admission ticket type with a price": "General admission ticket type ready" };
+  const open = o.registration_status === "open";
+  $("readiness").innerHTML = open ? `<p><span class="status">Tickets on sale</span> ${o.sales_state === "sold_out" ? '<span class="status">Sold out</span>' : ""}</p>`
+    : `<p class="muted">Ticket sales open only when every item is ticked:</p>
+      <ul class="checklist">${ALL.map(m => `<li class="${missing.includes(m) ? "" : "done"}">${esc(missing.includes(m) ? m : done[m])}</li>`).join("")}
+      ${missing.filter(m => !ALL.includes(m)).map(m => `<li>${esc(m)}</li>`).join("")}</ul>`;
+  $("sales-actions").innerHTML = o.status === "cancelled" ? `<p class="muted">This event is cancelled.</p>` : open
+    ? `<div class="actions">${o.waitlist_not_emailed ? `<button class="btn btn--primary" id="email-waitlist">Email the waitlist (${o.waitlist_not_emailed})</button>` : `<p class="muted">Everyone on the waitlist has been emailed.</p>`}
+       <button class="btn btn--ghost" id="close-sales">Close ticket sales</button></div>
+       <p class="form-msg" id="sales-msg" role="status" aria-live="polite" hidden></p>`
+    : `<button class="btn btn--primary" id="open-sales"${missing.length ? " disabled" : ""}>Open ticket sales</button>
+       ${missing.length ? `<p class="muted">Complete the checklist first.</p>` : ""}
+       <p class="form-msg" id="sales-msg" role="status" aria-live="polite" hidden></p>`;
+  const act = (id, fn, ok) => $(id)?.addEventListener("click", e => busy(e.target, async () => {
+    const { data, error } = await fn();
+    const m = $("sales-msg"); m.hidden = false; m.dataset.kind = error ? "error" : "ok"; m.textContent = error ? error.message : ok(data);
+    if (!error) setTimeout(renderOverview, 1200);
+  }));
+  act("open-sales", () => c.rpc("admin_open_sales", { p_event: ev.id }),
+    () => "Ticket sales are open. You can now email the waitlist (each person is emailed once).");
+  act("close-sales", () => c.rpc("admin_close_sales", { p_event: ev.id }), () => "Ticket sales are closed.");
+  act("email-waitlist", () => c.rpc("admin_email_waitlist", { p_event: ev.id }), n => `Emailed ${n} people on the waitlist.`);
+}
+
+function fillDetails(){
+  const f = $("details-form");
+  f.starts.value = localInput(ev.starts_at); f.ends.value = localInput(ev.ends_at);
+  f.venue_name.value = ev.venue_name || ""; f.venue_address.value = ev.venue_address || "";
+  f.venue_ok.checked = ev.venue_commercial_ok; f.capacity.value = ev.capacity ?? "";
+}
+
+async function renderAttendees(){
+  const { data, error } = await c.rpc("admin_event_attendees", { p_event: ev.id });
+  if (error) { $("attendees").innerHTML = `<p class="admin-empty">${esc(error.message)}</p>`; return; }
+  attendees = data; drawAttendees();
+}
+function drawAttendees(){
+  const q = $("att-q").value.trim().toLowerCase();
+  const list = attendees.filter(a => !q || a.attendee_name.toLowerCase().includes(q) || a.email.toLowerCase().includes(q));
+  $("att-summary").textContent = `${list.length} of ${attendees.length} tickets shown.`;
+  $("attendees").innerHTML = list.length ? `<table class="data"><caption class="sr-only">Attendees</caption>
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Ticket type</th><th scope="col">Status</th><th scope="col">Checked in</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>${list.map(a => `<tr><td>${esc(a.attendee_name)}</td><td>${esc(a.email)}</td><td>${esc(a.ticket_kind)}</td>
+      <td>${esc(label(a.status))}</td><td>${a.checked_in_at ? esc(when(a.checked_in_at, ev.timezone)) : "—"}</td>
+      <td>${a.status === "valid" ? `<button class="btn btn--ghost btn--small" data-resend="${esc(a.ticket_id)}">Resend ticket<span class="sr-only"> to ${esc(a.attendee_name)}</span></button>` : ""}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="admin-empty">No tickets yet.</p>`;
+}
+
+async function renderStaff(){
+  const { data, error } = await c.rpc("admin_list_event_staff", { p_event: ev.id });
+  if (error) { $("staff").innerHTML = `<p class="admin-empty">${esc(error.message)}</p>`; return; }
+  $("staff").innerHTML = data.length ? `<table class="data"><caption class="sr-only">Door staff</caption>
+    <thead><tr><th scope="col">Email</th><th scope="col">Access expires</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>${data.map(s => `<tr><td>${esc(s.email)}</td><td>${esc(when(s.expires_at, ev.timezone))}</td><td>${s.active ? "Active" : "Expired"}</td>
+      <td><button class="btn btn--ghost btn--small" data-revoke="${esc(s.role_id)}">Remove access<span class="sr-only"> for ${esc(s.email)}</span></button></td></tr>`).join("")}</tbody></table>`
+    : `<p class="admin-empty">No door staff yet.</p>`;
+}
+
+if (c && await loadEvent()) {
+  $("admin-status").hidden = true; $("app").hidden = false;
+  fillDetails();
+  await Promise.all([renderOverview(), renderAttendees(), renderStaff()]);
+
+  $("details-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    busy(f.querySelector("button"), async () => {
+      const { data, error } = await c.rpc("admin_update_event_details", { p_event: ev.id, p_starts: f.starts.value || null,
+        p_ends: f.ends.value || null, p_venue_name: f.venue_name.value, p_venue_address: f.venue_address.value,
+        p_venue_ok: f.venue_ok.checked, p_capacity: f.capacity.value ? Number(f.capacity.value) : null, p_sales_end: f.sales_end.value || null });
+      if (error) return formMsg(f, "error", error.message);
+      formMsg(f, "ok", data.missing.length ? `Saved. Still needed before sales can open: ${data.missing.join("; ")}.` : "Saved. Everything needed to open ticket sales is in place.");
+      await loadEvent(); await renderOverview();
+    });
+  });
+
+  $("att-q").addEventListener("input", drawAttendees);
+  $("att-csv").addEventListener("click", () => downloadCsv(`attendees-${ev.slug}.csv`,
+    ["Name", "Email", "Ticket type", "Source", "Status", "Checked in", "Ticket issued", "Paid (USD)"],
+    attendees.map(a => [a.attendee_name, a.email, a.ticket_kind, label(a.source), label(a.status),
+      a.checked_in_at ? when(a.checked_in_at, ev.timezone) : "", when(a.created_at, ev.timezone), a.paid_cents == null ? "" : (a.paid_cents / 100).toFixed(2)])));
+  $("attendees").addEventListener("click", e => { const b = e.target.closest("button[data-resend]"); if (!b) return;
+    busy(b, async () => {
+      const { error } = await c.rpc("admin_resend_ticket", { p_ticket: b.dataset.resend });
+      say(error ? "error" : "ok", error ? error.message : "Ticket email queued. It usually arrives within two minutes.");
+    });
+  });
+
+  $("comp-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    busy(f.querySelector("button"), async () => {
+      const { error } = await c.rpc("admin_issue_comp_ticket", { p_event: ev.id, p_name: f.name.value, p_email: f.email.value, p_kind: f.kind.value });
+      if (error) return formMsg(f, "error", error.message);
+      formMsg(f, "ok", `Complimentary ticket sent to ${f.email.value}.`); f.reset();
+      await Promise.all([renderOverview(), renderAttendees()]);
+    });
+  });
+
+  $("staff-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    busy(f.querySelector("button"), async () => {
+      const expires = f.expires.value ? zonedToUtc(f.expires.value, ev.timezone) : null;
+      try {
+        const r = await callFunction("admin-invite-staff", { email: f.email.value, event_id: ev.id, expires_at: expires });
+        formMsg(f, "ok", `${r.invited ? "Invitation sent. " : ""}${f.email.value} can check people in until ${when(r.expires_at, ev.timezone)}.`);
+        f.reset(); await renderStaff();
+      } catch (err) { formMsg(f, "error", err.message); }
+    });
+  });
+  $("staff").addEventListener("click", e => { const b = e.target.closest("button[data-revoke]"); if (!b) return;
+    busy(b, async () => {
+      const { error } = await c.rpc("admin_revoke_event_staff", { p_role: b.dataset.revoke });
+      say(error ? "error" : "ok", error ? error.message : "Check-in access removed.");
+      await renderStaff();
+    });
+  });
+
+  $("cancel-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    busy(f.querySelector("button"), async () => {
+      const { data, error } = await c.rpc("admin_cancel_event", { p_event: ev.id, p_confirm: f.confirm.value });
+      if (error) return formMsg(f, "error", error.message);
+      formMsg(f, "ok", "Event cancelled. Every ticket holder is being emailed.");
+      $("refund-list").innerHTML = data.length ? `<h3>Refund these in the Stripe dashboard</h3>
+        <p class="muted">Stripe → Payments → search the payment ID → Refund. Each refund is recorded here automatically.</p>
+        <div class="table-wrap"><table class="data"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Amount</th><th scope="col">Stripe payment ID</th></tr></thead>
+        <tbody>${data.map(t => `<tr><td>${esc(t.attendee_name)}</td><td>${esc(t.email)}</td><td>${esc(usd(t.amount_cents))}</td><td><code>${esc(t.stripe_payment_intent_id || "")}</code></td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="muted">No paid tickets to refund.</p>`;
+      await Promise.all([loadEvent(), renderOverview(), renderAttendees()]);
+    });
+  });
+}

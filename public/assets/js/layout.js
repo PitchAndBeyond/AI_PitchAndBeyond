@@ -71,6 +71,10 @@ async function accountMenu(){
   });
   const { data } = await c.rpc("is_admin");   // server-side check (requires MFA); RLS still enforces access
   if (data === true) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}admin/index.html">Admin</a></li>`);
+  else {
+    const { data: staff } = await c.rpc("has_role", { r: "event_staff" });
+    if (staff === true) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}admin/check-in.html">Check-in</a></li>`);
+  }
 }
 
 // Any element with data-contact-email shows the configured contact address.

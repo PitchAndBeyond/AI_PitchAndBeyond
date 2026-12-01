@@ -1,13 +1,10 @@
 // Minimal admin dashboard. The browser checks here are for convenience only: every read is filtered by
 // RLS (admin + MFA-verified session) and every status change goes through admin_set_status(), which
 // re-checks the caller, enforces the status allow-list and writes audit_logs.
-import { getClient } from "./supabase.js";
 import { esc, monthLabel } from "./util.js";
+import { $, csvCell, guard as adminGuard, say } from "./admin-common.js";
 
-const $ = id => document.getElementById(id);
 const statusEl = $("admin-status");
-const say = (kind, text) => { statusEl.dataset.kind = kind; statusEl.textContent = text; statusEl.hidden = false; };
-const toLogin = () => { location.href = "../login.html?next=admin/index.html"; };
 
 const when = v => v ? new Date(v).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }) : "";
 const eventName = r => r.events ? `${monthLabel(r.events.planned_month)} — ${r.events.theme}` : "Any event";
@@ -24,16 +21,26 @@ const TABS = [
     show: [["created_at", "Joined", r => when(r.created_at)], ["name", "Name"], ["email", "Email"], ["event", "Event", eventName], ["category", "Attending as"]],
     more: [["interests", "Interests"], ["marketing_consent", "Marketing consent", r => yesNo(r.marketing_consent)]] },
   { key: "startup_applications", label: "Startup applications",
-    select: "id,created_at,founder_name,email,startup_name,website_url,linkedin_url,industry,stage,company_location,short_description,problem,ai_application,demo_available,looking_for,pitch_deck_url,media_consent,status,events(theme,planned_month)",
+    select: "id,created_at,founder_name,email,startup_name,website_url,linkedin_url,industry,stage,company_location,short_description,problem,ai_application,demo_available,looking_for,pitch_deck_url,media_consent,status,event_id,payment_deadline,events(theme,planned_month)",
     statuses: ["submitted", "under_review", "waitlisted", "approved", "rejected", "withdrawn"],
-    readOnlyStatuses: ["payment_pending", "confirmed"],
+    shownStatuses: ["payment_pending", "payment_expired"],   // set by the payment flow; admins can still move on from them
+    readOnlyStatuses: ["confirmed"],
+    actions: r => ["submitted", "under_review", "waitlisted", "approved", "payment_expired"].includes(r.status) && ctx.pitchEvents.length
+      ? `<div class="row-action"><label>Present at <select data-event-for="${esc(r.id)}">${ctx.pitchEvents.map(e =>
+          `<option value="${esc(e.id)}"${e.id === r.event_id ? " selected" : ""}>${esc(monthLabel(e.planned_month))} — ${esc(e.theme)}</option>`).join("")}</select></label>
+        <button type="button" class="btn btn--ghost" data-action="approve-presenter" data-id="${esc(r.id)}">Approve and send payment link</button></div>` : "",
     show: [["created_at", "Received", r => when(r.created_at)], ["startup_name", "Startup"], ["founder_name", "Founder"], ["email", "Email"], ["stage", "Stage"], ["event", "Preferred event", eventName]],
     more: [["short_description", "Short description"], ["problem", "Problem"], ["ai_application", "AI application"], ["industry", "Industry"],
       ["company_location", "Location"], ["demo_available", "Demo available"], ["looking_for", "Looking for", r => list(r.looking_for)],
       ["website_url", "Website", null, link], ["linkedin_url", "LinkedIn", null, link], ["pitch_deck_url", "Pitch deck", null, link],
-      ["media_consent", "Media consent", r => yesNo(r.media_consent)]] },
+      ["media_consent", "Media consent", r => yesNo(r.media_consent)],
+      ["payment_deadline", "Payment deadline", r => when(r.payment_deadline)]] },
   { key: "investor_interests", label: "Investor interest",
-    select: "id,created_at,name,email,organization,linkedin_url,category,investment_interests,preferred_stages,complimentary_admission,status,events(theme,planned_month)",
+    select: "id,created_at,name,email,organization,linkedin_url,category,investment_interests,preferred_stages,complimentary_admission,status,event_id,events(theme,planned_month)",
+    actions: r => r.status === "approved" && ctx.freeInvestorEvents.length
+      ? `<div class="row-action"><label>Event <select data-event-for="${esc(r.id)}">${ctx.freeInvestorEvents.map(e =>
+          `<option value="${esc(e.id)}"${e.id === r.event_id ? " selected" : ""}>${esc(e.label)}</option>`).join("")}</select></label>
+        <button type="button" class="btn btn--ghost" data-action="comp-investor" data-id="${esc(r.id)}">Send complimentary ticket</button></div>` : "",
     statuses: ["submitted", "needs_info", "approved", "rejected"],
     show: [["created_at", "Received", r => when(r.created_at)], ["name", "Name"], ["organization", "Organization"], ["email", "Email"], ["category", "Category"], ["event", "Preferred event", eventName]],
     more: [["investment_interests", "Investment interests"], ["preferred_stages", "Preferred stages", r => list(r.preferred_stages)],
@@ -57,20 +64,10 @@ const TABS = [
 const label = s => s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 const val = (r, [k, , fn]) => String(fn ? fn(r) : (r[k] ?? ""));
 
-const c = await getClient();
+const c = await adminGuard("admin", "admin/index.html");
 let current = TABS[0];
 const rows = {};
-
-async function guard(){
-  if (!c) { say("error", "The admin dashboard needs the database connection. The site is in preview mode."); return false; }
-  const { data: s } = await c.auth.getSession();
-  if (!s.session) { toLogin(); return false; }
-  const { data: aal } = await c.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.currentLevel !== "aal2") { toLogin(); return false; }
-  const { data: ok } = await c.rpc("is_admin");
-  if (ok !== true) { say("error", "This account doesn't have admin access. Ask a super administrator to grant it."); return false; }
-  return true;
-}
+const ctx = { pitchEvents: [], freeInvestorEvents: [] };   // choices for the row actions
 
 async function load(tab){
   const { data, error } = await c.from(tab.key).select(tab.select).order("created_at", { ascending: false }).limit(5000);
@@ -92,7 +89,7 @@ function render(){
   const total = (rows[tab.key] || []).length;
   $("summary").textContent = `${list.length} of ${total} ${tab.label.toLowerCase()} shown.`;
   if (!list.length) { $("table").innerHTML = `<p class="admin-empty">Nothing here yet.</p>`; return; }
-  const all = [...tab.statuses, ...(tab.readOnlyStatuses || [])];
+  const all = [...tab.statuses, ...(tab.shownStatuses || []), ...(tab.readOnlyStatuses || [])];
   $("table").innerHTML = `<table class="data"><caption class="sr-only">${esc(tab.label)}</caption>
     <thead><tr>${tab.show.map(([, l]) => `<th scope="col">${esc(l)}</th>`).join("")}<th scope="col">Status</th><th scope="col">Details</th></tr></thead>
     <tbody>${list.map(r => `<tr>
@@ -102,7 +99,7 @@ function render(){
         <select id="st-${esc(r.id)}" data-id="${esc(r.id)}">${all.filter(s => tab.statuses.includes(s) || s === r.status)
           .map(s => `<option value="${s}"${s === r.status ? " selected" : ""}>${esc(label(s))}</option>`).join("")}</select>`}</td>
       <td><details><summary>View</summary><dl>${tab.more.map(([k, l, fn, html]) => {
-        const v = val(r, [k, l, fn]); return v ? `<dt>${esc(l)}</dt><dd>${html ? html(r[k]) : esc(v)}</dd>` : ""; }).join("")}</dl></details></td>
+        const v = val(r, [k, l, fn]); return v ? `<dt>${esc(l)}</dt><dd>${html ? html(r[k]) : esc(v)}</dd>` : ""; }).join("")}</dl>${tab.actions?.(r) || ""}</details></td>
     </tr>`).join("")}</tbody></table>`;
 }
 
@@ -114,18 +111,12 @@ async function selectTab(tab){
   });
   $("panel").setAttribute("aria-labelledby", `tab-${tab.key}`);
   $("status-filter").innerHTML = `<option value="">All statuses</option>` +
-    [...tab.statuses, ...(tab.readOnlyStatuses || [])].map(s => `<option value="${s}">${esc(label(s))}</option>`).join("");
+    [...tab.statuses, ...(tab.shownStatuses || []), ...(tab.readOnlyStatuses || [])].map(s => `<option value="${s}">${esc(label(s))}</option>`).join("");
   $("table").innerHTML = `<p class="admin-empty">Loading…</p>`;
   if (!rows[tab.key]) await load(tab);
   render();
 }
 
-// CSV with spreadsheet-formula protection (cells starting with = + - @ are prefixed with ').
-function csvCell(v){
-  let s = String(v ?? "");
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return `"${s.replace(/"/g, '""')}"`;
-}
 function exportCsv(){
   const tab = current, cols = [...tab.show, ...tab.more, ["status", "Status"]];
   const lines = [cols.map(([, l]) => csvCell(l)).join(","),
@@ -136,7 +127,7 @@ function exportCsv(){
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-if (await guard()) {
+if (c) {
   statusEl.hidden = true;
   $("admin-app").hidden = false;
   $("tabs").innerHTML = TABS.map(t => `<button role="tab" id="tab-${t.key}" data-tab="${t.key}" aria-controls="panel" aria-selected="false" tabindex="-1">${esc(t.label)}<span class="count"></span></button>`).join("");
@@ -163,6 +154,27 @@ if (await guard()) {
     row.status = sel.value;
     say("ok", `Status changed to "${label(sel.value)}". The change is recorded in the audit log.`);
   });
+  // Row actions: approve a startup for payment, or send an approved investor a complimentary ticket.
+  $("table").addEventListener("click", async e => {
+    const btn = e.target.closest("button[data-action]"); if (!btn) return;
+    const row = rows[current.key].find(r => r.id === btn.dataset.id);
+    const eventId = $("table").querySelector(`select[data-event-for="${CSS.escape(row.id)}"]`)?.value;
+    btn.disabled = true;
+    const { data, error } = btn.dataset.action === "approve-presenter"
+      ? await c.rpc("admin_approve_presenter", { p_app: row.id, p_event: eventId })
+      : await c.rpc("admin_issue_comp_ticket", { p_event: eventId, p_name: row.name, p_email: row.email, p_kind: "investor", p_investor_interest: row.id });
+    btn.disabled = false;
+    if (error) { say("error", error.message); return; }
+    say("ok", btn.dataset.action === "approve-presenter"
+      ? `Approved. ${row.founder_name} has been emailed a payment link; the slot is held until ${new Date(data.deadline).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" })}.`
+      : `Complimentary ticket sent to ${row.email}.`);
+    await load(current); render();
+  });
+  const [{ data: evs }, { data: free }] = await Promise.all([
+    c.from("events").select("id,theme,planned_month,event_type,status").eq("event_type", "AI Pitch Night").order("planned_month"),
+    c.rpc("admin_free_investor_events")]);
+  ctx.pitchEvents = (evs || []).filter(e => !["cancelled", "completed"].includes(e.status));
+  ctx.freeInvestorEvents = free || [];
   await selectTab(TABS[0]);
   TABS.slice(1).forEach(load);   // fill the counts on the other tabs
 }

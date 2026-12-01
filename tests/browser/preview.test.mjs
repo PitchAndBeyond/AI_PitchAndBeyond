@@ -31,7 +31,8 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const BASE = `http://localhost:${server.address().port}/`;
 
-const pages = (await readdir(PUBLIC)).filter(f => f.endsWith(".html")).concat(["admin/index.html"]);
+const pages = (await readdir(PUBLIC)).filter(f => f.endsWith(".html"))
+  .concat((await readdir(join(PUBLIC, "admin"))).filter(f => f.endsWith(".html")).map(f => `admin/${f}`));
 const failures = [];
 const fail = (page, msg) => failures.push(`${page}: ${msg}`);
 let checks = 0;
@@ -72,7 +73,8 @@ for (const p of pages) {
   ok(info.overflow <= 0, p, `horizontal scroll at 375px (${info.overflow}px)`);
   ok(info.eyebrowCaps === 0, p, "uppercase text found");
   ok(info.styleAttrs === 0, p, "inline style attribute (blocked by CSP)");
-  if (p.startsWith("admin/") || p === "login.html" || p === "404.html") ok(/noindex/.test(info.robots), p, "should be noindex");
+  const NOINDEX = ["login.html", "404.html", "ticket.html", "presenter-pay.html", "checkout-success.html", "checkout-cancel.html"];
+  if (p.startsWith("admin/") || NOINDEX.includes(p)) ok(/noindex/.test(info.robots), p, "should be noindex");
   else {
     ok(info.desc.length > 30, p, "missing meta description");
     ok(info.canonical.startsWith("https://"), p, "missing canonical");

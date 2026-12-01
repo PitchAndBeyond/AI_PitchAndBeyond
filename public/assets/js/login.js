@@ -4,14 +4,16 @@
 import { getClient } from "./supabase.js";
 
 // Read before the Supabase client starts: it consumes the reset-link tokens from the URL hash.
-const IS_RECOVERY = location.hash.includes("type=recovery");
+// Invitation links (door staff, new admins) land here too: they also need to choose a password first.
+const IS_RECOVERY = /type=(recovery|invite)/.test(location.hash);
 const $ = id => document.getElementById(id);
 const FORMS = ["signin-form", "enroll-form", "verify-form", "forgot-form", "recovery-form"];
 const status = $("login-status");
 
 // Only same-site relative .html paths are allowed as a redirect target.
 const nextParam = new URLSearchParams(location.search).get("next") || "";
-const NEXT = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.html$/.test(nextParam) ? nextParam : "admin/index.html";
+const SAFE_NEXT = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.html(\?e=[a-z0-9-]{1,120})?$/.test(nextParam) ? nextParam : "";
+let NEXT = SAFE_NEXT || "admin/index.html";
 
 function show(id){
   FORMS.forEach(f => { $(f).hidden = f !== id; });
@@ -37,8 +39,10 @@ if (!c) {
   let factorId = null;
 
   async function afterSignIn(){
-    const [a, s] = await Promise.all([c.rpc("has_role", { r: "admin" }), c.rpc("has_role", { r: "super_admin" })]);
-    if (!(a.data || s.data)) {
+    const roles = await Promise.all(["admin", "super_admin", "city_manager", "event_staff"].map(r => c.rpc("has_role", { r })));
+    const [a, s, mgr, staff] = roles.map(r => r.data === true);
+    if (!(a || s) && (mgr || staff)) NEXT = SAFE_NEXT.startsWith("admin/check-in.html") ? SAFE_NEXT : "admin/check-in.html";
+    if (!(a || s || mgr || staff)) {
       FORMS.forEach(f => { $(f).hidden = true; });
       pageStatus("ok", "You're signed in. There's nothing to manage on this account yet. Member features open with the VIP Club.");
       return;

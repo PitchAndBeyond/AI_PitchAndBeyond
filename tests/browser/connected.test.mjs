@@ -86,7 +86,7 @@ const ROWS = {
   ],
   startup_applications: [
     { id: "s1", created_at: "2026-12-01T15:00:00Z", founder_name: "Ada", email: "ada@test.dev", startup_name: "Acme AI", stage: "mvp", status: "submitted", looking_for: ["investors"], problem: "A problem", website_url: "https://acme.ai", events: null },
-    { id: "s2", created_at: "2026-12-01T16:00:00Z", founder_name: "Bo", email: "bo@test.dev", startup_name: "Paid Co", stage: "growth", status: "payment_pending", looking_for: [], events: null },
+    { id: "s2", created_at: "2026-12-01T16:00:00Z", founder_name: "Bo", email: "bo@test.dev", startup_name: "Paid Co", stage: "growth", status: "confirmed", looking_for: [], events: null },
   ],
   investor_interests: [], partner_inquiries: [], contact_messages: [{ id: "c1", created_at: "2026-12-01T15:00:00Z", name: "Cal", email: "c@test.dev", topic: "general", message: "Hi", status: "new" }], vip_interest: [],
 };
@@ -111,7 +111,7 @@ async function open(path, state){
 // --- admin guard ---
 {
   const { page, ctx } = await open("admin/index.html", {});
-  ok(page.url().endsWith("login.html?next=admin/index.html"), "admin-guard", `no session should redirect to login, got ${page.url()}`);
+  ok(decodeURIComponent(page.url()).endsWith("login.html?next=admin/index.html"), "admin-guard", `no session should redirect to login, got ${page.url()}`);
   await ctx.close();
 }
 {
@@ -162,7 +162,7 @@ async function open(path, state){
 
   await page.click('[data-tab="startup_applications"]');
   await page.waitForTimeout(100);
-  ok(await page.locator("#st-s1").count() === 1 && await page.locator("#st-s2").count() === 0, "admin", "payment_pending must be read-only");
+  ok(await page.locator("#st-s1").count() === 1 && await page.locator("#st-s2").count() === 0, "admin", "confirmed must be read-only");
   ok(!(await page.locator("#st-s1 option").allTextContents()).some(t => /Payment pending|Confirmed/.test(t)), "admin", "payment statuses offered");
   await page.keyboard.press("ArrowRight");
   ok(await page.locator('[data-tab="investor_interests"]').getAttribute("aria-selected") === "true", "admin", "arrow-key tab navigation");

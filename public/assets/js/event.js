@@ -2,6 +2,7 @@
 import { getAgenda, getEvent } from "./data.js";
 import { ticketCard } from "./event-card.js";
 import { mountWaitlist } from "./waitlist.js";
+import { mountForm } from "./forms.js";
 import { esc, monthLabel } from "./util.js";
 import { SITE } from "../../config/site.config.js";
 
@@ -46,12 +47,12 @@ if (!ev) {
   setMeta(label, `${ev.event_type} in ${ev.city_name}, ${monthLabel(ev.planned_month)}. ${ev.starts_at ? "" : "Date and venue to be announced. "}Join the waitlist.`);
   structuredData(ev);
   const agenda = await getAgenda(ev);
-  const closed = ["completed","cancelled"].includes(ev.status);
+  const closed = ["completed","cancelled"].includes(ev.status) || ev.sales_state === "closed";
   const isPitch = ev.event_type === "AI Pitch Night";
   main.innerHTML = `
   <section class="hero hero--page"><div class="wrap">
     <p class="muted"><a href="events.html">All events</a></p>
-    ${ticketCard(ev, { h: 1 })}
+    ${ticketCard(ev, { h: 1, buy: true })}
   </div></section>
   ${ev.description ? `<section class="section--tight"><div class="wrap prose"><p class="lede">${esc(ev.description)}</p></div></section>` : ""}
   ${agenda.length ? `<section class="section"><div class="wrap">
@@ -66,8 +67,10 @@ if (!ev) {
   </div></section>` : ""}
   ${closed ? "" : `<section class="section" id="waitlist"><div class="wrap">
     <h2>Join the waitlist</h2>
-    <p class="muted">Be first to hear when the date and venue are confirmed and tickets go on sale.</p>
+    <p class="muted">${ev.sales_state === "sold_out" ? "This event is sold out. We'll email you if seats open up." : ev.sales_state === "on_sale" ? "Not ready to buy? Join the waitlist for updates about this event." : "Be first to hear when the date and venue are confirmed and tickets go on sale."}</p>
+    <p class="muted">Already bought a ticket? <a href="ticket.html">Resend my ticket</a></p>
     ${document.getElementById("waitlist-template").innerHTML}
   </div></section>`}`;
+  mountForm(document.querySelector("form.buy"));
   if (!closed) mountWaitlist(document.getElementById("waitlist-form"), ev.slug);
 }
