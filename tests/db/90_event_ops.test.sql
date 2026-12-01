@@ -37,7 +37,8 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 do $$ declare m text[]; begin
   m := event_sales_readiness((select may from o));
   assert m @> array['Date and start time not set','Venue not set','Venue permission for paid events not confirmed',
-                    'Capacity not set','No general admission ticket type with a price'], 'E2a ' || m::text;
+                    'No general admission ticket type with a price'], 'E2a ' || m::text;
+  assert not (m @> array['Capacity not set']), 'E2a2 capacity is optional: ' || m::text;
   begin perform admin_open_sales((select may from o)); raise exception 'E2b opened';
         exception when invalid_parameter_value then if sqlerrm not like '%Venue not set%' then raise; end if; end;
 end $$;

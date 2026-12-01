@@ -64,15 +64,24 @@ end $$;
 reset role; reset request.jwt.claims;
 do $$ begin assert (select count(*) from audit_logs where entity='user_roles')>=3, 'T5c role changes audited'; end $$;
 
--- T6 ticket sales cannot open until date, venue, venue permission and capacity are confirmed
+-- T6 ticket sales cannot open until date, venue and venue permission are confirmed (capacity optional: null = no limit)
 do $$ begin
   begin update events set registration_status='open' where slug='2027-01-ai-beyond-the-hype';
         raise exception 'T6a opened unconfirmed event'; exception when check_violation then null; end;
-  update events set starts_at='2027-01-22 18:00 America/New_York', venue_name='Test Venue', capacity=60
-    where slug='2027-01-ai-beyond-the-hype';
+  update events set starts_at='2027-01-22 18:00 America/New_York' where slug='2027-01-ai-beyond-the-hype';
   begin update events set registration_status='open' where slug='2027-01-ai-beyond-the-hype';
-        raise exception 'T6b opened without venue permission'; exception when check_violation then null; end;
+        raise exception 'T6b opened without a venue'; exception when check_violation then null; end;
+  update events set venue_name='Test Venue' where slug='2027-01-ai-beyond-the-hype';
+  begin update events set registration_status='open' where slug='2027-01-ai-beyond-the-hype';
+        raise exception 'T6c opened without venue permission'; exception when check_violation then null; end;
   update events set venue_commercial_ok=true, registration_status='open' where slug='2027-01-ai-beyond-the-hype';
+  assert (select capacity from events where slug='2027-01-ai-beyond-the-hype') is null, 'T6d opened with no capacity (no limit)';
+  begin update events set venue_commercial_ok=false where slug='2027-01-ai-beyond-the-hype';
+        raise exception 'T6e withdrew venue permission while open'; exception when check_violation then null; end;
+  begin update events set starts_at=null where slug='2027-01-ai-beyond-the-hype';
+        raise exception 'T6f cleared the date while open'; exception when check_violation then null; end;
+  update events set capacity=60 where slug='2027-01-ai-beyond-the-hype';
+  update events set capacity=null where slug='2027-01-ai-beyond-the-hype';   -- capacity can be added and removed while open
 end $$;
 
 -- T7 waitlist duplicate prevention; money is integer cents
