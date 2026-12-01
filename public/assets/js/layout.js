@@ -17,7 +17,11 @@ const ICONS = {
 };
 const LABEL = { instagram:"Instagram", tiktok:"TikTok", youtube:"YouTube", linkedin:"LinkedIn" };
 
-function current(href){ const p = location.pathname.split("/").pop() || "index.html"; return p === href; }
+// Cloudflare Pages serves "/events" for "events.html" (and "/" for index.html), so compare without ".html".
+function current(href){
+  const page = (location.pathname.split("/").pop() || "index").replace(/\.html$/, "");
+  return page === href.replace(/\.html$/, "");
+}
 
 function header(){
   const links = NAV.map(([t,h]) => `<li><a href="${ROOT}${h}"${current(h)?' aria-current="page"':""}>${t}</a></li>`).join("");

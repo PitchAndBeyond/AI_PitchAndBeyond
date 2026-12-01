@@ -21,7 +21,7 @@ const server = createServer(async (req, res) => {
   try {
     let body = await readFile(join(PUBLIC, path));
     if (path === "config/site.config.js") body = String(body)
-      .replace('url: "",', 'url: "https://fake.supabase.co",').replace('publishableKey: ""', 'publishableKey: "fake-anon-key"');
+      .replace(/url: "[^"]*",/, 'url: "https://fake.supabase.co",').replace(/publishableKey: "[^"]*"/, 'publishableKey: "fake-anon-key"');
     res.writeHead(200, { "Content-Type": TYPES[extname(path)] || "application/octet-stream", "Content-Security-Policy": CSP });
     res.end(body);
   } catch { res.writeHead(404); res.end("not found"); }
@@ -78,7 +78,10 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   const ctx = await browser.newContext({ viewport, acceptDownloads: true, permissions: ["camera"] });
   const recorded = [];
   await ctx.exposeBinding("__record", (_src, c) => { recorded.push(c); });
-  await ctx.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
+  // Stand in for the vendored supabase-js (a classic script that defines window.supabase).
+  await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
+    body: FAKE.replace("export function createClient()", "window.supabase = { createClient }; function createClient()") }));
+
   await ctx.route("https://checkout.stripe.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>Stripe Checkout</title>" }));
   await ctx.addInitScript(s => { window.__fake = s; }, { rpc: {}, fn: {}, tables: { public_events: [EV], public_settings: [] }, session: null, aal: "aal1", ...state });
   const page = await ctx.newPage();

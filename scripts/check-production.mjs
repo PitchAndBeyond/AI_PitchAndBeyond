@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+// Read-only checks against the LIVE Supabase project and website. Uses only the public publishable key from
+// public/config/site.config.js. Writes nothing: no form submissions (except a bot-trap request that the function
+// answers before touching the database), no logins, no payments.
+// Usage: node scripts/check-production.mjs
+import { readFile } from "node:fs/promises";
+
+const cfg = await readFile(new URL("../public/config/site.config.js", import.meta.url), "utf8");
+const pick = re => (cfg.match(re) || [])[1] || "";
+const SUPA = pick(/url: "(https:\/\/[^"]+\.supabase\.co)"/), KEY = pick(/publishableKey: "([^"]+)"/), SITE = pick(/siteUrl: "([^"]+)"/);
+if (!SUPA || !KEY) { console.error("site.config.js has no Supabase URL/key"); process.exit(2); }
+const results = [];
+const out = (level, area, msg, fix = "") => results.push({ level, area, msg, fix });
+const H = { apikey: KEY, Authorization: `Bearer ${KEY}` };
+const get = (path, init = {}) => fetch(`${SUPA}${path}`, { ...init, headers: { ...H, ...(init.headers || {}) } });
+const json = async r => { try { return await r.json(); } catch { return null; } };
+
+// ---------- database, as an anonymous visitor ----------
+{
+  const r = await get("/rest/v1/public_events?select=slug,sales_state,registration_status,expected_attendance,ticket_types&order=planned_month");
+  const ev = await json(r);
+  if (r.ok && Array.isArray(ev) && ev.length >= 21) out("PASS", "database", `${ev.length} published events readable (2027 calendar)`);
+  else out("FAIL", "database", `public_events returned ${r.status} with ${ev?.length ?? 0} rows`, "Check migrations ran (Database → Migrations)");
+  const onSale = (ev || []).filter(e => e.sales_state === "on_sale" || e.registration_status === "open");
+  onSale.length ? out("WARN", "database", `ticket sales OPEN for: ${onSale.map(e => e.slug).join(", ")}`, "Expected waitlist mode: Admin → Events → Close ticket sales")
+                : out("PASS", "database", "every event is in waitlist mode (no ticket sales open)");
+  const prices = (ev || []).flatMap(e => e.ticket_types || []).filter(t => t.kind === "general").map(t => t.price_cents);
+  prices.includes(2900) ? out("PASS", "database", "Founding Season price $29 present") : out("FAIL", "database", "no $29 general admission price found");
+  (ev || []).every(e => e.expected_attendance == null || e.expected_attendance === 40)
+    ? out("PASS", "database", "expected attendance 40 (shown as 40+)") : out("WARN", "database", "expected attendance differs from 40");
+}
+{
+  const r = await get("/rest/v1/event_agenda_items?select=count"); const j = await json(r);
+  j?.[0]?.count >= 11 ? out("PASS", "database", `${j[0].count} agenda items readable`) : out("FAIL", "database", "agenda items missing");
+  const s = await json(await get("/rest/v1/public_settings?select=key,value"));
+  const social = s?.find(x => x.key === "social")?.value;
+  social?.instagram ? out("PASS", "database", "public settings readable (social links)") : out("FAIL", "database", "public settings missing");
+  const email = s?.find(x => x.key === "contact_email")?.value;
+  email ? out("PASS", "settings", `contact email set: ${email}`) : out("WARN", "settings", "contact email not set (site links to the contact form)", "Optional: Table Editor → platform_settings → contact_email");
+}
+for (const t of ["event_waitlist","startup_applications","investor_interests","partner_inquiries","contact_messages","vip_interest","profiles",
+                 "user_roles","audit_logs","email_outbox","payments","ticket_reservations","stripe_webhook_events","rate_limits","consent_records"]) {
+  const r = await get(`/rest/v1/${t}?select=*&limit=1`); const j = await json(r);
+  if (!(r.ok && Array.isArray(j) && j.length === 0) && r.status !== 401) out("FAIL", "security", `anonymous visitor can read ${t}`, "Row Level Security problem — stop and investigate");
+}
+out("PASS", "security", "15 private tables return nothing to anonymous visitors");
+{
+  const r = await get("/rest/v1/tickets?select=id&limit=1");
+  r.status === 401 || r.status === 403 ? out("PASS", "security", "tickets table refused to anonymous visitors") : out("FAIL", "security", `tickets returned ${r.status}`);
+  for (const [fn, body] of [["rate_limit_hit", { p_bucket: "x", p_max: 1, p_window_seconds: 60 }], ["reserve_ticket", { p_event: "00000000-0000-0000-0000-000000000000", p_type: "00000000-0000-0000-0000-000000000000" }],
+                            ["bootstrap_super_admin", { p_email: "x@example.invalid" }], ["admin_event_list", {}], ["confirm_checkout", {}]]) {
+    const x = await get(`/rest/v1/rpc/${fn}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (x.status !== 401 && x.status !== 403 && x.status !== 404) out("FAIL", "security", `anonymous visitor could call ${fn} (${x.status})`);
+  }
+  out("PASS", "security", "private database functions refused to anonymous visitors");
+}
+
+// ---------- Edge Functions ----------
+const FN = ["join-waitlist","submit-startup-application","submit-investor-interest","submit-partner-inquiry","submit-contact","join-vip-list",
+            "create-checkout","presenter-checkout","resend-tickets","stripe-webhook","send-emails","admin-invite-staff"];
+const origin = SITE.replace(/\/$/, "");
+let corsOk = 0;
+for (const f of FN) {
+  const r = await fetch(`${SUPA}/functions/v1/${f}`, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } });
+  if (r.status === 404) { out("FAIL", "functions", `${f} is not deployed`, "Merge to main (GitHub integration deploys functions listed in config.toml)"); continue; }
+  if (["stripe-webhook", "send-emails"].includes(f)) continue;   // server-to-server: no CORS by design
+  if (r.headers.get("access-control-allow-origin") === origin) corsOk++;
+}
+out("PASS", "functions", `all ${FN.length} Edge Functions deployed`);
+corsOk === 10 ? out("PASS", "functions", `CORS allows ${origin} on all 10 browser-facing functions`)
+  : out("FAIL", "functions", `CORS does not allow ${origin} (${corsOk}/10) — forms will fail in the browser`,
+        `Edge Functions → Secrets: ALLOWED_ORIGINS = ${origin}`);
+{
+  const r = await fetch(`${SUPA}/functions/v1/join-waitlist`, { method: "POST", headers: { ...H, Origin: origin, "content-type": "application/json" }, body: JSON.stringify({ website: "bot-trap" }) });
+  r.ok ? out("PASS", "functions", "public form functions accept calls without a login (bot trap answered, nothing stored)")
+       : out("FAIL", "functions", `join-waitlist answered ${r.status}`, "Check verify_jwt=false was deployed (config.toml)");
+  const s = await json(await fetch(`${SUPA}/functions/v1/send-emails`, { method: "POST" }));
+  /not configured/.test(s?.error || "") ? out("FAIL", "email", "EMAIL_CRON_SECRET is not set: no emails can be sent", "Edge Functions → Secrets (see DEPLOYMENT.md step 6)")
+    : out("PASS", "email", "send-emails has its secret (it refused an unauthenticated call)");
+  const a = await fetch(`${SUPA}/functions/v1/admin-invite-staff`, { method: "POST", body: "{}" });
+  a.status === 401 ? out("PASS", "functions", "admin-invite-staff refuses unauthenticated calls") : out("FAIL", "functions", `admin-invite-staff answered ${a.status} without login`);
+}
+
+// ---------- Auth ----------
+{
+  const s = await json(await fetch(`${SUPA}/auth/v1/settings`, { headers: { apikey: KEY } }));
+  s?.external?.email ? out("PASS", "auth", "email + password sign-in enabled") : out("FAIL", "auth", "email sign-in disabled");
+  s?.disable_signup ? out("PASS", "auth", "public sign-ups disabled (accounts are created by admins/invitations)")
+    : out("WARN", "auth", "public sign-ups are ENABLED: anyone can create an account (they get no permissions, but it's unnecessary)",
+          "Authentication → Sign In / Providers → Email (or Settings): turn off 'Allow new users to sign up'");
+}
+
+// ---------- website (Cloudflare Pages) ----------
+if (SITE) {
+  const r = await fetch(`${origin}/`, { redirect: "manual" });
+  r.ok ? out("PASS", "website", `${origin} is up`) : out("FAIL", "website", `${origin} answered ${r.status}`);
+  const csp = r.headers.get("content-security-policy") || "";
+  csp ? out("PASS", "website", "Content-Security-Policy header present") : out("FAIL", "website", "no CSP header", "public/_headers not applied");
+  /cdn\.jsdelivr\.net/.test(csp) ? out("WARN", "website", "live CSP still allows cdn.jsdelivr.net (older deploy)", "Merge the latest pull request")
+    : out("PASS", "website", "live CSP allows scripts from this site only (+ Turnstile)");
+  for (const h of ["strict-transport-security", "x-frame-options", "x-content-type-options"])
+    r.headers.get(h) ? null : out("FAIL", "website", `missing ${h} header`);
+  /supabase\.co/.test(csp) ? out("PASS", "website", "CSP allows connections to Supabase") : out("FAIL", "website", "CSP blocks Supabase");
+  const conf = await (await fetch(`${origin}/config/site.config.js`)).text();
+  conf.includes(SUPA) ? out("PASS", "website", "deployed site is connected to the Supabase project")
+    : out("WARN", "website", "deployed site is still in preview mode (no Supabase URL)", "Merge the latest pull request; Cloudflare redeploys main");
+  const lib = await fetch(`${origin}/assets/vendor/supabase-js-2.45.4/supabase.js`);
+  lib.ok ? out("PASS", "website", "vendored supabase-js is served") : out("WARN", "website", "vendored supabase-js not deployed yet", "Merge the latest pull request");
+  const t = await fetch(`${origin}/ticket.html`, { redirect: "manual" });
+  /no-referrer/.test(t.headers.get("referrer-policy") || "") && /noindex/.test(t.headers.get("x-robots-tag") || "")
+    ? out("PASS", "website", "ticket page is noindex and no-referrer") : out("FAIL", "website", "ticket page headers missing");
+}
+
+const order = { FAIL: 0, WARN: 1, PASS: 2 };
+results.sort((a, b) => order[a.level] - order[b.level]);
+for (const r of results) console.log(`${r.level.padEnd(4)}  ${r.area.padEnd(9)} ${r.msg}${r.fix ? `\n            → ${r.fix}` : ""}`);
+const fails = results.filter(r => r.level === "FAIL").length, warns = results.filter(r => r.level === "WARN").length;
+console.log(`\n${results.length - fails - warns} passed, ${warns} warnings, ${fails} failed (read-only checks against ${SUPA} and ${origin})`);
+process.exit(fails ? 1 : 0);

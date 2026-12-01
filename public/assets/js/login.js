@@ -92,7 +92,8 @@ if (!c) {
   $("forgot-form").addEventListener("submit", e => { e.preventDefault();
     const f = e.target; if (!f.checkValidity()) { f.reportValidity(); return; }
     busy("forgot-form", async () => {
-      await c.auth.resetPasswordForEmail(f.email.value.trim(), { redirectTo: location.origin + location.pathname });
+      // Fixed address so it matches Supabase's Redirect URLs list exactly (Cloudflare may show /login without .html).
+      await c.auth.resetPasswordForEmail(f.email.value.trim(), { redirectTo: `${location.origin}/login.html` });
       // Same message either way, so this form can't be used to discover accounts.
       say("forgot-form", "ok", "If an account exists for that email, we've sent a link to reset the password.");
     });

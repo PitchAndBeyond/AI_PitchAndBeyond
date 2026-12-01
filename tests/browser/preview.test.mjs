@@ -21,7 +21,10 @@ const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^\/+/, "") || "index.html";
   const file = join(PUBLIC, path.endsWith("/") ? path + "index.html" : path);
   try {
-    const body = await readFile(file);
+    let body = await readFile(file);
+    // Preview mode = no database: blank the Supabase settings whatever the committed config says.
+    if (file.endsWith("config/site.config.js")) body = String(body)
+      .replace(/url: "https:\/\/[^"]*",/, 'url: "",').replace(/publishableKey: "[^"]*"/, 'publishableKey: ""');
     res.writeHead(200, { "Content-Type": TYPES[extname(file)] || "application/octet-stream", "Content-Security-Policy": CSP });
     res.end(body);
   } catch {
