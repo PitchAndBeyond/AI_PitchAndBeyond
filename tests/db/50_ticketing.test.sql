@@ -17,7 +17,7 @@ do $$ declare r jsonb; begin
   assert event_sales_state((select ev from k)) = 'on_sale', 'K1a on sale';
   assert ticket_type_state((select pres from k)) = 'not_open', 'K1b presenter type is never publicly on sale';
   r := reserve_ticket((select ev from k), (select ga from k));
-  assert (r->>'ok')::bool and (r->>'price_cents')::int = 2900, 'K1c reserve uses DB price: ' || r;
+  assert (r->>'ok')::bool and (r->>'price_cents')::int = 2900, 'K1c reserve uses DB price: ' || r::text;
   assert (select price_cents from ticket_reservations where id = (r->>'reservation_id')::uuid) = 2900, 'K1d snapshot';
   assert (select expires_at from ticket_reservations where id = (r->>'reservation_id')::uuid)
          between now() + interval '14 minutes' and now() + interval '16 minutes', 'K1e 15-minute hold';
@@ -27,7 +27,7 @@ end $$;
 do $$ declare r jsonb; begin
   r := reserve_ticket((select ev from k), (select ga from k)); assert (r->>'ok')::bool, 'K2a second seat';
   r := reserve_ticket((select ev from k), (select ga from k));
-  assert r->>'reason' = 'sold_out', 'K2b oversold: ' || r;
+  assert r->>'reason' = 'sold_out', 'K2b oversold: ' || r::text;
   assert event_sales_state((select ev from k)) = 'sold_out', 'K2c event sold out';
   r := reserve_ticket((select ev from k), (select pres from k));
   assert r->>'reason' in ('not_open','sold_out'), 'K2d presenter type reservable publicly';
@@ -46,7 +46,7 @@ do $$ declare r jsonb; begin
   insert into tickets(event_id, kind, source, attendee_name, email) values ((select ev from k), 'speaker', 'complimentary', 'Sam', 'sam@test.dev');
   insert into tickets(event_id, kind, source, attendee_name, email) values ((select ev from k), 'helper', 'complimentary', 'Hal', 'hal@test.dev');
   r := reserve_ticket((select ev from k), (select ga from k));
-  assert r->>'reason' = 'sold_out', 'K4 comp tickets not counted: ' || r;
+  assert r->>'reason' = 'sold_out', 'K4 comp tickets not counted: ' || r::text;
   update tickets set status = 'cancelled' where email = 'hal@test.dev';
   assert event_sales_state((select ev from k)) = 'on_sale', 'K4b cancelled ticket frees seat';
 end $$;
@@ -94,7 +94,7 @@ do $$ declare a jsonb; b jsonb; ev uuid := (select ev from k); ga uuid := (selec
   assert dblink_is_busy('buyer_b') = 1, 'K7b buyer B was not blocked by the row lock';
   perform dblink_exec('buyer_a', 'commit');
   select x into b from dblink_get_result('buyer_b') as t(x jsonb);
-  assert b->>'reason' = 'sold_out', 'K7c buyer B oversold the event: ' || b;
+  assert b->>'reason' = 'sold_out', 'K7c buyer B oversold the event: ' || b::text;
   assert seats_taken(ev) = 2, 'K7d exactly capacity';
 end $$;
 select dblink_disconnect('buyer_a'); select dblink_disconnect('buyer_b');
@@ -128,7 +128,7 @@ reset role;
 do $$ declare tok text := (select token from tickets where email = 'sam@test.dev'); j jsonb; begin
   set local role anon;
   j := get_ticket(tok);
-  assert j->>'attendee_name' = 'Sam' and j->>'ticket_kind' = 'Speaker', 'K9j token lookup: ' || j;
+  assert j->>'attendee_name' = 'Sam' and j->>'ticket_kind' = 'Speaker', 'K9j token lookup: ' || j::text;
   assert not (j ? 'email') and position('sam@test.dev' in j::text) = 0, 'K9k email leaked';
 end $$;
 
