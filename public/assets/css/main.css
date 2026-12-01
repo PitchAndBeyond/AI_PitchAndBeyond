@@ -276,7 +276,7 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .checkin{max-width:34rem}
 .checkin .field{margin-bottom:var(--s2)}
 .count{font:600 1.4rem/1.2 var(--serif);margin:0 0 var(--s2)}
-.offline{position:sticky;top:0;z-index:60;background:var(--danger);color:#0A0A0A;padding:.85rem 1rem;text-align:center;font-weight:600}
+.offline{position:fixed;top:0;left:0;right:0;z-index:100;background:var(--danger);color:#0A0A0A;padding:.85rem 1rem;text-align:center;font-weight:600}
 .result{border-radius:var(--r-md);padding:var(--s3);margin:0 0 var(--s3);color:#0A0A0A}
 .result p{margin:0;max-width:none}
 .result__head{font:700 1.5rem/1.2 var(--sans)}

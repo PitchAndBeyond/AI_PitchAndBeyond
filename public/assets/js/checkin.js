@@ -80,7 +80,7 @@ export function tokenFrom(text){
 }
 async function toggleScanner(){
   const btn = $("scan-toggle");
-  if (scanner) { scanner.stop(); scanner.destroy(); scanner = null; btn.textContent = "Start scanning"; return; }
+  if (scanner) { scanner.stop(); scanner.destroy(); scanner = null; btn.textContent = "Start scanning"; $("video").hidden = true; return; }
   if (!(await QrScanner.hasCamera())) { $("scan-help").textContent = "No camera found. Use the search below."; return; }
   scanner = new QrScanner($("video"), res => {
     const token = tokenFrom(res.data);
@@ -88,8 +88,9 @@ async function toggleScanner(){
     lastToken = token; lastAt = Date.now();
     checkIn({ p_token: token });
   }, { preferredCamera: "environment", maxScansPerSecond: 5, returnDetailedScanResult: true });
+  $("video").hidden = false;
   try { await scanner.start(); btn.textContent = "Stop scanning"; }
-  catch { $("scan-help").textContent = "Camera permission was refused. Allow camera access in your browser settings, or use the search below."; scanner = null; }
+  catch { $("scan-help").textContent = "Camera permission was refused. Allow camera access in your browser settings, or use the search below."; scanner = null; $("video").hidden = true; }
 }
 
 // ---------- manual search (names only; email can be typed but is never shown) ----------
