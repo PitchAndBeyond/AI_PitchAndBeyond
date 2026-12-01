@@ -1,0 +1,105 @@
+// Public, read-only: the video for the Media page's "Latest Interview".
+// Automatic mode: the newest FULL-LENGTH upload of the channel, read from YouTube's free public RSS feed of the
+// channel's long-form uploads (playlist "UULF…": Shorts and live streams excluded). No API key, no paid service.
+// The result is cached in platform_settings.media_latest_video and re-checked at most once an hour (failed attempts
+// back off 10 minutes), so visitors never cause more than a trickle of requests to YouTube.
+// Manual mode, or when YouTube can't be reached: the admin-chosen fallback video (or the last video found).
+import { admin, cors, json } from "../_shared/http.ts";
+
+export const CHECK_EVERY_MS = 60 * 60 * 1000;
+export const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
+const ID = /^[A-Za-z0-9_-]{11}$/;
+const CHANNEL = /^UC[A-Za-z0-9_-]{22}$/;
+const UA = { "user-agent": "Mozilla/5.0 (compatible; AIPitchAndBeyond/1.0; +https://ai-pitchandbeyond.pages.dev)",
+             "cookie": "SOCS=CAI; CONSENT=YES+1" };
+
+type Row = Record<string, any>;
+export type Video = { video_id: string; title: string; published_at?: string | null };
+export interface LatestVideoDeps { db: () => { rpc: (n: string, a?: Row) => PromiseLike<{ data: any; error: any }> }; fetch: typeof fetch; now: () => number }
+export const defaultLatestVideoDeps: LatestVideoDeps = { db: admin, fetch: (...a) => fetch(...a), now: () => Date.now() };
+
+const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&");
+
+// Entries of a YouTube Atom feed, newest first.
+export function parseFeed(xml: string): Video[] {
+  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(m => {
+    const e = m[1];
+    return { video_id: (e.match(/<yt:videoId>([^<]+)<\/yt:videoId>/) || [])[1] ?? "",
+             title: decode((e.match(/<title>([^<]*)<\/title>/) || [])[1] ?? "").trim(),
+             published_at: (e.match(/<published>([^<]+)<\/published>/) || [])[1] ?? null };
+  }).filter(v => ID.test(v.video_id));
+}
+
+// Channel ID from the handle page (only needed if no channel ID is configured).
+async function channelFromHandle(deps: LatestVideoDeps, handle: string): Promise<string | null> {
+  if (!/^@[A-Za-z0-9._-]{3,100}$/.test(handle)) return null;
+  const r = await deps.fetch(`https://www.youtube.com/${handle}`, { headers: UA });
+  if (!r.ok) return null;
+  const html = await r.text();
+  const id = (html.match(/"externalId":"(UC[A-Za-z0-9_-]{22})"/) || html.match(/channel\/(UC[A-Za-z0-9_-]{22})/) || [])[1];
+  return id && CHANNEL.test(id) ? id : null;
+}
+
+// Newest full-length video. Primary: the long-form uploads playlist feed. Backup (if YouTube stops serving that
+// playlist): the channel feed, skipping Shorts (a Short answers 200 at /shorts/<id>; other videos redirect).
+export async function newestFullLengthVideo(deps: LatestVideoDeps, channelId: string): Promise<Video> {
+  const r = await deps.fetch(`https://www.youtube.com/feeds/videos.xml?playlist_id=UULF${channelId.slice(2)}`, { headers: UA });
+  if (r.ok) {
+    const v = parseFeed(await r.text())[0];
+    if (v) return v;
+  }
+  const c = await deps.fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, { headers: UA });
+  if (!c.ok) throw new Error(`feed answered ${c.status}`);
+  for (const v of parseFeed(await c.text()).slice(0, 8)) {
+    const s = await deps.fetch(`https://www.youtube.com/shorts/${v.video_id}`, { headers: UA, redirect: "manual" });
+    if (s.status !== 200) return v;   // not a Short
+  }
+  throw new Error("no full-length video found");
+}
+
+// Title for a fallback video without one (free oEmbed, no key). Best effort.
+async function oembedTitle(deps: LatestVideoDeps, id: string): Promise<string> {
+  try {
+    const r = await deps.fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { headers: UA });
+    return r.ok ? String((await r.json())?.title ?? "").slice(0, 300) : "";
+  } catch { return ""; }
+}
+
+export function latestVideoHandler(deps: LatestVideoDeps = defaultLatestVideoDeps) {
+  return async (req: Request): Promise<Response> => {
+    if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+    if (req.method !== "POST" && req.method !== "GET") return json(req, { error: "Method not allowed" }, 405);
+    const db = deps.db();
+    const { data: state, error } = await db.rpc("media_video_state");
+    if (error || !state) { console.error("media_video_state", error); return json(req, { error: "Video settings unavailable" }, 503); }
+    const config: Row = state.config ?? {}, cache: Row = state.cache ?? {};
+    const fallback = async () => {
+      if (config.fallback_video_id && ID.test(config.fallback_video_id))
+        return { video_id: config.fallback_video_id, title: config.fallback_title || await oembedTitle(deps, config.fallback_video_id), source: "fallback" };
+      if (cache.video_id && ID.test(cache.video_id)) return { video_id: cache.video_id, title: cache.title ?? "", source: "cache" };
+      return null;
+    };
+    const reply = (v: Row | null) => v ? json(req, { ok: true, ...v }) : json(req, { ok: false, error: "No video available" }, 404);
+
+    if (config.mode === "manual") return reply(await fallback());
+    const age = (k: string) => cache[k] ? deps.now() - Date.parse(cache[k]) : Infinity;
+    if (cache.video_id && age("checked_at") < CHECK_EVERY_MS)
+      return reply({ video_id: cache.video_id, title: cache.title ?? "", published_at: cache.published_at ?? null, source: "auto" });
+    if (age("last_attempt_at") < RETRY_AFTER_FAILURE_MS) {   // recent failure: don't hammer YouTube
+      return reply(cache.video_id ? { video_id: cache.video_id, title: cache.title ?? "", source: "cache" } : await fallback());
+    }
+    try {
+      const channel = CHANNEL.test(config.channel_id ?? "") ? config.channel_id
+        : CHANNEL.test(cache.channel_id ?? "") ? cache.channel_id : await channelFromHandle(deps, config.channel_handle ?? "");
+      if (!channel) throw new Error("channel not found");
+      const v = await newestFullLengthVideo(deps, channel);
+      await db.rpc("media_save_latest", { p_video_id: v.video_id, p_title: v.title, p_published_at: v.published_at ?? null, p_channel_id: channel });
+      return reply({ ...v, source: "auto" });
+    } catch (e) {
+      console.error("latest-video", e);
+      await db.rpc("media_save_latest", { p_video_id: null, p_title: null, p_published_at: null, p_channel_id: null, p_error: String(e).slice(0, 300) });
+      return reply(cache.video_id ? { video_id: cache.video_id, title: cache.title ?? "", source: "cache" } : await fallback());
+    }
+  };
+}

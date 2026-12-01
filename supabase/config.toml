@@ -54,3 +54,7 @@ verify_jwt = true
 verify_jwt = true
 [functions.delete-account]
 verify_jwt = true
+
+# Media page: public, read-only. Returns the featured YouTube video (newest full-length upload or the admin fallback).
+[functions.latest-video]
+verify_jwt = false
