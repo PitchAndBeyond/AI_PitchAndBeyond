@@ -99,16 +99,28 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
   }
 }
 
+// ---------- Media page: featured video (migration 22 + latest-video function) ----------
+{
+  const ms = await json(await get("/rest/v1/public_settings?select=key,value"));
+  const cfg = ms?.find(x => x.key === "media_video")?.value, cache = ms?.find(x => x.key === "media_latest_video")?.value;
+  if (!cfg) out("WARN", "media", "Media page migration (22) not deployed yet", "Merge the Media pull request into main");
+  else {
+    out("PASS", "media", `featured video mode: ${cfg.mode}${cfg.fallback_video_id ? `, fallback ${cfg.fallback_video_id}` : ", no fallback video set"}`);
+    cache?.video_id ? out("PASS", "media", `latest full-length video found: "${cache.title}" (checked ${cache.checked_at ?? "—"})`)
+      : out("WARN", "media", "no video found yet (the first Media page visit triggers the check)", cache?.last_error ? `Last error: ${cache.last_error}` : "Open the Media page once");
+  }
+}
+
 // ---------- Edge Functions ----------
 const FN =["join-waitlist","submit-startup-application","submit-investor-interest","submit-partner-inquiry","submit-contact","join-vip-list",
             "create-checkout","presenter-checkout","resend-tickets","stripe-webhook","send-emails","admin-invite-staff",
-            "vip-checkout","vip-portal","delete-account"];
+            "vip-checkout","vip-portal","delete-account","latest-video"];
 const origin = SITE.replace(/\/$/, "");
 let corsOk = 0;
 for (const f of FN) {
   const r = await fetch(`${SUPA}/functions/v1/${f}`, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } });
   if (r.status === 404) {
-    out(["vip-checkout", "vip-portal", "delete-account"].includes(f) ? "WARN" : "FAIL", "functions", `${f} is not deployed`,
+    out(["vip-checkout", "vip-portal", "delete-account", "latest-video"].includes(f) ? "WARN" : "FAIL", "functions", `${f} is not deployed`,
         "Merge to main (GitHub integration deploys functions listed in config.toml)");
     continue;
   }
