@@ -57,16 +57,22 @@
     </div>
     <div id="join-box">
       <p class="form-msg" id="join-status" role="status" aria-live="polite" hidden></p>
+      <div class="oauth" id="li-join" hidden>
+        <button class="btn btn--ghost" type="button" id="li-join-btn">Continue with LinkedIn</button>
+        <p class="form-note">Fills in your name, email and photo from LinkedIn. You'll still add your profile link and what you're looking for.</p>
+        <p class="or-divider">or join with email</p>
+      </div>
       <form class="form form--wide" id="join-form" novalidate>
         <p class="form-note">Fields marked <span class="req" aria-hidden="true">*</span> are required.</p>
         <div class="field"><label for="vj-name">Full name <span class="req" aria-hidden="true">*</span></label><input id="vj-name" name="full_name" autocomplete="name" required minlength="2" maxlength="120"></div>
         <div class="field" data-new-account><label for="vj-email">Email <span class="req" aria-hidden="true">*</span></label><input id="vj-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
         <div class="field" data-new-account><label for="vj-pass">Password <span class="req" aria-hidden="true">*</span> <span class="hint">(at least 10 characters)</span></label><input id="vj-pass" name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200"></div>
         <div class="field"><label for="vj-li">Your LinkedIn profile <span class="req" aria-hidden="true">*</span></label><input id="vj-li" name="linkedin_url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="url" required placeholder="https://www.linkedin.com/in/your-name" maxlength="300"></div>
+        <div class="field"><label for="vj-headline">Professional headline <span class="hint">(optional, up to 160 characters: paste it from the top of your LinkedIn profile)</span></label><input id="vj-headline" name="headline" maxlength="160" autocomplete="organization-title" placeholder="For example: Founder, AI health startup"></div>
         <fieldset data-min="1" id="vj-seeking"><legend>I'm looking for <span class="req" aria-hidden="true">*</span></legend><div class="tags-slot" data-kind="seeking"></div></fieldset>
         <fieldset data-min="1" id="vj-offering"><legend>I can help with <span class="req" aria-hidden="true">*</span></legend><div class="tags-slot" data-kind="offering"></div></fieldset>
         <div class="field"><label for="vj-note">Anything else members should know? <span class="hint">(optional, up to 280 characters)</span></label><textarea id="vj-note" name="note" maxlength="280" rows="2"></textarea></div>
-        <label class="check"><input type="checkbox" name="consent" required> Show my name, LinkedIn link and networking preferences to other VIP members. You can turn this off anytime. <span class="req" aria-hidden="true">*</span></label>
+        <label class="check"><input type="checkbox" name="consent" required> Show my name, headline, LinkedIn link, LinkedIn photo (if I connect LinkedIn) and networking preferences to other VIP members. You can turn this off anytime. <span class="req" aria-hidden="true">*</span></label>
         <p class="form-note">By joining you agree to the <a href="membership-terms.html">VIP Membership Terms</a> and <a href="community-guidelines.html">Community Guidelines</a>.</p>
         <button class="btn btn--primary" type="submit">Join the Beyond Network</button>
         <p class="form-msg" role="status" aria-live="polite" hidden></p>

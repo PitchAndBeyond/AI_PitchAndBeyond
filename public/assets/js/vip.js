@@ -2,8 +2,10 @@
 // New visitors: Supabase Auth sign-up (email verification) with the networking answers stored on the account; the
 // membership is created when they first open their dashboard after verifying (vip_join, validated in the database).
 // Signed-in users: no email/password; name and LinkedIn are prefilled from their account; vip_join right away.
+// "Continue with LinkedIn" (when switched on in Supabase): LinkedIn signs the visitor in (Supabase links it to an existing
+// account with the same verified email instead of creating a second one), then they finish the same short form.
 import { getClient, isConfigured } from "./supabase.js";
-import { checkedValues, fillOfferText, loadCategories, tagPicker, validLinkedIn } from "./vip-common.js";
+import { checkedValues, continueWithLinkedIn, fillOfferText, linkedinEnabled, linkedinErrorText, linkedinReturnError, loadCategories, tagPicker, validLinkedIn } from "./vip-common.js";
 
 const form = document.getElementById("join-form");
 const status = document.getElementById("join-status");
@@ -19,7 +21,18 @@ if (isConfigured()) {
   c = await getClient();
   session = (await c.auth.getSession()).data.session;
 }
+const returnErr = linkedinReturnError();
+if (returnErr) say(status, "error", returnErr);
+if (c && !session && await linkedinEnabled()) {
+  document.getElementById("li-join").hidden = false;
+  document.getElementById("li-join-btn").addEventListener("click", async e => {
+    e.currentTarget.disabled = true;
+    try { await continueWithLinkedIn(c, "vip.html"); }
+    catch (err) { e.currentTarget.disabled = false; say(status, "error", linkedinErrorText(err)); }
+  });
+}
 if (session) {
+  const viaLinkedIn = (session.user.identities || []).some(i => i.provider === "linkedin_oidc") || session.user.app_metadata?.provider === "linkedin_oidc";
   form.querySelectorAll("[data-new-account]").forEach(el => { el.hidden = true; el.querySelector("input").required = false; });
   const { data: me } = await c.rpc("my_vip");
   if (me?.profile) {
@@ -30,7 +43,10 @@ if (session) {
   } else {
     if (me?.prefill?.full_name) form.full_name.value = me.prefill.full_name;
     if (me?.prefill?.linkedin_url) form.linkedin_url.value = me.prefill.linkedin_url;
-    say(status, "ok", "You're signed in, so you only need to add your networking preferences.");
+    if (!returnErr) say(status, "ok", viaLinkedIn
+      ? `Signed in with LinkedIn as ${session.user.email}. Add your LinkedIn profile link and what you're looking for to finish.`
+      : "You're signed in, so you only need to add your networking preferences.");
+    if (viaLinkedIn) document.getElementById("join").scrollIntoView();
   }
 }
 
@@ -54,11 +70,13 @@ form.addEventListener("submit", async e => {
   const btn = form.querySelector("button[type=submit]"); const label = btn.textContent;
   btn.disabled = true; btn.textContent = "Joining…";
   const answers = { full_name: form.full_name.value.trim(), linkedin_url: form.linkedin_url.value.trim(),
-    seeking: checkedValues(form, "seeking"), offering: checkedValues(form, "offering"), note: form.note.value.trim(), consent: true };
+    seeking: checkedValues(form, "seeking"), offering: checkedValues(form, "offering"), note: form.note.value.trim(),
+    headline: form.headline.value.trim(), consent: true };
   try {
     if (session) {
       const { error } = await c.rpc("vip_join", { p_full_name: answers.full_name, p_linkedin: answers.linkedin_url,
-        p_seeking: answers.seeking, p_offering: answers.offering, p_note: answers.note || null, p_consent: true });
+        p_seeking: answers.seeking, p_offering: answers.offering, p_note: answers.note || null, p_consent: true,
+        p_headline: answers.headline || null });
       if (error) throw error;
       location.href = "dashboard.html?welcome=1";
       return;

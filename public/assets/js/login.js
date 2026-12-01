@@ -1,7 +1,9 @@
-// Sign-in with Supabase Auth (email + password), then MFA (TOTP) for admins.
+// Sign-in with Supabase Auth (email + password, or "Continue with LinkedIn" when that provider is on), then MFA (TOTP)
+// for admins. LinkedIn sign-in only proves who the person is (aal1): admins still need their authenticator code.
 // The database requires an MFA-verified session (aal2) for every admin permission, so this page only
 // makes that step convenient; skipping it in the browser gains nothing.
 import { getClient } from "./supabase.js";
+import { continueWithLinkedIn, linkedinEnabled, linkedinErrorText, linkedinReturnError } from "./vip-common.js";
 
 // Read before the Supabase client starts: it consumes the reset-link tokens from the URL hash.
 // Invitation links (door staff, new admins) land here too: they also need to choose a password first.
@@ -11,8 +13,12 @@ const FORMS = ["signin-form", "enroll-form", "verify-form", "forgot-form", "reco
 const status = $("login-status");
 
 // Only same-site relative .html paths are allowed as a redirect target.
-const nextParam = new URLSearchParams(location.search).get("next") || "";
-const SAFE_NEXT = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.html(\?e=[a-z0-9-]{1,120})?$/.test(nextParam) ? nextParam : "";
+// LinkedIn returns to the fixed login.html address, so "next" waits in sessionStorage during that round trip.
+const NEXT_RE = /^[a-z0-9-]+(\/[a-z0-9-]+)*\.html(\?e=[a-z0-9-]{1,120})?$/;
+let storedNext = "";
+try { storedNext = sessionStorage.getItem("aipb_next") || ""; sessionStorage.removeItem("aipb_next"); } catch {}
+const nextParam = new URLSearchParams(location.search).get("next") || storedNext;
+const SAFE_NEXT = NEXT_RE.test(nextParam) ? nextParam : "";
 let NEXT = SAFE_NEXT || "admin/index.html";
 
 function show(id){
@@ -71,6 +77,18 @@ if (!c) {
     const { error } = await c.auth.mfa.challengeAndVerify({ factorId, code });
     if (error) { say(form, "error", "That code didn't work. Check the time on your phone and try the newest code."); return; }
     location.href = NEXT;
+  }
+
+  const liErr = linkedinReturnError();
+  if (liErr) say("signin-form", "error", liErr);
+  if (await linkedinEnabled()) {
+    $("li-login").hidden = false;
+    $("li-login-btn").addEventListener("click", async e => {
+      e.currentTarget.disabled = true;
+      try { if (SAFE_NEXT) sessionStorage.setItem("aipb_next", SAFE_NEXT); } catch {}
+      try { await continueWithLinkedIn(c, "login.html"); }
+      catch (err) { e.currentTarget.disabled = false; say("signin-form", "error", linkedinErrorText(err)); }
+    });
   }
 
   c.auth.onAuthStateChange(event => { if (event === "PASSWORD_RECOVERY") show("recovery-form"); });

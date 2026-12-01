@@ -38,10 +38,12 @@
           <h2 id="prefs-h" class="dash-h">Networking profile</h2>
           <form class="form form--wide" id="prefs-form" novalidate>
             <div class="field"><label for="pf-name">Full name</label><input id="pf-name" name="full_name" required minlength="2" maxlength="120"></div>
+            <div class="field"><label for="pf-headline">Professional headline <span class="hint">(optional, up to 160 characters: paste it from the top of your LinkedIn profile)</span></label><input id="pf-headline" name="headline" maxlength="160" autocomplete="organization-title"></div>
             <div class="field"><label for="pf-li">LinkedIn profile</label><input id="pf-li" name="linkedin_url" type="text" inputmode="url" autocapitalize="none" spellcheck="false" required maxlength="300"></div>
             <fieldset data-min="1"><legend>I'm looking for</legend><div class="tags-slot" data-kind="seeking"></div></fieldset>
             <fieldset data-min="1"><legend>I can help with</legend><div class="tags-slot" data-kind="offering"></div></fieldset>
             <div class="field"><label for="pf-note">Anything else <span class="hint">(optional, up to 280 characters)</span></label><textarea id="pf-note" name="note" maxlength="280" rows="2"></textarea></div>
+            <label class="check" id="pf-photo-row" hidden><input type="checkbox" name="show_photo"> Show my LinkedIn photo on my profile (otherwise members see your initials).</label>
             <label class="check"><input type="checkbox" name="consent"> Show my profile to other VIP members in the Beyond Network. (Turning this off hides you, and you won't be able to browse the network.)</label>
             <label class="check"><input type="checkbox" name="email_reminders"> Email me membership reminders (for example before the complimentary period ends).</label>
             <button class="btn btn--primary" type="submit">Save networking profile</button>
@@ -57,6 +59,12 @@
         <section aria-labelledby="acct-h">
           <h2 id="acct-h" class="dash-h">Account settings</h2>
           <p class="muted" id="acct-email"></p>
+          <div class="linkedin-box" id="li-box" hidden>
+            <h3 class="dash-h">LinkedIn</h3>
+            <p class="muted" id="li-state"></p>
+            <div class="actions"><button class="btn btn--ghost" type="button" id="li-connect" hidden>Connect LinkedIn</button><button class="btn btn--ghost" type="button" id="li-disconnect" hidden>Disconnect LinkedIn</button></div>
+            <p class="form-msg" id="li-msg" role="status" aria-live="polite" hidden></p>
+          </div>
           <form class="form" id="pw-form" novalidate>
             <div class="field"><label for="pw-new">New password <span class="hint">(at least 10 characters)</span></label><input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></div>
             <button class="btn btn--ghost" type="submit">Change password</button>

@@ -17,7 +17,7 @@ async function loadMembers(){
       <td>${m.listed ? "Yes" : m.hidden_by_admin ? "Hidden by admin" : m.directory_consent ? "No" : "Consent off"}</td><td>${esc(when(m.joined_at))}</td>
       <td><button class="btn btn--ghost btn--small" data-suspend="${esc(m.user_id)}" data-on="${m.access === "suspended" ? "0" : "1"}">${m.access === "suspended" ? "Restore access" : "Suspend"}<span class="sr-only"> ${esc(m.full_name || m.email)}</span></button>
           <button class="btn btn--ghost btn--small" data-hide="${esc(m.user_id)}" data-on="${m.hidden_by_admin ? "0" : "1"}">${m.hidden_by_admin ? "Show profile" : "Hide profile"}<span class="sr-only"> ${esc(m.full_name || m.email)}</span></button></td>
-      <td><details><summary>View</summary><dl><dt>LinkedIn</dt><dd>${m.linkedin_url ? `<a href="${esc(m.linkedin_url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(m.linkedin_url)}</a>` : ""}</dd>
+      <td><details><summary>View</summary><dl>${m.headline ? `<dt>Headline</dt><dd>${esc(m.headline)}</dd>` : ""}<dt>LinkedIn${m.linkedin_connected ? " (account connected)" : ""}</dt><dd>${m.linkedin_url ? `<a href="${esc(m.linkedin_url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(m.linkedin_url)}</a>` : ""}</dd>
         <dt>Looking for</dt><dd>${esc((m.seeking || []).join(", "))}</dd><dt>Can help with</dt><dd>${esc((m.offering || []).join(", "))}</dd>
         ${m.note ? `<dt>Note</dt><dd>${esc(m.note)}</dd>` : ""}<dt>Subscription</dt><dd>${esc(m.subscription_status || "none")}${m.current_period_end ? ` · until ${esc(when(m.current_period_end))}` : ""}</dd></dl></details></td></tr>`).join("")}</tbody></table>`
     : `<p class="admin-empty">No members match.</p>`;
@@ -58,8 +58,8 @@ if (c) {
   $("m-q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(loadMembers, 300); });
   $("m-access").addEventListener("change", loadMembers);
   $("m-csv").addEventListener("click", () => downloadCsv(`vip-members-${new Date().toISOString().slice(0, 10)}.csv`,
-    ["Name", "Email", "LinkedIn", "Membership", "Listed in directory", "Joined", "Looking for", "Can help with", "Subscription"],
-    members.map(m => [m.full_name, m.email, m.linkedin_url, ACCESS[m.access] || m.access, m.listed ? "Yes" : "No", when(m.joined_at),
+    ["Name", "Headline", "Email", "LinkedIn", "LinkedIn connected", "Membership", "Listed in directory", "Joined", "Looking for", "Can help with", "Subscription"],
+    members.map(m => [m.full_name, m.headline || "", m.email, m.linkedin_url, m.linkedin_connected ? "Yes" : "No", ACCESS[m.access] || m.access, m.listed ? "Yes" : "No", when(m.joined_at),
       (m.seeking || []).join("; "), (m.offering || []).join("; "), m.subscription_status || ""])));
   $("m-table").addEventListener("click", async e => {
     const b = e.target.closest("button[data-suspend],button[data-hide]"); if (!b) return;

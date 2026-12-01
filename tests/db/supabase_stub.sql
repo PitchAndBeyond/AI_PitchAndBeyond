@@ -17,6 +17,12 @@ create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim', true), ''),
                   nullif(current_setting('request.jwt.claims', true), ''))::jsonb $$;
 grant execute on function auth.jwt() to anon, authenticated;
+-- Supabase Auth's linked sign-in identities (one row per provider; written only by Supabase Auth).
+create table auth.identities (id uuid primary key default gen_random_uuid(), provider_id text not null,
+  user_id uuid not null references auth.users(id) on delete cascade, identity_data jsonb not null, provider text not null,
+  email text generated always as (lower(identity_data->>'email')) stored,
+  last_sign_in_at timestamptz, created_at timestamptz default now(), updated_at timestamptz default now(),
+  unique (provider_id, provider));
 -- Supabase Storage (only what migrations touch): buckets + objects with RLS, as in a Supabase project.
 create schema storage;
 create table storage.buckets (id text primary key, name text not null, public boolean default false,

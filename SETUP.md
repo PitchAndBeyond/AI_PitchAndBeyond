@@ -273,6 +273,91 @@ Only name, initials, personal LinkedIn link, "looking for" and "can help with" t
 other active members with a visible profile. Never email, billing or account details. Members can hide their
 profile anytime (they then can't browse either), and delete their account from the dashboard.
 
+## 8. "Continue with LinkedIn" (optional)
+
+Members can join and sign in with LinkedIn instead of a password, and connect LinkedIn to an existing account.
+It uses Supabase Auth's **LinkedIn (OIDC)** provider ("Sign In with LinkedIn using OpenID Connect"). The site checks
+Supabase's public Auth settings and **hides every LinkedIn button until the provider is on**, so nothing breaks
+before you set it up.
+
+### 8.1 What LinkedIn shares, and what it doesn't
+- Scopes `openid profile email`: name, email, whether the email is verified, and profile photo. Supabase stores
+  this on the account (`auth.identities`) and refreshes it at every LinkedIn sign-in.
+- **Not shared:** the headline and the public profile link. They aren't part of Sign In with LinkedIn. The Profile
+  API permissions that include the headline (`r_basicprofile` and similar) aren't available to ordinary
+  self-serve apps; they belong to LinkedIn's partner programs. So:
+  - the **professional headline** is a short optional field (160 characters) that members paste from LinkedIn;
+  - the **LinkedIn profile link** stays required.
+- No scraping, no paid profile services, no posting to LinkedIn, no connections data.
+- The photo is shown only from LinkedIn's image host (`media.licdn.com`), only while LinkedIn is connected and the
+  member leaves "Show my LinkedIn photo" on. LinkedIn photo links can expire; cards then fall back to initials until
+  the member next signs in with LinkedIn.
+
+### 8.2 Create the LinkedIn Developer app (about 10 minutes)
+LinkedIn requires every app to belong to a **LinkedIn Company Page**. If AI Pitch & Beyond doesn't have one yet,
+create it first (LinkedIn → *For Business* → *Create a Company Page*). You must be an admin of that page.
+
+1. Go to <https://www.linkedin.com/developers/apps> and sign in with your own LinkedIn account → **Create app**.
+2. Fill in:
+   - **App name:** `AI Pitch & Beyond`
+   - **LinkedIn Page:** your AI Pitch & Beyond Company Page
+   - **Privacy policy URL:** `https://ai-pitchandbeyond.pages.dev/privacy.html`
+   - **App logo:** a square logo (for example a PNG export of `public/favicon.svg`)
+   - Tick the legal agreement → **Create app**.
+3. **Settings** tab → **Verify** next to the Company Page → **Generate URL**. Open that link as the page admin and
+   approve it. The app shows *Verified*.
+4. **Products** tab → **Sign In with LinkedIn using OpenID Connect** → **Request access** → accept the terms. It's
+   self-serve and usually approved immediately (it then shows under *Added products*).
+5. **Auth** tab:
+   - **Authorized redirect URLs for your app** → ✏️ → **Add redirect URL** →
+     `https://dattdlihrzfntmuqtjgx.supabase.co/auth/v1/callback` → **Update**.
+     (Exactly this: it's Supabase's callback, not a page on the website.)
+   - Under **OAuth 2.0 scopes** you should see `openid`, `profile` and `email`.
+   - Copy the **Client ID** and the **Primary Client Secret** (click the eye icon). Paste them straight into Supabase
+     in the next step. **Don't put them in any file, chat or email.** The secret is used only by Supabase Auth, so
+     it goes in the Auth provider settings below, not in Edge Function Secrets (no function uses it).
+
+### 8.3 Turn on the provider in Supabase
+1. Supabase → your project → **Authentication → Sign In / Providers** → **LinkedIn (OIDC)** (not the old
+   "LinkedIn" entry, if both are listed).
+2. Turn on **Enable Sign in with LinkedIn**, paste the **Client ID** and **Client Secret**. The **Callback URL**
+   shown there must be `https://dattdlihrzfntmuqtjgx.supabase.co/auth/v1/callback` (the one you added in 8.2 step 5).
+   Click **Save**.
+3. **Authentication → URL Configuration → Redirect URLs**: make sure these four are listed (add any missing):
+   `https://ai-pitchandbeyond.pages.dev/vip.html`, `https://ai-pitchandbeyond.pages.dev/login.html`,
+   `https://ai-pitchandbeyond.pages.dev/login`, `https://ai-pitchandbeyond.pages.dev/dashboard.html`.
+4. **Allow manual linking** (needed for "Connect LinkedIn" on the dashboard): in **Authentication → Sign In /
+   Providers** (on some dashboards under *Auth settings* or *Advanced*), turn on **Allow manual linking** → **Save**.
+   Without it the dashboard says "Connecting LinkedIn to an existing account isn't switched on yet".
+5. Keep **Confirm email** and **TOTP MFA** as they are. Signing in with LinkedIn never skips an admin's authenticator code.
+
+### 8.4 How accounts are kept single (no duplicates)
+- **Same email:** if someone already has an account and uses "Continue with LinkedIn" with the same, verified email,
+  Supabase adds LinkedIn to that existing account (automatic identity linking). No second account.
+- **Different email:** members connect LinkedIn from **My account → LinkedIn → Connect LinkedIn** while signed in.
+  This attaches LinkedIn to the account they're signed in to. The sign-in page tells them to do this.
+- One LinkedIn account can belong to only one account here. If it's already used, the member sees a clear message.
+- Disconnecting is possible when the account has another sign-in method (email + password). A LinkedIn-only account
+  can't remove its only sign-in method.
+- Membership, profile, tickets and subscription belong to the account, so linking or unlinking LinkedIn never
+  changes them.
+
+### 8.5 Test it by hand (needs the steps above; can't be tested locally)
+Use your own LinkedIn account and a separate test email.
+1. **New member:** in a private window open `/vip.html` → **Continue with LinkedIn** → approve. You return to the
+   VIP page, signed in, with your name filled in and no email/password fields. Add your profile link, a headline
+   and preferences → join. *Check:* the dashboard's LinkedIn section says *Connected*, and **Authentication → Users**
+   shows one user with provider LinkedIn.
+2. **Directory:** with a second (test) member, open `/network.html`. *Check:* your card shows the photo and the
+   headline under your name; searching a word from the headline finds you.
+3. **Existing member:** sign in with email + password → **My account → Connect LinkedIn** → approve. *Check:* back on
+   the dashboard it says *Connected*, and Authentication → Users still shows **one** user for that email (two
+   providers).
+4. **Sign in again:** sign out → `/login.html` → **Continue with LinkedIn**. *Check:* you land on your dashboard
+   (admins: the authenticator code is asked for).
+Then run `node scripts/check-production.mjs`: "LinkedIn (OpenID Connect) sign-in enabled" shows PASS.
+If a step fails, **Authentication → Logs** in Supabase shows the reason (usually a redirect URL that isn't listed).
+
 ## 9. Event dates, times and venues (publishing logistics)
 
 Event pages show only what's confirmed: title, theme, month and city, description, "What to Expect", ticket prices and
