@@ -17,27 +17,28 @@ Run `node scripts/check-production.mjs` at any time to re-check this list (read-
 
 | | Item | How it was verified |
 |---|---|---|
-| ✅ Done | Supabase project, GitHub integration, migrations 01–14, initial business data (21 events, 132 agenda items, prices, settings) | Read live with the public key |
+| ✅ Done | Supabase project, GitHub integration, migrations 01–16, initial business data (21 events, 132 agenda items, prices, settings) | Read live with the public key |
 | ✅ Done | Row Level Security: 15 private tables return nothing to visitors; tickets and private functions refused | Read live with the public key |
-| ✅ Done | All 12 Edge Functions deployed; public ones accept calls without a login; `admin-invite-staff` requires sign-in | Live requests (a bot-trap request that stores nothing) |
+| ✅ Done | All 15 Edge Functions deployed; public ones accept calls without a login; `admin-invite-staff` requires sign-in | Live requests (a bot-trap request that stores nothing) |
 | ✅ Done | Cloudflare Pages site with security headers (CSP, HSTS, frame/sniff protection, no-referrer ticket page) | Live response headers |
-| ✅ Done in the repository | Website connected to the project (URL + publishable key), canonical/sitemap on the pages.dev address, supabase-js served from the site itself | Real browser on the live origin against the live database (`tests/browser/production.test.mjs`): events, prices, agenda and social links load from Supabase. **Goes live when the pull request is merged.** |
+| ✅ Done | Website connected to the project (URL + publishable key), canonical/sitemap on the pages.dev address, supabase-js served from the site itself | Live site serves the connected config and the vendored library |
 | ✅ Done | Event registration in waitlist mode; payments code test-mode only | Live data: every event `waitlist`; live keys are refused in code |
 | ❌ To do | `ALLOWED_ORIGINS` secret not set: **every form fails in the browser** (blocked by CORS) | Live CORS check + real browser |
 | ❌ To do | `EMAIL_CRON_SECRET` not set (and Resend not configured): no emails can be sent | Live check |
 | ✅ OK | Public sign-ups enabled (needed for VIP registration) | Live Auth settings |
-| ⏳ Waiting for merge | VIP Club + Beyond Network (migrations 15–16, `vip-checkout`, `vip-portal`, `delete-account`) | Built and tested locally; not in production until the VIP pull request is merged |
+| ✅ Done | VIP Club + Beyond Network (migrations 15–16, `vip-checkout`, `vip-portal`, `delete-account`) | Live: 26 networking categories, offer "complimentary until 2027-06-01, then $5.00/month", directory refused to visitors |
+| ⏳ Waiting for merge | LinkedIn sign-in + headline + LinkedIn photo (migration 17, CSP for `media.licdn.com`) | Built and tested locally; not in production until the LinkedIn pull request is merged |
+| ⚠️ Not configured | "Continue with LinkedIn" provider (`linkedin_oidc` is off) | Live Auth settings. Optional: the button stays hidden until you finish SETUP.md §8. **Not tested against real LinkedIn yet** |
 | ❓ Not verifiable from outside | Auth Site URL / Redirect URLs, MFA (TOTP) setting, first super admin, Stripe and Resend secrets, Stripe Customer Portal, scheduled jobs | Only visible in your dashboards |
 
 The checklist **"What's left for you"** at the end of this section is the short version of the steps below.
 
 ### What's left for you (in order)
 
-1. **Merge the pull requests, in order** (github.com → Pull requests → open the PR → *Merge pull request* → *Confirm merge*):
-   first **#2** (connects the website), then the **VIP Club** pull request (adds migrations 15–16 and three functions;
-   the GitHub integration applies them; existing data is kept).
-   Cloudflare redeploys the website from `main` automatically (1–2 minutes). No database changes are in it.
-   *Check:* `https://ai-pitchandbeyond.pages.dev/login.html` shows the sign-in form (not "isn't connected yet").
+1. **Merge the LinkedIn pull request** (github.com → Pull requests → open it → *Merge pull request* → *Confirm merge*).
+   #2 and the VIP Club pull request are already merged. It adds migration 17 (headline and LinkedIn photo; existing
+   members and data are kept) and website changes; the GitHub integration and Cloudflare deploy them (1–2 minutes).
+   *Check:* `node scripts/check-production.mjs` shows PASS for "headline column deployed" and "CSP allows LinkedIn profile photos".
 2. **Edge Function secrets** — Supabase → **Edge Functions → Secrets → Add new secret** (one per row):
 
    | Name | Value |
@@ -50,9 +51,11 @@ The checklist **"What's left for you"** at the end of this section is the short 
    Table Editor → `contact_messages` if you like), or `node scripts/check-production.mjs` shows no FAIL for CORS.
 3. **Auth settings** — Supabase → **Authentication → URL Configuration**:
    - **Site URL:** `https://ai-pitchandbeyond.pages.dev`
-   - **Redirect URLs → Add URL:** `https://ai-pitchandbeyond.pages.dev/login.html` and `https://ai-pitchandbeyond.pages.dev/login`
+   - **Redirect URLs → Add URL** (one at a time): `https://ai-pitchandbeyond.pages.dev/login.html`,
+     `https://ai-pitchandbeyond.pages.dev/login`, `https://ai-pitchandbeyond.pages.dev/dashboard.html` (VIP
+     email-verification links and "Connect LinkedIn" land here) and `https://ai-pitchandbeyond.pages.dev/vip.html`
+     ("Continue with LinkedIn" on the VIP page lands here).
 
-   and also `https://ai-pitchandbeyond.pages.dev/dashboard.html` (where VIP email-verification links land).
    Then **Authentication → Sign In / Providers → Email**: keep **on** *Allow new users to sign up* (VIP registration
    needs it; new accounts get no access until they join) and **on** *Confirm email*; and
    **Authentication → Multi-Factor** (or *MFA*): **TOTP / Authenticator app** enabled.
@@ -77,6 +80,11 @@ The checklist **"What's left for you"** at the end of this section is the short 
    `STRIPE_WEBHOOK_SECRET`. Select the **ten** events listed in SETUP.md §6.3 (tickets + VIP subscriptions), and turn on
    the **Customer portal** (SETUP.md §7). *Check:* after a test subscription from the dashboard (card `4242 4242 4242 4242`),
    the endpoint's deliveries show `200` and the dashboard shows your subscription.
+7. **"Continue with LinkedIn" (optional)**: follow SETUP.md §8 (LinkedIn Developer app, then Supabase → LinkedIn
+   (OIDC) provider and *manual linking*). Until then the site simply doesn't show the LinkedIn buttons; the headline
+   field and everything else work without it.
+   *Check:* `node scripts/check-production.mjs` shows PASS for "LinkedIn (OpenID Connect) sign-in enabled", then do
+   the four hand tests in SETUP.md §8.5.
 
 ---
 

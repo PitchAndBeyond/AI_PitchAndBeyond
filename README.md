@@ -11,10 +11,11 @@ The site is in **waitlist mode**; payments are **test mode only**.
 
 | | What | Means |
 |---|---|---|
-| ✅ **Verified in production** (read-only) | Database data and Row Level Security as seen by visitors; all 12 Edge Functions deployed; Cloudflare security headers; pages loading events, prices, agenda and settings from the live database (real browser on the live origin, with this repository's files) | Checked with `scripts/test-production.sh` (see "Testing") |
+| ✅ **Verified in production** (read-only) | Database data and Row Level Security as seen by visitors; all 15 Edge Functions deployed; VIP Club migrations and settings; Cloudflare security headers; pages loading events, prices, agenda and settings from the live database (real browser on the live origin, with this repository's files) | Checked with `scripts/test-production.sh` (see "Testing") |
 | ✅ **Built and tested locally only** | Form submissions, admin dashboard + MFA sign-in, emails, ticket checkout (Stripe test mode), webhook, tickets + QR, check-in, door staff, complimentary tickets, presenter payments | Code exists and automated tests pass with simulated services. **Not yet exercised in production**: needs the remaining setup below |
 | ❌ **Blocking, needs you** | `ALLOWED_ORIGINS` and `EMAIL_CRON_SECRET` secrets, Auth URLs/sign-ups, first super admin, Resend (needs your own domain), Stripe test keys | Exact steps: **DEPLOYMENT.md → "What's left for you"** |
-| ✅ **Built and tested locally (VIP)** | VIP Club + Beyond Network: one-minute registration, email verification, personal dashboard, private member directory with search/filters/suggestions, complimentary period until June 1, 2027 then $5/month (Stripe test mode, Checkout + Customer Portal), membership emails, admin VIP tools, account deletion | **Not yet in production**: merge the pull request, then the setup in DEPLOYMENT.md → "What's left for you" |
+| ✅ **Deployed, partly verified (VIP)** | VIP Club + Beyond Network: one-minute registration, email verification, personal dashboard, private member directory with search/filters/suggestions, complimentary period until June 1, 2027 then $5/month (Stripe test mode, Checkout + Customer Portal), membership emails, admin VIP tools, account deletion | Database part verified live (read-only). Sign-up, subscriptions and emails **not yet exercised in production**: needs the setup in DEPLOYMENT.md → "What's left for you" |
+| ✅ **Built and tested locally (LinkedIn)** | Optional "Continue with LinkedIn" (Supabase Auth, LinkedIn OpenID Connect), connect/disconnect LinkedIn on an existing account, professional headline (searchable, under the name), LinkedIn photo with initials fallback | **Not in production** until the LinkedIn pull request is merged. **LinkedIn sign-in is not operational** until the LinkedIn app and Supabase provider are configured (SETUP.md §8) and hand-tested |
 | ❌ **Not built** | Live payments, multi-city admin, editing page text from the admin, internal messaging (by design: members connect on LinkedIn) | See "Later stages" |
 
 ## What admins can change without touching GitHub
@@ -189,6 +190,16 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Membership emails: welcome, 30/7/1-day reminders, subscription confirmed, expired, cancellation, payment failed | Completed, tested (templates + queueing) — **requires Resend** |
 | Admin VIP tools: members, suspend/restore, hide profiles, categories (incl. matching), offer + price, growth, collected revenue, CSV, VIP-only events | Completed, tested (DB + browser) |
 
+### LinkedIn sign-in + richer profiles ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| "Continue with LinkedIn" on the VIP page and sign-in page (Supabase `linkedin_oidc`), hidden until the provider is on; name prefilled; email from LinkedIn | Completed, tested (browser, stand-in client) — **requires the LinkedIn app + Supabase provider (SETUP.md §8); not tested against real LinkedIn** |
+| No duplicate accounts: same verified email links automatically (Supabase); dashboard "Connect LinkedIn" links to the signed-in account; disconnect only with another sign-in method | Completed, tested (DB rules + browser) — Supabase's linking itself **requires the deployed project** |
+| Headline import investigated: not available (not in OpenID Connect claims; Profile API headline permissions are partner-only). Optional 160-character headline field instead (migration 17) | Completed, tested (DB + browser) |
+| Headline under the name in directory cards and suggestions; searchable (directory + admin) | Completed, tested (DB + browser) |
+| LinkedIn photo instead of initials when connected and allowed (read live from the LinkedIn identity, `media.licdn.com` only, member can turn it off); initials fallback when missing/expired | Completed, tested (DB + browser incl. CSP) |
+| Mandatory LinkedIn profile link, preferences and support categories unchanged; existing members/accounts unchanged | Completed, tested (DB) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -198,9 +209,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (15 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (16 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (39 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (403) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club (56) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (403) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn (106) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 
