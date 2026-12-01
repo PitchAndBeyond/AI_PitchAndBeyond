@@ -1,6 +1,7 @@
 // Data access. Reads published events via RLS-protected views; falls back to static data in preview mode.
 import { getClient, isConfigured } from "./supabase.js";
 import { FALLBACK_AGENDA, FALLBACK_EVENTS, SITE } from "../../config/site.config.js";
+import { isRealEmail } from "./util.js";
 
 export async function listEvents(){
   if (!isConfigured()) return FALLBACK_EVENTS;
@@ -17,13 +18,13 @@ export async function nextEvent(){
 }
 // Social links: DB settings override config defaults.
 export async function getSettings(){
-  const base = { social:{...SITE.social}, contactEmail:SITE.contactEmail };
+  const base = { social:{...SITE.social}, contactEmail: isRealEmail(SITE.contactEmail) ? SITE.contactEmail : "" };
   if (!isConfigured()) return base;
   const c = await getClient();
   const { data } = await c.from("public_settings").select("key,value");
   for (const row of data || []) {
     if (row.key === "social" && row.value) Object.assign(base.social, row.value);
-    if (row.key === "contact_email" && row.value) base.contactEmail = row.value;
+    if (row.key === "contact_email" && isRealEmail(row.value)) base.contactEmail = row.value;   // empty/placeholder = hidden
   }
   return base;
 }

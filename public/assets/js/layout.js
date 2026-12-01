@@ -2,7 +2,7 @@
 import { SITE } from "../../config/site.config.js";
 import { getSession, getClient } from "./supabase.js";
 import { getSettings } from "./data.js";
-import { esc } from "./util.js";
+import { esc, isRealEmail } from "./util.js";
 
 const ROOT = document.documentElement.dataset.root || "";   // "../" for /admin pages
 const NAV = [
@@ -47,7 +47,9 @@ function footer(settings){
         <li><a href="${ROOT}vip.html">VIP Club</a></li><li><a href="${ROOT}media.html">Media</a></li>
         <li><a href="${ROOT}investors.html">Investors</a></li><li><a href="${ROOT}partners.html">Partners</a></li>
         <li><a href="${ROOT}about.html">About</a></li><li><a href="${ROOT}contact.html">Contact</a></li></ul></nav>
-      <div><h2>Contact</h2><ul><li><a href="mailto:${esc(settings.contactEmail)}">${esc(settings.contactEmail)}</a></li><li class="muted">Boston, Massachusetts</li></ul></div>
+      <div><h2>Contact</h2><ul>${isRealEmail(settings.contactEmail)
+        ? `<li><a href="mailto:${esc(settings.contactEmail)}">${esc(settings.contactEmail)}</a></li>`
+        : `<li><a href="${ROOT}contact.html">Contact form</a></li>`}<li class="muted">Boston, Massachusetts</li></ul></div>
     </div>
     <div class="legal">
       <a href="${ROOT}privacy.html">Privacy Policy</a><a href="${ROOT}terms.html">Terms of Service</a>
@@ -77,17 +79,20 @@ async function accountMenu(){
   }
 }
 
-// Any element with data-contact-email shows the configured contact address.
+// Elements with data-contact-email show the configured address, or link to the contact form while none is set.
+// Elements with data-contact-email-row (e.g. an "Email" line) stay hidden until a real address exists.
 function fillContactEmail(email){
+  const real = isRealEmail(email);
   document.querySelectorAll("[data-contact-email]").forEach(el => {
-    el.textContent = email;
-    if (el.tagName === "A") el.href = `mailto:${email}`;
+    el.textContent = real ? email : "our contact form";
+    if (el.tagName === "A") el.href = real ? `mailto:${email}` : `${ROOT}contact.html`;
   });
+  document.querySelectorAll("[data-contact-email-row]").forEach(el => { el.hidden = !real; });
 }
 
 export async function mountLayout(){
   document.body.insertAdjacentHTML("afterbegin", header());
-  const settings = await getSettings().catch(() => ({ social:SITE.social, contactEmail:SITE.contactEmail }));
+  const settings = await getSettings().catch(() => ({ social:SITE.social, contactEmail:"" }));
   document.body.insertAdjacentHTML("beforeend", footer(settings));
   fillContactEmail(settings.contactEmail);
   // Social buttons in page content (e.g. media.html) follow the same admin-editable settings as the footer.

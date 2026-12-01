@@ -222,6 +222,18 @@ async function open(path, state){
   await ctx.close();
 }
 
+// --- contact email configured in the database: shown everywhere; placeholders still ignored ---
+{
+  const { page, ctx } = await open("contact.html", { rows: { ...ROWS, public_settings: [{ key: "contact_email", value: "hello@aipitch-sample.org" }] } });
+  ok(await page.locator('.site-footer a[href="mailto:hello@aipitch-sample.org"]').count() === 1, "contact-email", "footer mailto");
+  ok(await page.locator("[data-contact-email-row]").isVisible(), "contact-email", "Email row should show");
+  ok(await page.locator("[data-contact-email]").first().textContent() === "hello@aipitch-sample.org", "contact-email", "address text");
+  await ctx.close();
+  const ph = await open("contact.html", { rows: { ...ROWS, public_settings: [{ key: "contact_email", value: "hello@example.com" }] } });
+  ok(await ph.page.locator('a[href^="mailto:"]').count() === 0, "contact-email", "placeholder address must stay hidden");
+  await ph.ctx.close();
+}
+
 // --- form success + server error paths ---
 {
   const { page, ctx, calls } = await open("contact.html", {});

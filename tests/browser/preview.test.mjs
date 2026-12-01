@@ -175,6 +175,27 @@ for (const [p, fill] of Object.entries(FORMS)) {
   await pg.close();
 }
 
+// Contact email: hidden until configured (preview has none) — no placeholder address anywhere, links go to the form.
+for (const p of ["index.html", "contact.html", "privacy.html", "refunds.html"]) {
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + p, { waitUntil: "networkidle" });
+  const text = await pg.locator("body").innerText();
+  ok(!/example\.com|@example/.test(text), p, "placeholder email visible");
+  ok(await pg.locator('a[href^="mailto:"]').count() === 0, p, "mailto link shown without a configured address");
+  ok(/Contact form/.test(await pg.locator(".site-footer").innerText()), p, "footer should link to the contact form");
+  if (p === "contact.html") ok(await pg.locator("[data-contact-email-row]").isHidden(), p, "Email row should be hidden");
+  if (p === "privacy.html") ok(await pg.locator("[data-contact-email]").first().getAttribute("href") === "contact.html", p, "privacy contact link");
+  await pg.close();
+}
+// Expected attendance reads "40+", never a bare "40".
+for (const p of ["index.html", "events.html", "event.html?e=2027-01-ai-beyond-the-hype"]) {
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + p, { waitUntil: "networkidle" });
+  const t = await pg.locator(".ticket").first().innerText();
+  ok(/40\+ expected attendees/.test(t) && !/40 expected/.test(t), p, `attendance wording: ${t.match(/\d+\+? expected attendees/)?.[0]}`);
+  await pg.close();
+}
+
 // Keyboard: first Tab reaches the skip link, and focus is visible.
 {
   const pg = await ctx.newPage();

@@ -1,4 +1,4 @@
-import { esc, money, eventWhen, monthLabel, STATUS_LABEL } from "./util.js";
+import { attendanceLabel, esc, money, eventWhen, monthLabel, STATUS_LABEL } from "./util.js";
 // Renders the ticket-stub card for one event. "Get your ticket" appears ONLY when the database says the
 // event is on sale (sales_state, computed server-side from registration status, capacity and sales window).
 // opts.buy: render the checkout button itself (event page); otherwise link to the event page.
@@ -14,7 +14,7 @@ export function ticketCard(ev, { h = 2, buy = false } = {}){
     ["Venue", ev.venue_name || "TBD"], ["City", ev.city_name]
   ];
   const stats = ev.event_type === "AI Pitch Night"
-    ? `<p class="muted m0">${esc(ev.startup_slots||"4–5")} startups · ${ev.expected_attendance||40}+ expected attendees · 3-hour experience</p>` : "";
+    ? `<p class="muted m0">${esc(ev.startup_slots||"4–5")} startups · ${esc(attendanceLabel(ev.expected_attendance ?? 40))} · 3-hour experience</p>` : "";
   const extra = `<a class="btn btn--ghost" href="pitch.html">Apply to pitch</a>
        <a class="btn btn--ghost" href="investors.html">${state === "on_sale" ? "Investor registration" : "Investor interest"}</a>`;
   let primary;
