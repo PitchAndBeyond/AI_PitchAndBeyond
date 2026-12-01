@@ -9,7 +9,7 @@ export function ticketCard(ev){
     ["Venue", ev.venue_name || "TBD"], ["City", ev.city_name]
   ];
   const stats = ev.event_type === "AI Pitch Night"
-    ? `<p class="muted" style="margin:0">${esc(ev.startup_slots||"4–5")} startups · ${ev.expected_attendance||40}+ expected attendees · 3-hour experience</p>` : "";
+    ? `<p class="muted m0">${esc(ev.startup_slots||"4–5")} startups · ${ev.expected_attendance||40}+ expected attendees · 3-hour experience</p>` : "";
   const ctas = open
     ? `<a class="btn btn--primary" href="event.html?e=${encodeURIComponent(ev.slug)}">Get your ticket</a>
        <a class="btn btn--ghost" href="pitch.html">Apply to pitch</a>
@@ -29,6 +29,6 @@ export function ticketCard(ev){
       <div class="actions">${ctas}</div>
     </div>
     <div class="ticket__stub">${priceBlock}
-      <p class="price-note" style="margin:0">${open ? "Tickets available now." : "Tickets go on sale once the date and venue are confirmed."}</p>
+      <p class="price-note m0">${open ? "Tickets available now." : "Tickets go on sale once the date and venue are confirmed."}</p>
     </div></article>`;
 }

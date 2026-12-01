@@ -39,7 +39,7 @@ function footer(settings){
   const year = new Date().getFullYear();
   return `<footer class="site-footer"><div class="wrap">
     <div class="footer-grid">
-      <div><p class="wordmark" style="margin-bottom:.75rem">AI Pitch <span class="amp">&amp;</span> Beyond</p>
+      <div><p class="wordmark footer-mark">AI Pitch <span class="amp">&amp;</span> Beyond</p>
         <p class="muted">${esc(SITE.tagline)}</p>
         <div class="social">${social}</div></div>
       <nav aria-label="Footer"><h2>Explore</h2><ul>
@@ -53,7 +53,7 @@ function footer(settings){
       <a href="${ROOT}privacy.html">Privacy Policy</a><a href="${ROOT}terms.html">Terms of Service</a>
       <a href="${ROOT}refunds.html">Refund Policy</a><a href="${ROOT}membership-terms.html">VIP Membership Terms</a>
       <a href="${ROOT}community-guidelines.html">Community Guidelines</a><a href="${ROOT}accessibility.html">Accessibility</a>
-      <span style="margin-left:auto">© ${year} ${esc(SITE.brand)}. All rights reserved.</span>
+      <span class="copyright">© ${year} ${esc(SITE.brand)}. All rights reserved.</span>
     </div></div></footer>`;
 }
 
