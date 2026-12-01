@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VIP Club — Admin — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/admin-vip.js"></script>
+</head>
+<body>
+<main id="main">
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>VIP Club</h1>
+    <nav class="admin-nav" aria-label="Admin sections"><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="vip.html" aria-current="page">VIP Club</a><a href="check-in.html">Check-in</a></nav>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <div class="tabs" role="tablist" aria-label="VIP sections">
+        <button role="tab" id="t-members" aria-controls="p-members" aria-selected="true">Members</button>
+        <button role="tab" id="t-cats" aria-controls="p-cats" aria-selected="false" tabindex="-1">Categories</button>
+        <button role="tab" id="t-offer" aria-controls="p-offer" aria-selected="false" tabindex="-1">Offer and price</button>
+        <button role="tab" id="t-stats" aria-controls="p-stats" aria-selected="false" tabindex="-1">Growth and revenue</button>
+      </div>
+
+      <section role="tabpanel" id="p-members" aria-labelledby="t-members">
+        <div class="admin-bar">
+          <div class="field"><label for="m-q">Search name or email</label><input id="m-q" type="search"></div>
+          <div class="field"><label for="m-access">Membership</label><select id="m-access">
+            <option value="">All</option><option value="complimentary">Complimentary</option><option value="active">Paid (active)</option>
+            <option value="canceling">Paid (cancelling)</option><option value="past_due">Payment problem</option><option value="expired">Expired</option>
+            <option value="suspended">Suspended</option><option value="unverified">Email not verified</option></select></div>
+          <button class="btn btn--ghost" type="button" id="m-csv">Export CSV</button>
+        </div>
+        <p class="muted" id="m-summary" aria-live="polite"></p>
+        <div class="table-wrap" id="m-table"></div>
+      </section>
+
+      <section role="tabpanel" id="p-cats" aria-labelledby="t-cats" hidden>
+        <p class="muted">Members choose from these tags. Turning a tag off hides it from forms and new choices; members who already chose it keep it until they edit their profile. "Matches" links a "looking for" tag to the support tags that satisfy it (used for suggested connections).</p>
+        <div class="split split--admin"><div><h2 class="admin-h">Looking for</h2><div class="table-wrap" id="c-seeking"></div></div>
+          <div><h2 class="admin-h">Can help with</h2><div class="table-wrap" id="c-offering"></div></div></div>
+        <h2 class="admin-h">Add or update a tag</h2>
+        <form class="form" id="cat-form" novalidate>
+          <div class="field"><label for="cf-kind">Type</label><select id="cf-kind" name="kind"><option value="seeking">Looking for</option><option value="offering">Can help with</option></select></div>
+          <div class="field"><label for="cf-key">Key <span class="hint">(lowercase letters, numbers, underscores; e.g. board_members)</span></label><input id="cf-key" name="key" required pattern="[a-z0-9_]{2,40}"></div>
+          <div class="field"><label for="cf-label">Label</label><input id="cf-label" name="label" required minlength="2" maxlength="60"></div>
+          <div class="field"><label for="cf-pos">Order</label><input id="cf-pos" name="position" type="number" value="100" min="0" max="9999"></div>
+          <div class="field"><label for="cf-matches">Matches <span class="hint">(for "Looking for": support keys, comma-separated)</span></label><input id="cf-matches" name="match_keys"></div>
+          <label class="check"><input type="checkbox" name="active" checked> Active</label>
+          <button class="btn btn--primary" type="submit">Save tag</button>
+          <p class="form-msg" role="status" aria-live="polite" hidden></p>
+        </form>
+      </section>
+
+      <section role="tabpanel" id="p-offer" aria-labelledby="t-offer" hidden>
+        <form class="form" id="offer-form" novalidate>
+          <div class="field"><label for="of-until">Complimentary until <span class="hint">(access ends at midnight Boston time at the start of this date)</span></label><input id="of-until" name="until" type="date" required></div>
+          <div class="field"><label for="of-price">Monthly price (USD)</label><input id="of-price" name="price" type="number" min="1" max="100" step="0.01" required></div>
+          <p class="muted">Changes apply to everyone immediately (it's one promotional period for all members) and to new subscriptions. Existing subscriptions keep their price in Stripe.</p>
+          <button class="btn btn--primary" type="submit">Save offer</button>
+          <p class="form-msg" role="status" aria-live="polite" hidden></p>
+        </form>
+      </section>
+
+      <section role="tabpanel" id="p-stats" aria-labelledby="t-stats" hidden>
+        <dl class="stats" id="s-counts"></dl>
+        <h2 class="admin-h">New members per month</h2>
+        <div class="table-wrap" id="s-growth"></div>
+        <h2 class="admin-h">Membership revenue (collected)</h2>
+        <p class="muted">From Stripe invoice records only: money actually received. Never projected.</p>
+        <dl class="stats" id="s-revenue"></dl>
+      </section>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

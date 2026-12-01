@@ -95,9 +95,9 @@ scripts/test-browser.sh
 
 | Suite | What it proves | What it can't prove |
 |---|---|---|
-| `tests/db/` (14 files + a production-style apply) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, optional capacity (no limit), waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
-| `tests/functions/` (34 tests) | Every Edge Function: CORS, bot trap, validation, rate limits, email queueing, Resend retry rules, template escaping, Checkout parameters (price from the database, promo codes, attendee name, policy links, 30-minute minimum), **Stripe webhook signatures checked with the real Stripe SDK**, duplicates, auto-refunds, retries, door-staff invites | Real network calls to Supabase, Stripe and Resend |
-| `tests/browser/preview` (373 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
+| `tests/db/` (15 files + a production-style apply) | Row Level Security, MFA requirement, role-escalation guard, audited status changes, email queue rules, **no overselling with two real concurrent buyers**, reservation expiry, duplicate webhooks, late payments, refunds, presenter deadlines, **simultaneous duplicate check-in**, wrong-event/refunded check-in, door-staff scope + expiry, complimentary tickets counting against capacity, optional capacity (no limit), waitlist emailed once — on real PostgreSQL | Supabase-hosted specifics (Auth tokens, real `aal` claims, pg_cron) |
+| `tests/functions/` (39 tests) | Every Edge Function: CORS, bot trap, validation, rate limits, email queueing, Resend retry rules, template escaping, Checkout parameters (price from the database, promo codes, attendee name, policy links, 30-minute minimum), **Stripe webhook signatures checked with the real Stripe SDK**, duplicates, auto-refunds, retries, door-staff invites | Real network calls to Supabase, Stripe and Resend |
+| `tests/browser/preview` (403 checks) | Every page loads without errors under the production security policy, has one heading, metadata and no broken links, fits on a phone screen, and forms validate | Visual taste; real accounts |
 | `tests/browser/connected` (47 checks) | Admin dashboard, sign-in + MFA flow, form success/error paths, against a stand-in Supabase client | That Supabase itself behaves as the stand-in does |
 | `tests/browser/payments` (63 checks) | Buy button states, ticket page QR (decoded back to the token), success polling, presenter payment, admin event page, check-in colours, offline banner, and a **real camera scan through Chromium's fake webcam** | Real iPhone cameras, real Stripe Checkout |
 
@@ -143,12 +143,17 @@ listed price and the admin dashboard shows the fee separately.
 Only the webhook confirms a ticket; the "payment successful" page never does.
 1. **Developers → Webhooks → Add endpoint** (in newer dashboards: **Workbench → Webhooks → Create an event destination**, type *Webhook endpoint*, *Your account*).
 2. **Endpoint URL:** `https://YOUR-PROJECT-REF.supabase.co/functions/v1/stripe-webhook`
-3. **Events to send** — select exactly these five:
+3. **Events to send** — select exactly these ten (tickets + VIP membership):
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
    - `checkout.session.async_payment_failed`
    - `checkout.session.expired`
    - `charge.refunded`
+   - `customer.subscription.created`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+   - `invoice.paid`
+   - `invoice.payment_failed`
 4. Save, then reveal the **Signing secret** (starts with `whsec_`) and store it:
    ```bash
    npx supabase secrets set STRIPE_WEBHOOK_SECRET="whsec_…"   # or dashboard: Edge Functions → Secrets
@@ -191,6 +196,7 @@ Besides the every-minute email job (DEPLOYMENT.md step 11), this stage has three
 | `release-reservations` | every 5 minutes | Marks lapsed checkout holds (about 30 minutes) as expired |
 | `presenter-payments` | hourly | One reminder 48 hours before a presenter's payment deadline; after the deadline, releases the seat and sets the application to "Payment pending — expired" for review |
 | `event-reminders` | hourly | 24-hour reminder emails with the ticket link (only events with a confirmed date) |
+| `vip-membership` | hourly | VIP reminders about 30, 7 and 1 days before the complimentary period ends, and one expiry notice. Access itself never depends on this job |
 
 To install them: **SQL Editor → New query**, paste the contents of `supabase/scheduled-jobs.sql`, **Run**.
 
@@ -236,3 +242,33 @@ Do this only once business registration, bank account, tax advice and legal revi
    ```
 5. `update platform_settings set value = '"live"' where key = 'payments_mode';`
 6. Buy one real ticket with your own card, check it end to end (email, QR, check-in), then refund it in Stripe.
+
+## 7. VIP Club and Beyond Network
+
+### How membership works
+- Everyone who joins before the complimentary end date (default **June 1, 2027**, midnight Boston time) is a member
+  for free until that date. It's one fixed date for everyone, not an individual trial.
+- After that, membership is **$5/month** through a Stripe subscription. Nobody is charged without subscribing.
+  Members who subscribe early aren't charged until the complimentary period ends.
+- Access is calculated by the database on every request (date + Stripe-verified subscription), so it ends on time
+  even if a scheduled job doesn't run.
+- Change the date or price in **Admin → VIP Club → Offer and price**. Existing Stripe subscriptions keep their price.
+
+### Supabase Auth settings it needs
+- **Sign-ups ON** (Authentication → Sign In / Providers → Email → *Allow new users to sign up*). A new account has no
+  access to anything until it joins the VIP Club, and never gets admin rights.
+- **Confirm email ON**. Members verify their email before their membership activates.
+- **Redirect URLs** include `https://ai-pitchandbeyond.pages.dev/dashboard.html` (where the verification link lands).
+- Optional: edit the confirmation email text under Authentication → Emails → *Confirm signup*.
+  Supabase's built-in sender is limited to a few emails per hour; connect Resend as SMTP (6.10) before launch.
+
+### Stripe settings it needs (test mode)
+- The same secret key and webhook as tickets (6.2–6.3), with the ten events listed in 6.3.
+- **Customer Portal:** Stripe → Settings → Billing → **Customer portal** (test mode) → turn on *Cancel subscriptions*
+  (at end of billing period) and *Update payment methods*, then **Save**. Without this, "Manage subscription" fails.
+- No product or price needs to be created in Stripe: the price comes from the admin setting.
+
+### What members see and share
+Only name, initials, personal LinkedIn link, "looking for" and "can help with" tags and an optional note, and only to
+other active members with a visible profile. Never email, billing or account details. Members can hide their
+profile anytime (they then can't browse either), and delete their account from the dashboard.

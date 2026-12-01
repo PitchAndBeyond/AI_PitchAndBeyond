@@ -21,7 +21,10 @@ const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^\/+/, "") || "index.html";
   const file = join(PUBLIC, path.endsWith("/") ? path + "index.html" : path);
   try {
-    const body = await readFile(file);
+    let body = await readFile(file);
+    // Preview mode = no database: blank the Supabase settings whatever the committed config says.
+    if (file.endsWith("config/site.config.js")) body = String(body)
+      .replace(/url: "https:\/\/[^"]*",/, 'url: "",').replace(/publishableKey: "[^"]*"/, 'publishableKey: ""');
     res.writeHead(200, { "Content-Type": TYPES[extname(file)] || "application/octet-stream", "Content-Security-Policy": CSP });
     res.end(body);
   } catch {
@@ -73,7 +76,7 @@ for (const p of pages) {
   ok(info.overflow <= 0, p, `horizontal scroll at 375px (${info.overflow}px)`);
   ok(info.eyebrowCaps === 0, p, "uppercase text found");
   ok(info.styleAttrs === 0, p, "inline style attribute (blocked by CSP)");
-  const NOINDEX = ["login.html", "404.html", "ticket.html", "presenter-pay.html", "checkout-success.html", "checkout-cancel.html"];
+  const NOINDEX = ["login.html", "404.html", "ticket.html", "presenter-pay.html", "checkout-success.html", "checkout-cancel.html", "dashboard.html", "network.html"];
   if (p.startsWith("admin/") || NOINDEX.includes(p)) ok(/noindex/.test(info.robots), p, "should be noindex");
   else {
     ok(info.desc.length > 30, p, "missing meta description");
@@ -109,7 +112,16 @@ const FORMS = {
     await pg.fill("#iv-name", "Ivy"); await pg.fill("#iv-email", "ivy@example.org"); await pg.fill("#iv-org", "Fund");
     await pg.selectOption("#iv-cat", "angel");
   },
-  "vip.html": async pg => { await pg.fill("#vip-name", "Vic"); await pg.fill("#vip-email", "vic@example.org"); },
+  "vip.html": async pg => {
+    await pg.fill("#vj-name", "Vic Member"); await pg.fill("#vj-email", "vic@example.org"); await pg.fill("#vj-pass", "a-long-password");
+    // LinkedIn must be a personal profile URL (linkedin.com/in/…): a company page is refused in the browser too
+    await pg.fill("#vj-li", "https://www.linkedin.com/company/acme");
+    await pg.check('#vj-seeking input[value="investors"]', { force: true }); await pg.check('#vj-offering input[value="mentorship"]', { force: true });
+    await pg.check('#join-form input[name="consent"]');
+    await pg.click("#join-form button[type=submit]");
+    if (!(await pg.evaluate(() => document.getElementById("vj-li").validity.customError))) throw new Error("company LinkedIn URL accepted");
+    await pg.fill("#vj-li", "linkedin.com/in/vic-member");
+  },
   "partners.html": async pg => {
     await pg.fill("#pt-name", "Pat"); await pg.fill("#pt-company", "Co"); await pg.fill("#pt-email", "pat@example.org");
     await pg.selectOption("#pt-int", "founding_venue");

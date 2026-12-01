@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond Network — AI Pitch &amp; Beyond</title>
+<meta name="description" content="The private member directory of the AI Pitch &amp; Beyond VIP Club.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://ai-pitchandbeyond.pages.dev/network.html">
+<meta property="og:title" content="Beyond Network — AI Pitch &amp; Beyond">
+<meta property="og:description" content="The private member directory of the AI Pitch &amp; Beyond VIP Club.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ai-pitchandbeyond.pages.dev/network.html">
+<meta property="og:site_name" content="AI Pitch &amp; Beyond">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/network.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Beyond Network</h1>
+    <p class="lede">Discover people. Build relationships. Create opportunities.</p>
+    <p class="form-msg" id="net-status" role="status" aria-live="polite">Checking your membership…</p>
+    <div id="net" hidden>
+      <section id="sug-section" hidden aria-labelledby="sug-h">
+        <h2 id="sug-h" class="dash-h">Suggested for you</h2>
+        <div class="members" id="suggestions"></div>
+      </section>
+      <h2 class="dash-h">All members</h2>
+      <form class="net-filters" id="filters" role="search" novalidate>
+        <div class="field"><label for="nf-q">Search by name</label><input id="nf-q" name="q" type="search" autocomplete="off" maxlength="80"></div>
+        <details><summary>Filter by what they're looking for</summary><div class="tags-slot" data-kind="seeking" data-name="f_seeking"></div></details>
+        <details><summary>Filter by what they can help with</summary><div class="tags-slot" data-kind="offering" data-name="f_offering"></div></details>
+        <div class="actions"><button class="btn btn--primary" type="submit">Search</button><button class="btn btn--ghost" type="reset">Clear filters</button></div>
+      </form>
+      <p class="muted" id="net-summary" aria-live="polite"></p>
+      <div class="members" id="members" aria-busy="false"></div>
+      <nav class="pager" aria-label="Pages"><button class="btn btn--ghost" type="button" id="prev">Previous page</button><span id="pageinfo"></span><button class="btn btn--ghost" type="button" id="next">Next page</button></nav>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

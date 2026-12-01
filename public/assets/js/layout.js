@@ -17,7 +17,11 @@ const ICONS = {
 };
 const LABEL = { instagram:"Instagram", tiktok:"TikTok", youtube:"YouTube", linkedin:"LinkedIn" };
 
-function current(href){ const p = location.pathname.split("/").pop() || "index.html"; return p === href; }
+// Cloudflare Pages serves "/events" for "events.html" (and "/" for index.html), so compare without ".html".
+function current(href){
+  const page = (location.pathname.split("/").pop() || "index").replace(/\.html$/, "");
+  return page === href.replace(/\.html$/, "");
+}
 
 function header(){
   const links = NAV.map(([t,h]) => `<li><a href="${ROOT}${h}"${current(h)?' aria-current="page"':""}>${t}</a></li>`).join("");
@@ -60,13 +64,14 @@ function footer(settings){
     </div></div></footer>`;
 }
 
-// Member accounts (dashboard, tickets, profile) arrive in a later stage. For now a signed-in person
-// gets "Sign out", plus "Admin" when the database confirms an MFA-verified admin session.
+// Signed-in people get "My account" (dashboard) and "Sign out", plus "Admin" when the database confirms an
+// MFA-verified admin session (or "Check-in" for door staff).
 async function accountMenu(){
   const session = await getSession().catch(()=>null);
   if (!session) return;
   const li = document.getElementById("nav-account");
   li.innerHTML = `<button type="button" class="linklike" id="sign-out">Sign out</button>`;
+  li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}dashboard.html"${current("dashboard.html") ? ' aria-current="page"' : ""}>My account</a></li>`);
   const c = await getClient();
   document.getElementById("sign-out").addEventListener("click", async () => {
     await c.auth.signOut(); location.href = `${ROOT}index.html`;

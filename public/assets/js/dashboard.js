@@ -1,0 +1,169 @@
+// Personal dashboard. Everything shown comes from the signed-in member's own data (my_vip, my_tickets) or public data.
+// Access to the directory is decided by the database; this page only explains the status.
+import { callFunction, getClient, isConfigured } from "./supabase.js";
+import { listEvents } from "./data.js";
+import { esc, monthLabel } from "./util.js";
+import { checkedValues, loadCategories, memberCard, priceLabel, tagPicker, validLinkedIn } from "./vip-common.js";
+
+const $ = id => document.getElementById(id);
+const status = $("dash-status");
+const say = (el, kind, text) => { el.dataset.kind = kind; el.textContent = text; el.hidden = false; };
+const day = iso => iso ? new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }) : "";
+// The complimentary end is midnight Boston time at the START of the configured date: show that date.
+const promoDay = iso => day(new Date(new Date(iso).getTime() + 60_000).toISOString());
+const params = new URLSearchParams(location.search);
+
+if (!isConfigured()) { say(status, "error", "Accounts aren't connected yet. The site is in preview mode."); }
+else {
+  const c = await getClient();
+  const { data: { session } } = await c.auth.getSession();
+  if (!session) location.href = `login.html?next=dashboard.html`;
+  else await main(c, session);
+}
+
+async function main(c, session){
+  const cats = await loadCategories();
+  let { data: me, error } = await c.rpc("my_vip");
+  if (error) { say(status, "error", `Couldn't load your account: ${error.message}`); return; }
+
+  // Finish a registration started on vip.html (answers were stored on the account until the email was verified).
+  const pending = session.user.user_metadata?.vip;
+  if (pending && !me?.profile) {
+    const { error: jErr } = await c.rpc("vip_join", { p_full_name: pending.full_name, p_linkedin: pending.linkedin_url,
+      p_seeking: pending.seeking, p_offering: pending.offering, p_note: pending.note || null, p_consent: !!pending.consent });
+    if (!jErr) { await c.auth.updateUser({ data: { vip: null } }); ({ data: me } = await c.rpc("my_vip")); params.set("welcome", "1"); }
+    else say(status, "error", `We couldn't finish your VIP registration: ${jErr.message}. Complete your networking profile below.`);
+  }
+  if (status.dataset.kind !== "error") status.hidden = true;
+  $("dash").hidden = false;
+  $("acct-email").textContent = `Signed in as ${session.user.email}`;
+  renderMembership(c, me);
+  if (me.profile || me.access !== "none") renderPrefs(c, me, cats);
+  if (me.listed) renderSuggestions(c, cats);
+  renderEvents(me);
+  renderTickets(c);
+  wireAccount(c);
+  if (params.get("vip") === "subscribed") waitForSubscription(c);
+}
+
+function renderMembership(c, me){
+  const box = $("membership");
+  const price = priceLabel(me.price_cents ?? 500);
+  const until = promoDay(me.complimentary_until);
+  const manage = `<button class="btn btn--ghost" type="button" data-act="portal">Manage subscription</button>`;
+  const subscribe = (label) => `<button class="btn btn--primary" type="button" data-act="subscribe">${esc(label)}</button>`;
+  const browse = `<a class="btn btn--primary" href="network.html">Browse the Beyond Network</a>`;
+  const welcome = params.get("welcome") ? `<p class="form-msg" data-kind="ok">Welcome to the Beyond Network.</p>` : "";
+  const subscribed = me.subscription_status && ["active","trialing"].includes(me.subscription_status);
+  const views = {
+    none: ["Not a VIP member yet", `Join the Beyond Network: free until ${until}, then ${price}/month. No credit card required.`,
+           `<a class="btn btn--primary" href="vip.html#join">Join the VIP Club</a>`],
+    unverified: ["Confirm your email", "Open the confirmation link we emailed you to activate your membership.", ""],
+    complimentary: ["VIP member · complimentary", `Your VIP membership is complimentary until ${until}.` +
+      (subscribed ? ` Your subscription starts then (${price}/month).` : ` After that it's ${price}/month if you choose to continue. You won't be charged unless you subscribe.`),
+      browse + (subscribed || me.has_customer ? manage : subscribe(`Subscribe now, first charge ${until}`))],
+    active: ["VIP member · active", `${price}/month${me.current_period_end ? ` · renews ${day(me.current_period_end)}` : ""}. Cancel anytime.`, browse + manage],
+    canceling: ["VIP member · cancelled", `Your subscription is cancelled. You keep access until ${day(me.current_period_end)}.`, browse + manage],
+    past_due: ["Payment problem", "Your last membership payment didn't go through. Update your card to keep access.", browse + manage],
+    expired: ["Membership expired", `Your complimentary period has ended. Subscribe for ${price}/month to access the Beyond Network again. Your profile is saved.`,
+              subscribe(`Subscribe for ${price}/month`) + (me.has_customer ? manage : "")],
+    suspended: ["Membership suspended", "Your access to the Beyond Network is suspended. Contact us if you think this is a mistake.", me.has_customer ? manage : ""],
+  };
+  const [title, text, actions] = views[me.access] || views.none;
+  const listedNote = me.profile && !me.listed && ["complimentary","active","canceling","past_due"].includes(me.access)
+    ? `<p class="muted">Your profile isn't visible in the directory${me.profile.hidden_by_admin ? " (hidden by a moderator)" : ""}. ${me.profile.directory_consent ? "" : "Turn on directory visibility below to appear and browse."}</p>` : "";
+  box.innerHTML = `${welcome}<article class="ticket membership-card"><div class="ticket__main">
+      <p class="ticket__type">VIP Club</p><h2 class="ticket__theme">${esc(title)}</h2>
+      <p class="lede">${esc(text)}</p>${listedNote}
+      <div class="actions">${actions}</div><p class="form-msg" id="mem-msg" role="status" aria-live="polite" hidden></p>
+    </div><div class="ticket__stub"><div class="price">${esc(price)}</div><div class="price-note">per month after ${esc(until)}</div>
+      <p class="price-note m0">One membership, every city.</p></div></article>`;
+  box.onclick = async e => {   // (re)assigned on every render: one handler
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    b.disabled = true;
+    try {
+      const r = await callFunction(b.dataset.act === "subscribe" ? "vip-checkout" : "vip-portal", {});
+      const ok = b.dataset.act === "subscribe" ? /^https:\/\/checkout\.stripe\.com\//.test(r.url) : /^https:\/\/billing\.stripe\.com\//.test(r.url);
+      if (!ok) throw new Error("Couldn't open the payment page. Try again.");
+      location.assign(r.url);
+    } catch (err) { say($("mem-msg"), "error", err.message); b.disabled = false; }
+  };
+}
+
+function renderPrefs(c, me, cats){
+  const f = $("prefs-form"); $("prefs-section").hidden = false;
+  const p = me.profile || { full_name: me.prefill?.full_name || "", linkedin_url: me.prefill?.linkedin_url || "", seeking: [], offering: [],
+    note: "", directory_consent: false, email_reminders: true };
+  f.full_name.value = p.full_name || ""; f.linkedin_url.value = p.linkedin_url || ""; f.note.value = p.note || "";
+  f.consent.checked = !!p.directory_consent; f.email_reminders.checked = p.email_reminders !== false;
+  f.querySelectorAll(".tags-slot").forEach(s => { s.innerHTML = tagPicker(s.dataset.kind, cats[s.dataset.kind], p[s.dataset.kind] || []); });
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const m = f.querySelector(".form-msg");
+    for (const fs of f.querySelectorAll("fieldset[data-min]"))
+      fs.querySelector("input").setCustomValidity(fs.querySelectorAll("input:checked").length ? "" : "Choose at least one option.");
+    f.linkedin_url.setCustomValidity(validLinkedIn(f.linkedin_url.value) ? "" : "Enter your personal LinkedIn profile link (linkedin.com/in/…)");
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    const args = { p_full_name: f.full_name.value, p_linkedin: f.linkedin_url.value, p_seeking: checkedValues(f, "seeking"),
+      p_offering: checkedValues(f, "offering"), p_note: f.note.value || null };
+    const { data, error } = me.profile
+      ? await c.rpc("vip_update_profile", { ...args, p_consent: f.consent.checked, p_email_reminders: f.email_reminders.checked })
+      : await c.rpc("vip_join", { ...args, p_consent: f.consent.checked });
+    if (error) return say(m, "error", error.message);
+    say(m, "ok", data?.listed === false && f.consent.checked === false ? "Saved. Your profile is now hidden from the directory." : "Saved.");
+    if (!me.profile) location.reload();
+  });
+}
+
+async function renderSuggestions(c, cats){
+  const { data, error } = await c.rpc("directory_suggestions", { p_limit: 3 });
+  if (error || !data?.length) return;
+  $("sug-section").hidden = false;
+  $("suggestions").innerHTML = data.map(m => memberCard(m, cats, `<p class="member__why">${[
+    m.they_offer?.length ? `Can help with ${m.they_offer.map(k => esc(cats.label("offering", k))).join(", ")}` : "",
+    m.they_want?.length ? `Looking for ${m.they_want.map(k => esc(cats.label("offering", k))).join(", ")}, which you offer` : ""].filter(Boolean).join(" · ")}</p>`)).join("");
+}
+
+async function renderEvents(me){
+  const now = new Date().toISOString().slice(0, 7);
+  const list = (await listEvents()).filter(e => !["completed","cancelled"].includes(e.status) && e.planned_month.slice(0, 7) >= now).slice(0, 4);
+  $("events").innerHTML = list.map(e => `<li><strong><a href="event.html?e=${encodeURIComponent(e.slug)}">${esc(e.theme)}</a>
+    ${e.vip_exclusive ? '<span class="status">VIP members</span>' : ""}</strong><span>${esc(e.event_type)} · ${esc(monthLabel(e.planned_month))}${e.starts_at ? "" : " · date TBD"}</span></li>`).join("")
+    || `<li class="muted">New events are announced soon.</li>`;
+}
+
+async function renderTickets(c){
+  const { data } = await c.rpc("my_tickets");
+  $("tickets").innerHTML = (data || []).map(t => `<li><strong>${esc(t.event_label)}</strong><span>${esc(t.ticket_kind)} · ${t.status === "valid"
+    ? `<a href="${esc(t.ticket_path.replace(/^\//, ""))}">View ticket</a>` : esc(t.status)}</span></li>`).join("")
+    || `<li class="muted">No tickets yet. Tickets bought with this email appear here.</li>`;
+}
+
+function wireAccount(c){
+  $("pw-form").addEventListener("submit", async e => {
+    e.preventDefault(); const f = e.target; const m = f.querySelector(".form-msg");
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    const { error } = await c.auth.updateUser({ password: f.password.value });
+    f.password.value = "";
+    say(m, error ? "error" : "ok", error ? error.message : "Password changed.");
+  });
+  $("dash-signout").addEventListener("click", async () => { await c.auth.signOut(); location.href = "index.html"; });
+  $("del-form").addEventListener("submit", async e => {
+    e.preventDefault(); const f = e.target; const m = f.querySelector(".form-msg");
+    if (f.confirm.value.trim() !== "DELETE") return say(m, "error", "Type DELETE to confirm.");
+    try { await callFunction("delete-account", { confirm: "DELETE" }); await c.auth.signOut(); location.href = "index.html?account=deleted"; }
+    catch (err) { say(m, "error", err.message); }
+  });
+}
+
+// After Stripe Checkout the webhook updates the membership within seconds; poll briefly.
+async function waitForSubscription(c){
+  const m = $("mem-msg");
+  say(m, "ok", "Thanks! Confirming your subscription with Stripe…");
+  for (let i = 0; i < 10; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    const { data } = await c.rpc("my_vip");
+    if (["active","trialing"].includes(data?.subscription_status)) { renderMembership(c, data); return; }
+  }
+  say($("mem-msg"), "ok", "Your payment is being confirmed. Refresh this page in a minute.");
+}

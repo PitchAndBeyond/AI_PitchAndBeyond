@@ -46,11 +46,55 @@ async function confirmSession(db: Db, stripe: StripeApi, s: Record<string, any>,
   return r.result as string;
 }
 
+// ---------- VIP membership subscriptions ----------
+// Field locations differ between Stripe API versions (the endpoint's version is chosen in the Stripe dashboard),
+// so read both the classic and the newer shapes.
+const periodEnd = (sub: Record<string, any>): string | null => {
+  const t = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+  return t ? new Date(t * 1000).toISOString() : null;
+};
+const invoiceSub = (inv: Record<string, any>): string | null =>
+  (typeof inv.subscription === "string" ? inv.subscription : inv.subscription?.id) ??
+  inv.parent?.subscription_details?.subscription ?? null;
+const invoiceIsOurs = (inv: Record<string, any>) =>
+  inv.subscription_details?.metadata?.app === "aipb" || inv.parent?.subscription_details?.metadata?.app === "aipb" ||
+  (inv.lines?.data ?? []).some((l: any) => l.metadata?.app === "aipb");
+
+async function applySubscription(db: Db, stripe: StripeApi, sub: Record<string, any>, eventCreated: number) {
+  const r = await rpc(db, "vip_apply_subscription", {
+    p_user: sub.metadata?.user_id ?? null, p_customer: typeof sub.customer === "string" ? sub.customer : sub.customer?.id,
+    p_subscription: sub.id, p_status: sub.status, p_period_end: periodEnd(sub),
+    p_cancel_at_period_end: !!sub.cancel_at_period_end, p_event_at: new Date(eventCreated * 1000).toISOString(),
+  });
+  if (r.result === "unknown_member") throw new Error(`No VIP membership for subscription ${sub.id} yet`);   // retry later
+  if (r.result === "duplicate") {
+    await stripe.cancelSubscription(sub.id);   // never bill a member twice; the existing subscription is kept
+    return "duplicate_cancelled";
+  }
+  return r.result as string;
+}
+
 export async function handleEvent(event: StripeEvent, db: Db, stripe: StripeApi): Promise<string> {
   const o = event.data.object;
   switch (event.type) {
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+      return o.metadata?.app === "aipb" && o.metadata?.kind === "vip" ? await applySubscription(db, stripe, o, (event as any).created ?? 0) : "ignored";
+    case "invoice.paid":
+    case "invoice.payment_failed": {
+      if (!invoiceIsOurs(o)) return "ignored";
+      const r = await rpc(db, "vip_record_invoice", { p_invoice: o.id, p_subscription: invoiceSub(o),
+        p_customer: typeof o.customer === "string" ? o.customer : o.customer?.id, p_amount_paid: o.amount_paid ?? 0,
+        p_currency: o.currency ?? "usd", p_status: event.type === "invoice.paid" ? "paid" : "failed",
+        p_period_start: o.period_start ? new Date(o.period_start * 1000).toISOString() : null,
+        p_period_end: o.period_end ? new Date(o.period_end * 1000).toISOString() : null });
+      if (r.result === "unknown_member") throw new Error(`No VIP membership for invoice ${o.id} yet`);
+      return r.result;
+    }
     case "checkout.session.completed":
       if (!ours(o)) return "ignored";
+      if (o.mode === "subscription") return "subscription_checkout";   // state arrives via customer.subscription.*
       if (o.payment_status === "unpaid") {   // async payment method: money not received yet
         return (await rpc(db, "mark_checkout_processing", { p_session: o.id,
           p_payment_intent: typeof o.payment_intent === "string" ? o.payment_intent : null,

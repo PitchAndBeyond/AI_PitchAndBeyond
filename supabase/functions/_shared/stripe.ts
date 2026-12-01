@@ -8,6 +8,10 @@ export interface StripeApi {
   getPaymentDetails(paymentIntentId: string): Promise<{ chargeId: string | null; feeCents: number | null }>;
   refund(paymentIntentId: string, idempotencyKey: string, metadata: Record<string, string>): Promise<{ id: string }>;
   verifyWebhook(rawBody: string, signature: string): Promise<StripeEvent>;
+  // VIP membership
+  createCustomer(params: { email: string; name?: string; metadata: Record<string, string> }, idempotencyKey: string): Promise<{ id: string }>;
+  createPortalSession(customer: string, returnUrl: string): Promise<{ url: string }>;
+  cancelSubscription(subscriptionId: string): Promise<void>;
 }
 export interface StripeEvent { id: string; type: string; livemode: boolean; data: { object: Record<string, any> } }
 
@@ -39,6 +43,17 @@ export function realStripe(env: (k: string) => string | undefined = k => Deno.en
     async refund(pi, idempotencyKey, metadata) {
       const r = await stripe.refunds.create({ payment_intent: pi, reason: "requested_by_customer", metadata }, { idempotencyKey });
       return { id: r.id };
+    },
+    async createCustomer(params, idempotencyKey) {
+      const c = await stripe.customers.create(params, { idempotencyKey });
+      return { id: c.id };
+    },
+    async createPortalSession(customer, returnUrl) {
+      const p = await stripe.billingPortal.sessions.create({ customer, return_url: returnUrl });
+      return { url: p.url };
+    },
+    async cancelSubscription(id) {
+      await stripe.subscriptions.cancel(id);
     },
     async verifyWebhook(raw, sig) {
       const secret = env("STRIPE_WEBHOOK_SECRET");
@@ -79,4 +94,30 @@ export function checkoutParams(o: {
 export function sessionExpiry(wanted: Date, now = new Date()): Date {
   const min = now.getTime() + 31 * 60_000, max = now.getTime() + 23.5 * 3_600_000;
   return new Date(Math.min(Math.max(wanted.getTime(), min), max));
+}
+
+// VIP membership subscription Checkout. Price from the database; first charge on the complimentary end date when
+// subscribing during the promotion (trial_end), otherwise immediately. Explicit authorization text above the button.
+export function vipCheckoutParams(o: {
+  userId: string; customerId: string; priceCents: number; currency: string; siteUrl: string;
+  trialEnd: Date | null; firstChargeLabel: string;
+}): Record<string, unknown> {
+  const site = o.siteUrl.replace(/\/+$/, "");
+  const metadata = { app: "aipb", kind: "vip", user_id: o.userId };
+  const price = (o.priceCents / 100).toFixed(2);
+  return {
+    mode: "subscription",
+    customer: o.customerId,
+    line_items: [{ quantity: 1, price_data: { currency: o.currency, unit_amount: o.priceCents, recurring: { interval: "month" },
+      product_data: { name: "AI Pitch & Beyond VIP Club (Beyond Network)" } } }],
+    subscription_data: { metadata, ...(o.trialEnd ? { trial_end: Math.floor(o.trialEnd.getTime() / 1000) } : {}) },
+    payment_method_collection: "always",
+    custom_text: { submit: { message:
+      `By subscribing you authorize AI Pitch & Beyond to charge $${price} per month, starting ${o.firstChargeLabel}, until you cancel. ` +
+      `Cancel anytime from your dashboard. [Membership Terms](${site}/membership-terms.html) · [Terms of Service](${site}/terms.html)` } },
+    client_reference_id: o.userId,
+    metadata,
+    success_url: `${site}/dashboard.html?vip=subscribed`,
+    cancel_url: `${site}/dashboard.html?vip=checkout-cancelled`,
+  };
 }

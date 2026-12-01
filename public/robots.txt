@@ -6,7 +6,8 @@ Disallow: /presenter-pay.html
 Disallow: /checkout-success.html
 Disallow: /checkout-cancel.html
 Disallow: /dashboard.html
+Disallow: /network.html
 Disallow: /profile.html
 Disallow: /settings.html
 Disallow: /directory.html
-Sitemap: https://example.com/sitemap.xml
+Sitemap: https://ai-pitchandbeyond.pages.dev/sitemap.xml

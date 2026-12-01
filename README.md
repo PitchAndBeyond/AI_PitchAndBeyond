@@ -5,20 +5,40 @@ Static HTML/CSS/vanilla JS frontend (no build step) + Supabase (Postgres, Auth, 
 
 ## Where things stand (read this first)
 
-Nothing has been deployed yet. Everything below was built and tested **locally** (real PostgreSQL, Deno, headless
-Chrome). No real Supabase project, Stripe account, Resend account or Cloudflare site has been used.
+**Live:** website `https://ai-pitchandbeyond.pages.dev` (Cloudflare Pages) + Supabase project
+`dattdlihrzfntmuqtjgx` (migrations 01–14, 21 events, prices, agendas — verified read-only on 1 December 2026).
+The site is in **waitlist mode**; payments are **test mode only**.
 
 | | What | Means |
 |---|---|---|
-| ✅ **Built and tested locally** | Public site + preview mode; waitlist, startup application, investor interest, partner inquiry, contact and VIP founding-list forms; admin dashboard with MFA; email queue and templates; ticket checkout code (Stripe test mode), webhook, tickets + QR, check-in, door staff, complimentary tickets, presenter payments | The code exists and its automated tests pass. **It is not operational until deployed and connected** (see below). |
-| ⏳ **Needs your accounts to verify** | Everything that talks to Supabase Auth, Stripe, Resend, Cloudflare, pg_cron or a real phone camera | Listed per item in the checklist below and in DEPLOYMENT.md step 13–14. Stripe runs in **test mode only**; no real payments are possible in this version. |
-| ❌ **Not built** | VIP Club trial/subscriptions/directory/introductions, member accounts and dashboard, live payments, multi-city admin | See "Later stages". The VIP page only collects a founding-member list. |
+| ✅ **Verified in production** (read-only) | Database data and Row Level Security as seen by visitors; all 12 Edge Functions deployed; Cloudflare security headers; pages loading events, prices, agenda and settings from the live database (real browser on the live origin, with this repository's files) | Checked with `scripts/test-production.sh` (see "Testing") |
+| ✅ **Built and tested locally only** | Form submissions, admin dashboard + MFA sign-in, emails, ticket checkout (Stripe test mode), webhook, tickets + QR, check-in, door staff, complimentary tickets, presenter payments | Code exists and automated tests pass with simulated services. **Not yet exercised in production**: needs the remaining setup below |
+| ❌ **Blocking, needs you** | `ALLOWED_ORIGINS` and `EMAIL_CRON_SECRET` secrets, Auth URLs/sign-ups, first super admin, Resend (needs your own domain), Stripe test keys | Exact steps: **DEPLOYMENT.md → "What's left for you"** |
+| ✅ **Built and tested locally (VIP)** | VIP Club + Beyond Network: one-minute registration, email verification, personal dashboard, private member directory with search/filters/suggestions, complimentary period until June 1, 2027 then $5/month (Stripe test mode, Checkout + Customer Portal), membership emails, admin VIP tools, account deletion | **Not yet in production**: merge the pull request, then the setup in DEPLOYMENT.md → "What's left for you" |
+| ❌ **Not built** | Live payments, multi-city admin, editing page text from the admin, internal messaging (by design: members connect on LinkedIn) | See "Later stages" |
+
+## What admins can change without touching GitHub
+
+| Content | Where | Status |
+|---|---|---|
+| Event date, time, venue, venue permission, capacity, ticket sales end; open/close sales; cancel | Admin → Events and tickets → Manage | Admin UI (audited) |
+| Startup applications, investor interest, partner inquiries, contact messages, waitlist, VIP list (statuses, CSV) | Admin → Records | Admin UI (audited) |
+| Presenter approval + payment link, complimentary tickets, door staff, attendee lists | Admin → Records / Manage event | Admin UI (audited) |
+| Ticket prices, ticket types, planned standard prices | Supabase → Table Editor → `ticket_types` | No admin screen yet (dashboard edit, not audited) |
+| Agenda items | Supabase → Table Editor → `event_agenda_items` | No admin screen yet |
+| VIP complimentary end date and monthly price | Admin → VIP Club → Offer and price | Admin UI (audited) |
+| VIP members (suspend/restore, hide profiles, CSV), networking categories, growth and membership revenue | Admin → VIP Club | Admin UI (audited) |
+| VIP-only networking events | Admin → Events and tickets → Manage → VIP networking event | Admin UI (audited) |
+| Contact email, social links, hold minutes, presenter deadline days | Supabase → Table Editor → `platform_settings` | No admin screen yet |
+| Page text (homepage, about, legal pages) | GitHub files in `public/` | Needs a code change (content editor not built) |
 
 ## Deploy for the first time (beginner guide)
 
 You need: the GitHub repository (already connected to Supabase), a Supabase project on the **Free** plan, and later a
 Cloudflare account (website), a Resend account (email) and a Stripe account (test payments). Full click-by-click
 details are in **[DEPLOYMENT.md](DEPLOYMENT.md)**; this is the short version.
+
+*Steps 1–3 were completed on 1 December 2026; the rest is tracked in DEPLOYMENT.md → "What's left for you".*
 
 **1. Check the Supabase GitHub integration** — Supabase dashboard → **Project Settings → Integrations → GitHub**:
 working directory `.`, production branch `main`, **Deploy to production: on**. No paid plan needed (only preview
@@ -157,9 +177,20 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Contact email configurable and hidden until a real address is set | Completed, tested (browser) |
 | Beginner deployment guide (README) and GitHub-integration steps (DEPLOYMENT.md 1–4) | Completed — **not yet run against a real project** |
 
+### VIP Club + Beyond Network ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| Fixed promotional period (complimentary until June 1, 2027, America/New_York), then $5/month; replaces the 90-day trial setting (migration 15); admin-configurable date and price | Completed, tested (Postgres 16, incl. the midnight Boston boundary) |
+| Access computed live from the date and Stripe-verified state, so it expires even if scheduled jobs fail; suspended / unverified / expired members excluded | Completed, tested |
+| Registration in under a minute: name, email, password, personal LinkedIn (validated), looking-for + can-help tags, optional note, consent; existing accounts reuse stored name/LinkedIn | Completed, tested (DB + browser) — **email verification requires your Supabase Auth settings** |
+| Beyond Network directory: members only, public fields only, search, filters, pagination (max 24), rate limit, suggested connections (database matching) | Completed, tested (DB + browser) |
+| Personal dashboard: status, subscribe/manage, suggestions, networking profile, consent withdrawal, reminders preference, events, tickets, password, delete account | Completed, tested (browser, stand-in client) |
+| Stripe subscription: Checkout (first charge on the complimentary end date), Customer Portal, cancellation, failed payments, duplicate prevention, signed webhooks | Completed, tested (functions + DB) — **requires Stripe test mode on the deployed project** |
+| Membership emails: welcome, 30/7/1-day reminders, subscription confirmed, expired, cancellation, payment failed | Completed, tested (templates + queueing) — **requires Resend** |
+| Admin VIP tools: members, suspend/restore, hide profiles, categories (incl. matching), offer + price, growth, collected revenue, CSV, VIP-only events | Completed, tested (DB + browser) |
+
 ### Later stages (not built)
-- **VIP Club:** no-card 90-day trial, $5/mo subscription, Customer Portal, directory, introductions.
-- **Accounts:** register page, member dashboard, profile, tickets, applications, settings.
+- **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
 - **Ops:** multi-city admin, admin-managed media library, user/role management UI, Cookie and Analytics Notice page, CI workflow, ADMIN_GUIDE, SECURITY, COSTS, LAUNCH_CHECKLIST.
 
@@ -167,10 +198,13 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (14 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
-| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (34 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (373) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (15 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (39 tests) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (403) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club (56) |
 
+| `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
+
+Everything except `test-production.sh` is **simulated** (local PostgreSQL, fake Stripe/Resend, stand-in Supabase client).
 See SETUP.md §4 for installation and what each suite can and can't prove.
 
 ## Requires external configuration

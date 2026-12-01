@@ -20,7 +20,7 @@ const server = createServer(async (req, res) => {
   try {
     let body = await readFile(join(PUBLIC, path));
     if (path === "config/site.config.js") body = String(body)
-      .replace('url: "",', 'url: "https://fake.supabase.co",').replace('publishableKey: ""', 'publishableKey: "fake-anon-key"');
+      .replace(/url: "[^"]*",/, 'url: "https://fake.supabase.co",').replace(/publishableKey: "[^"]*"/, 'publishableKey: "fake-anon-key"');
     res.writeHead(200, { "Content-Type": TYPES[extname(path)] || "application/octet-stream", "Content-Security-Policy": CSP });
     res.end(body);
   } catch { res.writeHead(404); res.end("not found"); }
@@ -97,8 +97,9 @@ const ok = (cond, name, msg) => { checks++; if (!cond) failures.push(`${name}: $
 const browser = await chromium.launch();
 async function open(path, state){
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
-  await ctx.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm",
-    r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE_SUPABASE }));
+  // Stand in for the vendored supabase-js (a classic script that defines window.supabase).
+  await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
+    body: FAKE_SUPABASE.replace("export function createClient()", "window.supabase = { createClient }; function createClient()") }));
   await ctx.addInitScript(s => { window.__fake = s; }, { rows: ROWS, session: null, aal: "aal1", admin: false, factors: [], ...state });
   const page = await ctx.newPage();
   const errors = [];
@@ -183,8 +184,10 @@ async function open(path, state){
   ok(await page.locator("#enroll-secret").textContent() === "JBSWY3DPEHPK3PXP", "login", "manual key shown");
   await page.fill("#en-code", "000000"); await page.click("#enroll-form button[type=submit]");
   ok(/didn't work/.test(await page.locator("#enroll-form .form-msg").textContent()), "login", "wrong code message");
-  await Promise.all([page.waitForURL(/admin\/index\.html/), (async () => { await page.fill("#en-code", "123456"); await page.click("#enroll-form button[type=submit]"); })()]);
-  ok(page.url().endsWith("admin/index.html"), "login", "should land on admin after MFA");
+  // The stand-in client resets on each page load, so assert the redirect itself rather than where the next page ends up.
+  const wentToAdmin = page.waitForRequest(r => /\/admin\/index\.html$/.test(r.url()) && r.isNavigationRequest(), { timeout: 5000 }).then(() => true, () => false);
+  await page.fill("#en-code", "123456"); await page.click("#enroll-form button[type=submit]");
+  ok(await wentToAdmin, "login", "should go to admin after MFA");
   ok(errors.length === 0, "login", errors.join(" | "));
   await ctx.close();
 }
@@ -201,7 +204,7 @@ async function open(path, state){
   await page.fill("#li-email", "user@test.dev"); await page.fill("#li-pass", "right-password");
   await page.click("#signin-form button[type=submit]");
   await page.waitForTimeout(150);
-  ok(/You're signed in/.test(await page.locator("#login-status").textContent()), "login", "non-admin signed-in message");
+  ok(/dashboard\.html/.test(page.url()), "login", `ordinary member should land on the dashboard, got ${page.url()}`);
   ok(page.url().startsWith(BASE), "login", "open redirect via ?next");
   await ctx.close();
 }
@@ -212,7 +215,7 @@ async function open(path, state){
   await page.waitForTimeout(150);
   ok(await page.locator("#sign-out").isVisible(), "layout", "Sign out button");
   ok(await page.locator('.site-nav a[href="admin/index.html"]').count() === 1, "layout", "Admin link for aal2 admin");
-  ok(await page.locator('a[href$="dashboard.html"]').count() === 0, "layout", "link to unbuilt dashboard");
+  ok(await page.locator('.site-nav a[href$="dashboard.html"]').count() === 1, "layout", "My account link for signed-in people");
   await ctx.close();
 }
 {

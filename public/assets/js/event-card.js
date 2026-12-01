@@ -42,7 +42,7 @@ export function ticketCard(ev, { h = 2, buy = false } = {}){
   const pill = SALES_PILL[state] || STATUS_LABEL[ev.status] || ev.status;
   return `<article class="ticket" aria-labelledby="ev-title" id="tickets">
     <div class="ticket__main">
-      <p class="ticket__type">${esc(ev.event_type)} <span class="status${ev.status==="planned" && state==="waitlist"?" status--planned":""}">${esc(pill)}</span></p>
+      <p class="ticket__type">${esc(ev.event_type)}${ev.vip_exclusive ? ' <span class="status">VIP members</span>' : ""} <span class="status${ev.status==="planned" && state==="waitlist"?" status--planned":""}">${esc(pill)}</span></p>
       <h${h} id="ev-title" class="ticket__theme">${esc(ev.theme)}</h${h}>
       <dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${stats}

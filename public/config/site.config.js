@@ -4,15 +4,18 @@ export const SITE = {
   brand: "AI Pitch & Beyond",
   tagline: "More than an event. A network of opportunities.",
   secondaryTagline: "Discover. Connect. Collaborate.",
-  siteUrl: "https://example.com",
+  siteUrl: "https://ai-pitchandbeyond.pages.dev",
   // Public contact address. Leave empty until a real inbox exists: the site then hides it and links to the contact
   // form instead. Can also be set (and overridden) in the database: platform_settings.contact_email.
   contactEmail: "",
   defaultCity: "boston",
   defaultTimezone: "America/New_York",
   supabase: {
-    url: "",            // e.g. https://abcd.supabase.co — empty = static preview mode
-    publishableKey: ""  // anon / publishable key only, never the service-role key
+    // Production project. Empty url = static preview mode.
+    url: "https://dattdlihrzfntmuqtjgx.supabase.co",
+    // PUBLISHABLE key only (safe in the browser: Row Level Security decides what it can read). Never put the
+    // secret / service_role key here.
+    publishableKey: "sb_publishable_m_O19ewKDsHcI__2ep4Ebw_xGrSvBmH"
   },
   // Optional Cloudflare Turnstile site key (public). Set together with the TURNSTILE_SECRET function secret.
   turnstileSiteKey: "",

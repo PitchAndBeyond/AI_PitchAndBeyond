@@ -4,7 +4,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: https://i.ytimg.com https://*.supabase.co; connect-src 'self' https://*.supabase.co; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com https://checkout.stripe.com; worker-src 'self' blob:; base-uri 'self'; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: https://i.ytimg.com https://*.supabase.co; connect-src 'self' https://*.supabase.co; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com https://checkout.stripe.com; worker-src 'self' blob:; base-uri 'self'; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'
 /admin/*
   X-Robots-Tag: noindex, nofollow
 /login.html
@@ -22,3 +22,11 @@
   Referrer-Policy: no-referrer
 /checkout-cancel.html
   X-Robots-Tag: noindex
+/dashboard.html
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+/network.html
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
