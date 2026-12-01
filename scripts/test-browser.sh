@@ -8,3 +8,4 @@ node tests/browser/connected.test.mjs
 node tests/browser/payments.test.mjs
 node tests/browser/vip.test.mjs
 node tests/browser/partners.test.mjs
+node tests/browser/site-fixes.test.mjs

@@ -26,7 +26,8 @@ Run `node scripts/check-production.mjs` at any time to re-check this list (read-
 | ❌ To do | `ALLOWED_ORIGINS` secret not set: **every form fails in the browser** (blocked by CORS) | Live CORS check + real browser |
 | ❌ To do | `EMAIL_CRON_SECRET` not set (and Resend not configured): no emails can be sent | Live check |
 | ✅ OK | Public sign-ups enabled (needed for VIP registration) | Live Auth settings |
-| ⏳ Waiting for merge | VIP Club + Beyond Network (migrations 15–16, `vip-checkout`, `vip-portal`, `delete-account`) | Built and tested locally; not in production until the VIP pull request is merged |
+| ✅ Done | VIP Club + Beyond Network (migrations 15–16) and partners (migration 18) | Live: networking categories, VIP offer and partners table readable |
+| ⏳ Waiting for merge | VIP price $4.99 (migration 20), private event logistics + What to Expect (migration 21), mobile menu fix | After merging, `node scripts/check-production.mjs` should show PASS for "VIP price is 499 cents" and "no unconfirmed dates, times or venues" |
 | ❓ Not verifiable from outside | Auth Site URL / Redirect URLs, MFA (TOTP) setting, first super admin, Stripe and Resend secrets, Stripe Customer Portal, scheduled jobs | Only visible in your dashboards |
 
 The checklist **"What's left for you"** at the end of this section is the short version of the steps below.

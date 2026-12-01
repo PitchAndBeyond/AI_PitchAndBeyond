@@ -39,6 +39,10 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   explicitly for Edge-Function-only functions. `tests/db/96_security_review.test.sql` keeps reviewed allow-lists of
   write policies and user-callable SECURITY DEFINER functions: update them deliberately when adding one.
 - Events, ticket types and agendas are written by admins only (`is_admin()`); city managers read their city.
+- Event logistics (date, time, venue) are public only when `events.logistics_published` (admin-published). Visitors and
+  members never read `public.events` or `event_agenda_items` (internal); public pages use `public_events`, which masks
+  unpublished logistics. Never show placeholder times, durations or schedules; "What to Expect" has none either.
+- VIP price: one source, `platform_settings.vip_offer.monthly_price_cents` (499). `SITE.vip` is only the preview fallback.
 - VIP: access is COMPUTED (`vip_access_at()`: promotional date from `platform_settings.vip_offer`, Stripe-verified
   subscription, suspension, email verification) — never stored as a status a job must update. Members never read
   other members' rows: the directory goes through `directory_search()`/`directory_suggestions()` (access check,

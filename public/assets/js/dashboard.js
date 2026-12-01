@@ -3,6 +3,7 @@
 import { callFunction, getClient, isConfigured } from "./supabase.js";
 import { listEvents } from "./data.js";
 import { esc, monthLabel } from "./util.js";
+import { SITE } from "../../config/site.config.js";
 import { checkedValues, loadCategories, memberCard, priceLabel, tagPicker, validLinkedIn } from "./vip-common.js";
 
 const $ = id => document.getElementById(id);
@@ -48,7 +49,7 @@ async function main(c, session){
 
 function renderMembership(c, me){
   const box = $("membership");
-  const price = priceLabel(me.price_cents ?? 500);
+  const price = priceLabel(me.price_cents ?? SITE.vip.monthlyPriceCents);
   const until = promoDay(me.complimentary_until);
   const manage = `<button class="btn btn--ghost" type="button" data-act="portal">Manage subscription</button>`;
   const subscribe = (label) => `<button class="btn btn--primary" type="button" data-act="subscribe">${esc(label)}</button>`;
@@ -128,7 +129,7 @@ async function renderEvents(me){
   const now = new Date().toISOString().slice(0, 7);
   const list = (await listEvents()).filter(e => !["completed","cancelled"].includes(e.status) && e.planned_month.slice(0, 7) >= now).slice(0, 4);
   $("events").innerHTML = list.map(e => `<li><strong><a href="event.html?e=${encodeURIComponent(e.slug)}">${esc(e.theme)}</a>
-    ${e.vip_exclusive ? '<span class="status">VIP members</span>' : ""}</strong><span>${esc(e.event_type)} · ${esc(monthLabel(e.planned_month))}${e.starts_at ? "" : " · date TBD"}</span></li>`).join("")
+    ${e.vip_exclusive ? '<span class="status">VIP members</span>' : ""}</strong><span>${esc(e.event_type)} · ${esc(monthLabel(e.planned_month))}${e.starts_at ? "" : " · date to be announced"}</span></li>`).join("")
     || `<li class="muted">New events are announced soon.</li>`;
 }
 

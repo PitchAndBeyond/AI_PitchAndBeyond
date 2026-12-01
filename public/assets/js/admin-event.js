@@ -51,10 +51,11 @@ async function renderOverview(){
     .map(([k, v, s]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}<small>${esc(s)}</small></dd></div>`).join("");
 
   const ALL = ["Date and start time not set", "Venue not set", "Venue permission for paid events not confirmed",
-    "No general admission ticket type with a price"];
+    "Date, time and venue not published", "No general admission ticket type with a price"];
   const missing = o.missing || [];
   const done = { "Date and start time not set": "Date and start time set", "Venue not set": "Venue set",
     "Venue permission for paid events not confirmed": "Venue permission confirmed",
+    "Date, time and venue not published": "Date, time and venue published",
     "No general admission ticket type with a price": "General admission ticket type ready" };
   const open = o.registration_status === "open";
   $("readiness").innerHTML = open ? `<p><span class="status">Tickets on sale</span> ${o.sales_state === "sold_out" ? '<span class="status">Sold out</span>' : ""}</p>`
@@ -86,6 +87,23 @@ function fillDetails(){
   f.venue_ok.checked = ev.venue_commercial_ok; f.capacity.value = ev.capacity ?? "";
 }
 
+// Publication of the confirmed date, time and venue (the public view masks them until this is on).
+function renderLogistics(){
+  const published = !!ev.logistics_published, ready = ev.starts_at && ev.venue_name;
+  $("logistics-state").innerHTML = published
+    ? `<span class="status">Published</span> The public site shows the date, time and venue.`
+    : `<span class="status status--planned">Not published</span> ${ready ? "Details are saved but private." : "Set the confirmed date, start time and venue above first."}`;
+  const b = $("logistics-btn");
+  b.textContent = published ? "Unpublish date, time and venue" : "Publish date, time and venue";
+  b.className = `btn ${published ? "btn--ghost" : "btn--primary"}`;
+  b.disabled = !published && !ready;
+}
+
+async function loadAgenda(){
+  const { data } = await c.from("event_agenda_items").select("position,time_label,title").eq("event_id", ev.id).order("position");
+  $("agenda-form").items.value = (data || []).map(a => a.time_label ? `${a.time_label} | ${a.title}` : a.title).join("\n");
+}
+
 async function renderAttendees(){
   const { data, error } = await c.rpc("admin_event_attendees", { p_event: ev.id });
   if (error) { $("attendees").innerHTML = `<p class="admin-empty">${esc(error.message)}</p>`; return; }
@@ -115,7 +133,32 @@ async function renderStaff(){
 
 if (c && await loadEvent()) {
   $("admin-status").hidden = true; $("app").hidden = false;
-  fillDetails();
+  fillDetails(); renderLogistics(); loadAgenda();
+  $("content-form").description.value = ev.description || ""; $("content-form").what_to_expect.value = ev.what_to_expect || "";
+  $("logistics-btn").addEventListener("click", e => busy(e.target, async () => {
+    const publish = !ev.logistics_published;
+    if (publish && !confirm("Publish this date, time and venue on the public site? Only do this once they're confirmed.")) return;
+    const { error } = await c.rpc("admin_set_event_logistics_published", { p_event: ev.id, p_published: publish });
+    const m = $("logistics-msg"); m.hidden = false; m.dataset.kind = error ? "error" : "ok";
+    m.textContent = error ? error.message : publish ? "Published. The event page now shows the date, time and venue." : "Unpublished. The public site shows month and city only.";
+    if (!error) { await loadEvent(); renderLogistics(); await renderOverview(); }
+  }));
+  $("content-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    busy(f.querySelector("button"), async () => {
+      const { error } = await c.rpc("admin_update_event_content", { p_event: ev.id, p_description: f.description.value, p_what_to_expect: f.what_to_expect.value });
+      formMsg(f, error ? "error" : "ok", error ? error.message : "Saved. The public event page shows it now.");
+    });
+  });
+  $("agenda-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    const items = f.items.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+      const i = l.indexOf("|");
+      return i < 0 ? { time_label: "", title: l } : { time_label: l.slice(0, i).trim(), title: l.slice(i + 1).trim() };
+    });
+    busy(f.querySelector("button"), async () => {
+      const { data, error } = await c.rpc("admin_set_event_agenda", { p_event: ev.id, p_items: items });
+      formMsg(f, error ? "error" : "ok", error ? error.message : `Saved ${data} internal agenda item${data === 1 ? "" : "s"}.`);
+    });
+  });
   $("vip-exclusive").checked = !!ev.vip_exclusive;
   $("vip-exclusive").addEventListener("change", async e => {
     const { error } = await c.rpc("admin_set_event_vip_exclusive", { p_event: ev.id, p_exclusive: e.target.checked });
@@ -132,7 +175,7 @@ if (c && await loadEvent()) {
         p_venue_ok: f.venue_ok.checked, p_capacity: f.capacity.value ? Number(f.capacity.value) : null, p_sales_end: f.sales_end.value || null });
       if (error) return formMsg(f, "error", error.message);
       formMsg(f, "ok", data.missing.length ? `Saved. Still needed before sales can open: ${data.missing.join("; ")}.` : "Saved. Everything needed to open ticket sales is in place.");
-      await loadEvent(); await renderOverview();
+      await loadEvent(); renderLogistics(); await renderOverview();
     });
   });
 

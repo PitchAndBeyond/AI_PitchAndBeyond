@@ -23,7 +23,7 @@ and which settings exist. To put the site online, follow **[DEPLOYMENT.md](DEPLO
 3. Open <http://localhost:8080> in your browser.
 
 While `supabase.url` in `public/config/site.config.js` is empty, the site runs in **preview mode**:
-- Pages show the 2027 calendar and standard agenda from built-in data.
+- Pages show the 2027 calendar and a standard "What to Expect" from built-in data.
 - Forms check your input, then say **"This form isn't connected yet, so nothing was sent."**
 - Sign-in and the admin dashboard say they need the database connection.
 
@@ -248,7 +248,7 @@ Do this only once business registration, bank account, tax advice and legal revi
 ### How membership works
 - Everyone who joins before the complimentary end date (default **June 1, 2027**, midnight Boston time) is a member
   for free until that date. It's one fixed date for everyone, not an individual trial.
-- After that, membership is **$5/month** through a Stripe subscription. Nobody is charged without subscribing.
+- After that, membership is **$4.99/month** (499 cents, USD) through a Stripe subscription. Nobody is charged without subscribing.
   Members who subscribe early aren't charged until the complimentary period ends.
 - Access is calculated by the database on every request (date + Stripe-verified subscription), so it ends on time
   even if a scheduled job doesn't run.
@@ -272,3 +272,18 @@ Do this only once business registration, bank account, tax advice and legal revi
 Only name, initials, personal LinkedIn link, "looking for" and "can help with" tags and an optional note, and only to
 other active members with a visible profile. Never email, billing or account details. Members can hide their
 profile anytime (they then can't browse either), and delete their account from the dashboard.
+
+## 9. Event dates, times and venues (publishing logistics)
+
+Event pages show only what's confirmed: title, theme, month and city, description, "What to Expect", ticket prices and
+the waitlist ("Exact date, time and venue to be announced"). Dates, times and venues stay private until you publish them.
+
+1. **Admin → Events and tickets → Manage** (the event) → **Event details**: enter the confirmed start (and end) time and
+   venue → **Save event details**. Nothing changes on the public site yet.
+2. **Publish date, time and venue** → **Publish date, time and venue** → confirm. The event page now shows them, and they
+   appear in tickets, emails and search-engine data. You can unpublish while ticket sales are closed.
+3. **Public description and What to Expect**: edit the text. Blank line = new paragraph; a line starting with `- ` is a
+   bullet point. Don't add times or schedules there.
+4. **Internal agenda**: one item per line (`time | item`). Only admins and city managers can see it; it's never public.
+
+Ticket sales can only open after the date, time and venue are published (the sales checklist shows it).

@@ -63,7 +63,7 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   return { page, ctx, errors, calls: () => recorded, rpc: n => recorded.filter(c => c[0] === "rpc" && c[1] === n) };
 }
 const SESSION = { user: { id: "u1", email: "ann@example.org", user_metadata: {} } };
-const OFFER = [{ key: "vip_offer", value: { complimentary_until: "2027-06-01", monthly_price_cents: 500, timezone: "America/New_York" } }];
+const OFFER = [{ key: "vip_offer", value: { complimentary_until: "2027-06-01", monthly_price_cents: 499, timezone: "America/New_York" } }];
 const UNTIL = "2027-06-01T04:00:00+00:00";
 const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "https://www.linkedin.com/in/ann-able/", seeking: ["investors"], offering: ["mentorship"], note: null, ...m });
 
@@ -72,7 +72,7 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
   const { page, ctx, errors, calls } = await open("vip.html", { tables: { public_settings: OFFER, network_categories: [] } });
   const hero = await page.locator(".hero").innerText();
   ok(/Beyond Network/.test(hero) && /Discover people\. Build relationships\. Create opportunities\./.test(hero), "vip", "headline + tagline");
-  ok(/Join FREE until June 1, 2027\. Then just \$5\/month\./.test(hero.replace(/\s+/g, " ")), "vip", `offer text: ${hero}`);
+  ok(/Join FREE until June 1, 2027\. Then just \$4\.99\/month\./.test(hero.replace(/\s+/g, " ")), "vip", `offer text: ${hero}`);
   ok(/No credit card required\. No commitment\./.test(hero), "vip", "no card message");
   ok(/More than an event\. A network of opportunities\./.test(await page.locator("main").innerText()), "vip", "closing tagline");
   ok(await page.locator("#vj-seeking input").count() === 11 && await page.locator("#vj-offering input").count() === 15, "vip", "tag lists");
@@ -113,7 +113,7 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
 }
 
 // ---------- dashboard ----------
-const base = { complimentary_until: UNTIL, price_cents: 500, listed: true, profile: { full_name: "Ann Able", linkedin_url: "https://www.linkedin.com/in/ann-able/",
+const base = { complimentary_until: UNTIL, price_cents: 499, listed: true, profile: { full_name: "Ann Able", linkedin_url: "https://www.linkedin.com/in/ann-able/",
   seeking: ["investors"], offering: ["mentorship"], note: null, directory_consent: true, email_reminders: true }, prefill: {} };
 {
   const { page, ctx, errors, calls } = await open("dashboard.html", { session: SESSION,
@@ -133,7 +133,7 @@ const base = { complimentary_until: UNTIL, price_cents: 500, listed: true, profi
 {
   const { page, ctx } = await open("dashboard.html", { session: SESSION, rpc: { my_vip: { ...base, access: "expired", listed: false }, my_tickets: [] } });
   const card = await page.locator("#membership").innerText();
-  ok(/complimentary period has ended/.test(card) && /Subscribe for \$5\/month/.test(card), "dashboard-expired", card);
+  ok(/complimentary period has ended/.test(card) && /Subscribe for \$4\.99\/month/.test(card), "dashboard-expired", card);
   ok(await page.locator('#membership a[href="network.html"]').count() === 0, "dashboard-expired", "expired member offered the directory");
   ok(await page.locator("#prefs-form").isVisible() && await page.locator("#pw-form").isVisible(), "dashboard-expired", "account still manageable");
   await ctx.close();
@@ -197,8 +197,8 @@ const page2 = { total: 14, page: 2, page_size: 12, members: [mem({ id: "m12", fu
   const members = [{ user_id: "u2", full_name: "Bob Builder", email: "bob@example.org", linkedin_url: "https://www.linkedin.com/in/bob/", access: "complimentary", listed: true,
     joined_at: "2026-12-01T12:00:00Z", subscription_status: null, seeking: ["investors"], offering: ["=cmd"], note: null, directory_consent: true, hidden_by_admin: false }];
   const { page, ctx, rpc, errors } = await open("admin/vip.html", { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_vip_members: members,
-    admin_vip_stats: { by_access: { complimentary: 1 }, listed: 1, growth: [{ month: "2026-12", joined: 1 }], revenue: { collected_cents: 500, paid_invoices: 1, failed_invoices: 0 },
-      offer: { complimentary_until: "2027-06-01", monthly_price_cents: 500 } }, admin_update_vip_offer: {} },
+    admin_vip_stats: { by_access: { complimentary: 1 }, listed: 1, growth: [{ month: "2026-12", joined: 1 }], revenue: { collected_cents: 499, paid_invoices: 1, failed_invoices: 0 },
+      offer: { complimentary_until: "2027-06-01", monthly_price_cents: 499 } }, admin_update_vip_offer: {} },
     tables: { public_settings: [], network_categories: [{ kind: "seeking", key: "investors", label: "Investors", position: 10, is_active: true, matches: ["investment"] }] } });
   ok(/Bob Builder/.test(await page.locator("#m-table").innerText()) && /bob@example\.org/.test(await page.locator("#m-table").innerText()), "admin-vip", "members list");
   page.once("dialog", d => d.accept("Spam"));
@@ -208,11 +208,11 @@ const page2 = { total: 14, page: 2, page_size: 12, members: [mem({ id: "m12", fu
   const csv = await readFile(await dl.path(), "utf8");
   ok(/bob@example\.org/.test(csv) && csv.includes(`"'=cmd"`), "admin-vip", "CSV export (formula-safe)");
   await page.click("#t-offer");
-  ok(await page.inputValue("#of-until") === "2027-06-01" && await page.inputValue("#of-price") === "5.00", "admin-vip", "offer prefilled");
+  ok(await page.inputValue("#of-until") === "2027-06-01" && await page.inputValue("#of-price") === "4.99", "admin-vip", "offer prefilled");
   await page.fill("#of-price", "6.5"); await page.click("#offer-form button[type=submit]"); await page.waitForTimeout(150);
   ok(JSON.stringify(rpc("admin_update_vip_offer")[0]?.[2]) === JSON.stringify({ p_complimentary_until: "2027-06-01", p_monthly_price_cents: 650 }), "admin-vip", "offer saved in cents");
   await page.click("#t-stats");
-  ok(/\$5\.00/.test(await page.locator("#s-revenue").innerText()), "admin-vip", "collected revenue");
+  ok(/\$4\.99/.test(await page.locator("#s-revenue").innerText()), "admin-vip", "collected revenue");
   ok(errors.length === 0, "admin-vip", errors.join(" | "));
   await ctx.close();
 }

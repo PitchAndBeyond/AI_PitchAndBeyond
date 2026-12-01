@@ -28,7 +28,7 @@ function header(){
   return `<a class="skip" href="#main">Skip to content</a>
   <header class="site-header"><div class="wrap">
     <a class="wordmark" href="${ROOT}index.html" aria-label="${esc(SITE.brand)} home">AI Pitch <span class="amp">&amp;</span> Beyond</a>
-    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="nav-toggle__icon" aria-hidden="true"></span><span class="nav-toggle__label">Menu</span></button>
     <nav id="site-nav" class="site-nav" aria-label="Main">
       <ul class="nav-list">${links}
         <li id="nav-account"><a href="${ROOT}login.html">Sign in</a></li>
@@ -65,11 +65,19 @@ function footer(settings){
 }
 
 // Signed-in people get "My account" (dashboard) and "Sign out", plus "Admin" when the database confirms an
-// MFA-verified admin session (or "Check-in" for door staff).
+// MFA-verified admin session (or "Check-in" for door staff). VIP members with access see "Beyond Network" in place of
+// the "VIP Club" sales page, so the menu stays the same length.
 async function accountMenu(){
   const session = await getSession().catch(()=>null);
   if (!session) return;
   const li = document.getElementById("nav-account");
+  getClient().then(c => c.rpc("my_vip")).then(({ data }) => {
+    if (!["complimentary","active","canceling","past_due"].includes(data?.access)) return;
+    const vip = document.querySelector(`#site-nav a[href="${ROOT}vip.html"]`);
+    if (!vip) return;
+    vip.textContent = "Beyond Network"; vip.href = `${ROOT}network.html`;
+    if (current("network.html")) vip.setAttribute("aria-current", "page"); else vip.removeAttribute("aria-current");
+  }).catch(() => {});
   li.innerHTML = `<button type="button" class="linklike" id="sign-out">Sign out</button>`;
   li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}dashboard.html"${current("dashboard.html") ? ' aria-current="page"' : ""}>My account</a></li>`);
   const c = await getClient();
@@ -95,8 +103,36 @@ function fillContactEmail(email){
   document.querySelectorAll("[data-contact-email-row]").forEach(el => { el.hidden = !real; });
 }
 
+// Mobile menu: opens/closes with the button; closes on a link, a click outside, Escape, or leaving it with Tab.
+// Wired up immediately (not after the settings request), so the button works as soon as the page is visible.
+function wireMenu(){
+  const header = document.querySelector(".site-header"), btn = header.querySelector(".nav-toggle"),
+        nav = document.getElementById("site-nav"), label = btn.querySelector(".nav-toggle__label");
+  const desktop = matchMedia("(min-width: 961px)");
+  const setHeaderHeight = () => document.documentElement.style.setProperty("--header-h", `${header.getBoundingClientRect().height}px`);
+  const isOpen = () => nav.classList.contains("open");
+  function setOpen(open, { focus = false } = {}){
+    if (open) setHeaderHeight();
+    nav.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open)); label.textContent = open ? "Close" : "Menu";
+    btn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    document.body.classList.toggle("nav-open", open);
+    if (open && focus) nav.querySelector("a, button")?.focus();
+    if (!open && focus) btn.focus();
+  }
+  btn.setAttribute("aria-label", "Open menu");
+  btn.addEventListener("click", () => setOpen(!isOpen(), { focus: !isOpen() && btn.matches(":focus-visible") }));
+  nav.addEventListener("click", e => { if (isOpen() && (e.target.closest("a") || e.target === nav)) setOpen(false); });
+  document.addEventListener("click", e => { if (isOpen() && !header.contains(e.target)) setOpen(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && isOpen()) setOpen(false, { focus: true }); });
+  header.addEventListener("focusout", e => { if (isOpen() && e.relatedTarget && !header.contains(e.relatedTarget)) setOpen(false); });
+  desktop.addEventListener("change", () => { if (desktop.matches && isOpen()) setOpen(false); });
+  addEventListener("resize", () => { if (isOpen()) setHeaderHeight(); });
+}
+
 export async function mountLayout(){
   document.body.insertAdjacentHTML("afterbegin", header());
+  wireMenu();
   const settings = await getSettings().catch(() => ({ social:SITE.social, contactEmail:"" }));
   document.body.insertAdjacentHTML("beforeend", footer(settings));
   fillContactEmail(settings.contactEmail);
@@ -105,13 +141,6 @@ export async function mountLayout(){
     const url = settings.social[a.dataset.social];
     if (/^https:\/\//.test(url || "")) a.href = url; else a.closest(".card")?.setAttribute("hidden", "");
   });
-  const btn = document.querySelector(".nav-toggle"), nav = document.getElementById("site-nav");
-  btn.addEventListener("click", () => {
-    const open = nav.classList.toggle("open");
-    btn.setAttribute("aria-expanded", open); btn.textContent = open ? "Close" : "Menu";
-    document.body.classList.toggle("nav-open", open);
-  });
-  addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) btn.click(); });
   accountMenu();
 }
 mountLayout();

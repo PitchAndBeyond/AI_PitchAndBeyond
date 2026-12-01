@@ -76,7 +76,7 @@ export function createClient(){ return {
 }; }`;
 
 const EVENTS = [{ id: "e1", slug: "2027-01-ai-beyond-the-hype", planned_month: "2027-01-01", event_type: "AI Pitch Night",
-  theme: "AI Beyond the Hype", city_name: "Boston, Massachusetts", starts_at: null, venue_name: null, time_label: "6:00–9:00 PM",
+  theme: "AI Beyond the Hype", city_name: "Boston, Massachusetts", starts_at: null, venue_name: null, time_label: null, logistics_published: false,
   status: "coming_soon", registration_status: "waitlist", ticket_types: [] }];
 const ROWS = {
   public_events: EVENTS, public_settings: [],

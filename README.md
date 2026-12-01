@@ -14,18 +14,19 @@ The site is in **waitlist mode**; payments are **test mode only**.
 | ✅ **Verified in production** (read-only) | Database data and Row Level Security as seen by visitors; all 12 Edge Functions deployed; Cloudflare security headers; pages loading events, prices, agenda and settings from the live database (real browser on the live origin, with this repository's files) | Checked with `scripts/test-production.sh` (see "Testing") |
 | ✅ **Built and tested locally only** | Form submissions, admin dashboard + MFA sign-in, emails, ticket checkout (Stripe test mode), webhook, tickets + QR, check-in, door staff, complimentary tickets, presenter payments | Code exists and automated tests pass with simulated services. **Not yet exercised in production**: needs the remaining setup below |
 | ❌ **Blocking, needs you** | `ALLOWED_ORIGINS` and `EMAIL_CRON_SECRET` secrets, Auth URLs/sign-ups, first super admin, Resend (needs your own domain), Stripe test keys | Exact steps: **DEPLOYMENT.md → "What's left for you"** |
-| ✅ **Built and tested locally (VIP)** | VIP Club + Beyond Network: one-minute registration, email verification, personal dashboard, private member directory with search/filters/suggestions, complimentary period until June 1, 2027 then $5/month (Stripe test mode, Checkout + Customer Portal), membership emails, admin VIP tools, account deletion | **Not yet in production**: merge the pull request, then the setup in DEPLOYMENT.md → "What's left for you" |
+| ✅ **Built and tested locally (VIP)** | VIP Club + Beyond Network: one-minute registration, email verification, personal dashboard, private member directory with search/filters/suggestions, complimentary period until June 1, 2027 then $4.99/month (Stripe test mode, Checkout + Customer Portal), membership emails, admin VIP tools, account deletion | **Not yet in production**: merge the pull request, then the setup in DEPLOYMENT.md → "What's left for you" |
 | ❌ **Not built** | Live payments, multi-city admin, editing page text from the admin, internal messaging (by design: members connect on LinkedIn) | See "Later stages" |
 
 ## What admins can change without touching GitHub
 
 | Content | Where | Status |
 |---|---|---|
-| Event date, time, venue, venue permission, capacity, ticket sales end; open/close sales; cancel | Admin → Events and tickets → Manage | Admin UI (audited) |
+| Event date, time, venue (private until published), venue permission, capacity, ticket sales end; publish date/time/venue; open/close sales; cancel | Admin → Events and tickets → Manage | Admin UI (audited) |
 | Startup applications, investor interest, partner inquiries, contact messages, waitlist, VIP list (statuses, CSV) | Admin → Records | Admin UI (audited) |
 | Presenter approval + payment link, complimentary tickets, door staff, attendee lists | Admin → Records / Manage event | Admin UI (audited) |
 | Ticket prices, ticket types, planned standard prices | Supabase → Table Editor → `ticket_types` | No admin screen yet (dashboard edit, not audited) |
-| Agenda items | Supabase → Table Editor → `event_agenda_items` | No admin screen yet |
+| Event description and "What to Expect" (public) | Admin → Events and tickets → Manage → Public description and What to Expect | Admin UI (audited) |
+| Internal operational agenda (never public) | Admin → Events and tickets → Manage → Internal agenda | Admin UI (audited) |
 | VIP complimentary end date and monthly price | Admin → VIP Club → Offer and price | Admin UI (audited) |
 | VIP members (suspend/restore, hide profiles, CSV), networking categories, growth and membership revenue | Admin → VIP Club | Admin UI (audited) |
 | VIP-only networking events | Admin → Events and tickets → Manage → VIP networking event | Admin UI (audited) |
@@ -80,7 +81,7 @@ until you set `platform_settings.contact_email`), LinkedIn URL, Cloudflare Turns
 cd public && python3 -m http.server 8080
 # open http://localhost:8080
 ```
-With `supabase.url` empty in `public/config/site.config.js`, the site runs in **preview mode**: it shows the 2027 calendar and standard agenda from built-in data. Forms show a "not connected yet" message until Supabase is configured.
+With `supabase.url` empty in `public/config/site.config.js`, the site runs in **preview mode**: it shows the 2027 calendar and a standard "What to Expect" from built-in data. Forms show a "not connected yet" message until Supabase is configured.
 
 ## Repository layout
 | Path | What it is | Deployed by |
@@ -181,7 +182,7 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 ### VIP Club + Beyond Network ✅ (built and tested locally; not yet in production)
 | Item | Status |
 |---|---|
-| Fixed promotional period (complimentary until June 1, 2027, America/New_York), then $5/month; replaces the 90-day trial setting (migration 15); admin-configurable date and price | Completed, tested (Postgres 16, incl. the midnight Boston boundary) |
+| Fixed promotional period (complimentary until June 1, 2027, America/New_York), then $4.99/month; replaces the 90-day trial setting (migration 15); admin-configurable date and price | Completed, tested (Postgres 16, incl. the midnight Boston boundary) |
 | Access computed live from the date and Stripe-verified state, so it expires even if scheduled jobs fail; suspended / unverified / expired members excluded | Completed, tested |
 | Registration in under a minute: name, email, password, personal LinkedIn (validated), looking-for + can-help tags, optional note, consent; existing accounts reuse stored name/LinkedIn | Completed, tested (DB + browser) — **email verification requires your Supabase Auth settings** |
 | Beyond Network directory: members only, public fields only, search, filters, pagination (max 24), rate limit, suggested connections (database matching) | Completed, tested (DB + browser) |
@@ -189,6 +190,14 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Stripe subscription: Checkout (first charge on the complimentary end date), Customer Portal, cancellation, failed payments, duplicate prevention, signed webhooks | Completed, tested (functions + DB) — **requires Stripe test mode on the deployed project** |
 | Membership emails: welcome, 30/7/1-day reminders, subscription confirmed, expired, cancellation, payment failed | Completed, tested (templates + queueing) — **requires Resend** |
 | Admin VIP tools: members, suspend/restore, hide profiles, categories (incl. matching), offer + price, growth, collected revenue, CSV, VIP-only events | Completed, tested (DB + browser) |
+
+### December fixes: VIP $4.99, mobile menu, private event logistics ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| VIP price $4.99/month (499 cents) after the complimentary period ending June 1, 2027; one setting (`platform_settings.vip_offer`, migration 20) feeds pages, dashboard, emails and Stripe Checkout; preview fallback in `site.config.js` (`SITE.vip`) | Completed, tested (DB + functions + browser) — **live Stripe Checkout requires Stripe test keys** |
+| Mobile menu fixed (root cause: `backdrop-filter` on the sticky header trapped the fixed menu panel; menu button also waited for a network request). Closes on link, outside click, Escape; VIP members get "Beyond Network" | Completed, tested (simulated 320–768 px + emulated iPhone 13 / Pixel 7 in Chromium; **not tested on real devices or Safari/WebKit**) |
+| No unconfirmed times, durations or agendas in public pages, data, tickets, emails or SEO; date/time/venue public only after an admin publishes them (migration 21); "What to Expect" per event | Completed, tested (DB + browser) |
+| Admin: publish/unpublish logistics, edit description + What to Expect, internal agenda | Completed, tested (DB + browser) |
 
 ### Partners and sponsors ✅ (built and tested locally; not yet in production)
 | Item | Status |
@@ -206,9 +215,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (16 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (17 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (39 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (413) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club (56) + partners & sponsors (31) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (417) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club (56) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 

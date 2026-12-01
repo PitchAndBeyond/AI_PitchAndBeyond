@@ -9,12 +9,17 @@ export function ticketCard(ev, { h = 2, buy = false } = {}){
   const state = ev.sales_state || "waitlist";
   const types = ev.ticket_types || [];
   const ga = types.find(t => t.kind === "general" && t.state === "on_sale") || types.find(t => t.kind === "general" || /general/i.test(t.name));
-  const facts = [
-    ["Month", monthLabel(ev.planned_month)], ["Day", when.date], ["Time", ev.time_label || "TBD"],
-    ["Venue", ev.venue_name || "TBD"], ["City", ev.city_name]
-  ];
+  // Date, time and venue only once an admin has confirmed and published them (the database masks them until then).
+  const city = ev.city_short || String(ev.city_name || "").split(",")[0];
+  const confirmed = Boolean(ev.logistics_published && ev.starts_at);
+  const time = ev.time_label || (ev.starts_at ? new Date(ev.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: ev.timezone || "America/New_York" }) : "");
+  const logistics = confirmed
+    ? `<dl class="facts">${[["Date", when.date], ["Time", time], ["Venue", ev.venue_name], ["City", ev.city_name]]
+        .filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`
+    : `<p class="ticket__when">${esc(monthLabel(ev.planned_month))} · ${esc(city)}</p>
+       <p class="muted m0">Exact date, time and venue to be announced.</p>`;
   const stats = ev.event_type === "AI Pitch Night"
-    ? `<p class="muted m0">${esc(ev.startup_slots||"4–5")} startups · ${esc(attendanceLabel(ev.expected_attendance ?? 40))} · 3-hour experience</p>` : "";
+    ? `<p class="muted m0">${esc(ev.startup_slots||"4–5")} startups · ${esc(attendanceLabel(ev.expected_attendance ?? 40))}</p>` : "";
   const extra = `<a class="btn btn--ghost" href="pitch.html">Apply to pitch</a>
        <a class="btn btn--ghost" href="investors.html">${state === "on_sale" ? "Investor registration" : "Investor interest"}</a>`;
   let primary;
@@ -44,7 +49,7 @@ export function ticketCard(ev, { h = 2, buy = false } = {}){
     <div class="ticket__main">
       <p class="ticket__type">${esc(ev.event_type)}${ev.vip_exclusive ? ' <span class="status">VIP members</span>' : ""} <span class="status${ev.status==="planned" && state==="waitlist"?" status--planned":""}">${esc(pill)}</span></p>
       <h${h} id="ev-title" class="ticket__theme">${esc(ev.theme)}</h${h}>
-      <dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      ${logistics}
       ${stats}
       <div class="actions">${primary}${extra}</div>
     </div>

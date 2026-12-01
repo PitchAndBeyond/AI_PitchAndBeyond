@@ -68,12 +68,13 @@ async function open(path){
   ok(errors.length === 0, "events", errors.join(" | "));
   await page.close();
 }
-// Event detail: agenda from event_agenda_items
+// Event detail: month + city only, "What to Expect" from the database, no times or agenda
 {
   const { page, errors, api } = await open("event.html?e=2027-01-ai-beyond-the-hype");
-  ok(api.some(a => /^200 GET \/rest\/v1\/event_agenda_items/.test(a)), "event", `agenda not loaded from the database: ${api.join(" | ")}`);
-  ok(await page.locator(".agenda li").count() === 11, "event", "11 agenda items");
-  ok(/Day TBD/.test(await page.locator(".facts").innerText()), "event", "date stays TBD");
+  const main = await page.locator("main").innerText();
+  ok(!api.some(a => /event_agenda_items/.test(a)) && await page.locator(".agenda").count() === 0, "event", "agenda requested or shown");
+  ok(/January 2027 · Boston/.test(main) && main.includes("Exact date, time and venue to be announced."), "event", "month/city + to be announced");
+  ok(!/\d:\d\d|\d ?(AM|PM)\b|hour/i.test(main) && /What to Expect/.test(main), "event", "times shown or What to Expect missing");
   ok(errors.length === 0, "event", errors.join(" | "));
   await page.close();
 }

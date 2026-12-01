@@ -50,7 +50,7 @@ export function createClient(){ return {
 }; }`;
 
 const EV = { id: "e1", slug: "2027-01-ai-beyond-the-hype", planned_month: "2027-01-01", event_type: "AI Pitch Night", theme: "AI Beyond the Hype",
-  city_name: "Boston, Massachusetts", starts_at: "2027-01-22T23:00:00Z", venue_name: "Test Hall", time_label: "6:00–9:00 PM", status: "registration_open",
+  city_name: "Boston, Massachusetts", starts_at: "2027-01-22T23:00:00Z", venue_name: "Test Hall", time_label: "6:00–9:00 PM", logistics_published: true, status: "registration_open",
   registration_status: "open", timezone: "America/New_York", sales_state: "on_sale",
   ticket_types: [{ id: "tt-ga", name: "General Admission", kind: "general", price_cents: 2900, planned_standard_cents: 4900, state: "on_sale" }] };
 const TOKEN = "TkTkTkTkTkTkTkTkTkTkTkTkTkTkTkT1";

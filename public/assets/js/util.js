@@ -2,7 +2,7 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","
 export const money = (cents, cur="USD") => new Intl.NumberFormat("en-US",{style:"currency",currency:cur,minimumFractionDigits:0}).format(cents/100);
 export const monthLabel = ym => new Date(ym.slice(0,7)+"-15T12:00:00Z").toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
 export function eventWhen(ev){
-  if (!ev.starts_at) return { date:"Day TBD", full:`${monthLabel(ev.planned_month)} · date TBD` };
+  if (!ev.starts_at) return { date:"Day TBD", full:`${monthLabel(ev.planned_month)} · date to be announced` };
   const d = new Date(ev.starts_at);
   const date = d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:ev.timezone||"America/New_York"});
   return { date, full:date };

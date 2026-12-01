@@ -39,7 +39,7 @@
 
       <h2 class="admin-h">Event details</h2>
       <form class="form form--wide" id="details-form" novalidate>
-        <p class="form-note">Times are Boston time. Leave the date empty while it's TBD.</p>
+        <p class="form-note">Times are Boston time. Leave the date empty while it's TBD. Saved details stay private until you publish them below.</p>
         <div class="field"><label for="d-start">Start</label><input id="d-start" name="starts" type="datetime-local"></div>
         <div class="field"><label for="d-end">End <span class="hint">(optional)</span></label><input id="d-end" name="ends" type="datetime-local"></div>
         <div class="field"><label for="d-venue">Venue name</label><input id="d-venue" name="venue_name" maxlength="160"></div>
@@ -48,6 +48,28 @@
         <div class="field"><label for="d-cap">Capacity (leave blank for no limit) <span class="hint">When set, every ticket counts: paid, presenter and complimentary.</span></label><input id="d-cap" name="capacity" type="number" min="1" max="5000" inputmode="numeric"></div>
         <div class="field"><label for="d-salesend">Ticket sales end <span class="hint">(optional; default: event start)</span></label><input id="d-salesend" name="sales_end" type="datetime-local"></div>
         <button class="btn btn--primary" type="submit">Save event details</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Publish date, time and venue</h2>
+      <p class="muted">The public site shows only the month and city ("Exact date, time and venue to be announced") until you publish. Publish only confirmed details; ticket sales need them published.</p>
+      <p id="logistics-state"></p>
+      <div class="actions"><button class="btn btn--primary" type="button" id="logistics-btn"></button></div>
+      <p class="form-msg" id="logistics-msg" role="status" aria-live="polite" hidden></p>
+
+      <h2 class="admin-h">Public description and What to Expect</h2>
+      <form class="form form--wide" id="content-form" novalidate>
+        <div class="field"><label for="ct-desc">Description <span class="hint">(up to 1,000 characters)</span></label><textarea id="ct-desc" name="description" maxlength="1000" rows="3"></textarea></div>
+        <div class="field"><label for="ct-expect">What to Expect <span class="hint">(blank line between paragraphs; start a line with "- " for a bullet point. No times or schedules.)</span></label><textarea id="ct-expect" name="what_to_expect" maxlength="3000" rows="9"></textarea></div>
+        <button class="btn btn--primary" type="submit">Save public content</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Internal agenda</h2>
+      <p class="muted">For the team and door staff planning only. Never shown on the public site. One item per line: <code>time | item</code> (the time is optional).</p>
+      <form class="form form--wide" id="agenda-form" novalidate>
+        <div class="field"><label for="ag-items">Agenda items</label><textarea id="ag-items" name="items" rows="10"></textarea></div>
+        <button class="btn btn--primary" type="submit">Save internal agenda</button>
         <p class="form-msg" role="status" aria-live="polite" hidden></p>
       </form>
 

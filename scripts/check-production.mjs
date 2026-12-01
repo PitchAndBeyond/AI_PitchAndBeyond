@@ -30,8 +30,22 @@ const json = async r => { try { return await r.json(); } catch { return null; } 
     ? out("PASS", "database", "expected attendance 40 (shown as 40+)") : out("WARN", "database", "expected attendance differs from 40");
 }
 {
-  const r = await get("/rest/v1/event_agenda_items?select=count"); const j = await json(r);
-  j?.[0]?.count >= 11 ? out("PASS", "database", `${j[0].count} agenda items readable`) : out("FAIL", "database", "agenda items missing");
+  // Unconfirmed logistics stay private (migration 21): no times/venues/agendas for visitors until an admin publishes them.
+  const pe = await json(await get("/rest/v1/public_events?select=*"));
+  const leaked = (pe || []).filter(e => !e.logistics_published && (e.time_label || e.starts_at || e.venue_name));
+  const migrated = (pe || []).length && "logistics_published" in pe[0];
+  !migrated ? out("WARN", "events", "event logistics migration (21) not deployed yet: placeholder times are still public", "Merge the pull request into main")
+    : leaked.length ? out("FAIL", "events", `unpublished date/time/venue visible for: ${leaked.map(e => e.slug).join(", ")}`)
+    : out("PASS", "events", "no unconfirmed dates, times or venues in public event data");
+  if (migrated) {
+    const ev = await get("/rest/v1/events?select=time_label&limit=1"); const ej = await json(ev);
+    (ev.ok && Array.isArray(ej) && ej.length === 0) || ev.status === 401 ? out("PASS", "events", "events table (internal fields) closed to visitors")
+      : out("FAIL", "events", "visitors can read the events table directly");
+    const ag = await json(await get("/rest/v1/event_agenda_items?select=id&limit=1"));
+    Array.isArray(ag) && ag.length === 0 ? out("PASS", "events", "internal agendas are private") : out("FAIL", "events", "agenda items readable by visitors");
+    (pe || []).every(e => e.what_to_expect) ? out("PASS", "events", "every event has a 'What to Expect' text")
+      : out("WARN", "events", "some events have no 'What to Expect' text", "Admin → Events → Manage → Public description and What to Expect");
+  }
   const s = await json(await get("/rest/v1/public_settings?select=key,value"));
   const social = s?.find(x => x.key === "social")?.value;
   social?.instagram ? out("PASS", "database", "public settings readable (social links)") : out("FAIL", "database", "public settings missing");
@@ -66,6 +80,10 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
     offer?.complimentary_until && !("trial_days" in offer)
       ? out("PASS", "vip", `VIP offer: complimentary until ${offer.complimentary_until}, then $${(offer.monthly_price_cents / 100).toFixed(2)}/month`)
       : out("FAIL", "vip", "VIP offer still uses the old trial setting");
+    offer?.monthly_price_cents === 499 ? out("PASS", "vip", "VIP price is 499 cents ($4.99/month)")
+      : out("WARN", "vip", `VIP price is ${offer?.monthly_price_cents} cents, expected 499`, "Merge the pull request (migration 20) or Admin → VIP Club → Offer and price");
+    offer?.complimentary_until === "2027-06-01" ? out("PASS", "vip", "complimentary period ends June 1, 2027")
+      : out("WARN", "vip", `complimentary end is ${offer?.complimentary_until}`);
     for (const t of ["member_profiles", "vip_memberships", "membership_invoices"]) {
       const r = await get(`/rest/v1/${t}?select=*&limit=1`); const j = await json(r);
       if (!(r.ok && Array.isArray(j) && j.length === 0)) out("FAIL", "security", `anonymous visitor can read ${t}`);

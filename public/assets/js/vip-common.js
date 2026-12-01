@@ -44,7 +44,7 @@ export const initials = name => String(name || "").trim().split(/\s+/).filter(Bo
 
 // Promotional terms from public settings (admin-configurable). Fallback = launch terms.
 export async function vipOffer(){
-  const base = { until: "2027-06-01", price_cents: 500, timezone: "America/New_York" };
+  const base = { until: SITE.vip.complimentaryUntil, price_cents: SITE.vip.monthlyPriceCents, timezone: SITE.vip.timezone };
   if (!isConfigured()) return base;
   const c = await getClient();
   const { data } = await c.from("public_settings").select("value").eq("key", "vip_offer").maybeSingle();
