@@ -94,6 +94,8 @@ do $$ declare me jsonb := my_vip(); begin
 end $$;
 reset role;
 
+-- (migration 25: browsing requires accepted community guidelines; tested in 92_vip_moderation)
+update vip_memberships set guidelines_accepted_at = now() where guidelines_accepted_at is null;
 -- V5 directory: active, consented, complete members only; public fields only
 select pg_temp.as_user('00000000-0000-0000-0000-000000000041'); set role authenticated;
 do $$ declare r jsonb; names text; begin
@@ -151,7 +153,7 @@ reset role;
 -- V6 rate limit on directory reads (bulk extraction)
 select pg_temp.as_user('00000000-0000-0000-0000-000000000042'); set role authenticated;
 do $$ declare i int; begin
-  for i in 1..238 loop perform directory_search(); end loop;   -- 240 allowed per hour (2 used? none yet for Bob) → 238 fine
+  for i in 1..118 loop perform directory_search(); end loop;   -- 120 allowed per hour since migration 25 (was 240)
   perform directory_search(); perform directory_search();
   begin perform directory_search(); raise exception 'V6 no rate limit'; exception when program_limit_exceeded then null; end;
 end $$;
