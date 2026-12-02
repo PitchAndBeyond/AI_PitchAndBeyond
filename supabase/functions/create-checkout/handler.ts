@@ -1,8 +1,12 @@
-// POST { event_slug, ticket_type_id, website (honeypot), turnstile_token? } → { ok, url }
+// POST { event_slug, ticket_type_id, website (honeypot), turnstile_token? } → { ok, url, vip }
 // Price, availability and sales window come from the database. One ticket per checkout.
+// VIP price: automatic for a signed-in member with access. The caller is identified from their OWN access token
+// (Authorization header), and apply_vip_price() re-checks membership in the database. Nothing in the request body
+// (price, member flag, email) is ever used for pricing.
 import { type FormSpec } from "../_shared/form.ts";
 import { Invalid, text } from "../_shared/validate.ts";
 import { checkoutParams, sessionExpiry } from "../_shared/stripe.ts";
+import { callerId, userDbFromEnv } from "../_shared/auth.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const REASONS: Record<string, string> = {
@@ -23,7 +27,7 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
   name: "checkout",
   rate: { max: 10, windowSeconds: 3600 },
   validate,
-  async save(d, db, deps) {
+  async save(d, db, deps, req) {
     const stripe = deps.stripe();   // fails fast (503) if payments aren't configured
     const site = deps.env("SITE_URL") ?? "";
     const { data: ev } = await db.from("events").select("id, is_published").eq("slug", d.slug).maybeSingle();
@@ -31,22 +35,34 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
     const { data: r, error } = await db.rpc("reserve_ticket", { p_event: ev.id, p_type: d.ticketTypeId });
     if (error) throw error;
     if (!r.ok) throw new Invalid(REASONS[r.reason] ?? REASONS.not_found);
+    // Signed in? Let the database decide the VIP price (falls back to the standard price for everyone else).
+    const caller = req ? await callerId(req, deps.userDb ?? userDbFromEnv).catch(() => null) : null;
+    let vip: { applied: boolean; price_cents?: number; email?: string } = { applied: false };
+    if (caller) {
+      const { data: v, error: vErr } = await db.rpc("apply_vip_price", { p_reservation: r.reservation_id, p_user: caller.id });
+      if (vErr) { await db.rpc("release_reservation", { p_reservation: r.reservation_id }); throw vErr; }
+      if (v?.applied) vip = v;
+    }
+    const priceCents = vip.applied ? vip.price_cents! : r.price_cents;
     // Stripe needs ≥30 min; sessionExpiry() asks for 31. The hold is then extended past it (below).
     const expiresAt = sessionExpiry(new Date(Date.now() + r.hold_minutes * 60_000));
     try {
       const session = await stripe.createCheckoutSession(checkoutParams({
         kind: "ticket", reservationId: r.reservation_id, productName: `${r.ticket_name}: ${r.event_label}`,
-        description: "One ticket. Held for you while you check out.", priceCents: r.price_cents, currency: r.currency,
+        description: vip.applied ? "One VIP member ticket for your own admission. Held for you while you check out."
+          : "One ticket. Held for you while you check out.", priceCents, currency: r.currency,
         siteUrl: site, expiresAt,
         cancelPath: `/checkout-cancel.html?e=${encodeURIComponent(r.event_slug)}`,
-        allowPromotionCodes: true, collectAttendeeName: true,
+        // VIP: the member's verified email is fixed in Stripe, and promotion codes can't be stacked on the VIP price.
+        allowPromotionCodes: !vip.applied, collectAttendeeName: true, customerEmail: vip.applied ? vip.email : undefined,
       }), `checkout:${r.reservation_id}`);
-      const { error: attachErr } = await db.rpc("attach_checkout_session", { p_reservation: r.reservation_id, p_session: session.id });
+      const { error: attachErr } = await db.rpc("attach_checkout_session", { p_reservation: r.reservation_id, p_session: session.id,
+        ...(vip.applied ? { p_email: vip.email } : {}) });
       if (attachErr) throw attachErr;
       // Keep the seat held until the Stripe page itself expires (+2 min), so nobody pays after their hold lapsed.
       const { error: extErr } = await db.rpc("extend_hold_to_session", { p_reservation: r.reservation_id, p_session_expires: expiresAt.toISOString() });
       if (extErr) console.error("extend_hold_to_session failed; the late-payment safety net still applies", extErr);
-      return { response: { url: session.url } };
+      return { response: { url: session.url, vip: vip.applied } };
     } catch (e) {
       await db.rpc("release_reservation", { p_reservation: r.reservation_id });   // give the seat back
       throw e;
