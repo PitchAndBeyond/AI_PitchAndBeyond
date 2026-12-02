@@ -33,5 +33,6 @@ psql -q -v ON_ERROR_STOP=1 -d $PROD -c "do \$\$ begin
             or (e.event_type = 'Beyond Connections' and t.price_cents = 2900 and t.vip_price_cents = 1900))) = 21, 'production apply: prices';
   assert (select count(*) from public.event_agenda_items) = 132, 'production apply: expected 132 agenda items';
   assert (select count(*) from public.platform_settings) >= 6, 'production apply: settings missing';
+  assert (select value->>'linkedin' from public.platform_settings where key = 'social') = 'https://www.linkedin.com/company/ai-pitch-beyond/', 'production apply: LinkedIn page';
 end \$\$;"
 echo " PRODUCTION-LIKE APPLY (migrations only, no seed) PASSED"

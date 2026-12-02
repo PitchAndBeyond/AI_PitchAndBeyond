@@ -12,6 +12,9 @@ do $$ begin
   assert (select price_cents from ticket_types t join events e on e.id = t.event_id where e.slug = '2027-02-ai-agents-the-digital-workforce' and t.kind = 'presenter') = 5900, 'D3 presenter price';
   assert (select planned_standard_cents from ticket_types t join events e on e.id = t.event_id where e.slug = '2027-01-ai-beyond-the-hype' and t.kind = 'general') = 4900, 'D4 planned standard';
   assert (select value->>'instagram' from platform_settings where key = 'social') = 'https://www.instagram.com/ai_businessmindset/reels/', 'D5 social';
+  assert (select value->>'linkedin' from platform_settings where key = 'social') = 'https://www.linkedin.com/company/ai-pitch-beyond/'
+     and (select value->>'tiktok' from platform_settings where key = 'social') = 'https://www.tiktok.com/@ai.business.minds', 'D5b LinkedIn company page (migration 28), others kept';
+  assert (select value->>'linkedin' from public_settings where key = 'social') = 'https://www.linkedin.com/company/ai-pitch-beyond/', 'D5c public';
   assert (select value #>> '{}' from platform_settings where key = 'contact_email') = '', 'D6 contact email empty until configured';
   assert not exists (select 1 from platform_settings where value::text like '%example.com%'), 'D7 placeholder email in settings';
   assert (select expected_attendance from events where slug = '2027-01-ai-beyond-the-hype') = 40, 'D8 expected attendance';

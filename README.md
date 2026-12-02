@@ -264,6 +264,11 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Smart Connections: up to 3 suggestions, complementary "Looking for"/"Can help with"; with consent (off by default) members going to the same upcoming Beyond Connections event come first ("Also going to …") | Completed, tested (DB + browser) |
 | VIP page and homepage benefits (five implemented benefits) + "One event discount can cover your monthly membership." | Completed, tested (browser) |
 
+### LinkedIn company page ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| "Follow on LinkedIn" on the Media page and the LinkedIn icon in the footer, `https://www.linkedin.com/company/ai-pitch-beyond/`, new tab with `noopener noreferrer`; URL in `site.config.js` (`SITE.social.linkedin`) and, because the database setting overrides the file, filled into `platform_settings.social` by migration 28 only where it was still empty | Completed, tested (DB + browser at 320–1280 px and emulated iPhone 13) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -275,7 +280,7 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 |---|---|
 | `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (23 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (57 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (93, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page (125) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (93, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page incl. LinkedIn link, footer and phone layout (141) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 
