@@ -59,7 +59,7 @@ Deno.test("latest-video: backup path skips Shorts when the long-form feed is una
 });
 
 Deno.test("latest-video: fresh cache is served without contacting YouTube", async () => {
-  const r = await run({ cache: { video_id: "sa6hGksnxlU", title: "Cached", checked_at: new Date(NOW - CHECK_EVERY_MS / 2).toISOString() } });
+  const r = await run({ cache: { video_id: "sa6hGksnxlU", title: "Cached", videos: [{ video_id: "sa6hGksnxlU", title: "Cached" }], checked_at: new Date(NOW - CHECK_EVERY_MS / 2).toISOString() } });
   assertEquals([r.body.video_id, r.body.title, r.body.source], ["sa6hGksnxlU", "Cached", "auto"]);
   assertEquals(r.fetched, []);
 });
@@ -159,4 +159,14 @@ Deno.test("latest-video: manual override shows only the chosen video", async () 
   const r = await run({ config: { mode: "manual", fallback_video_id: "sa6hGksnxlU", fallback_title: "Pinned" },
     cache: { videos: [{ video_id: "iFRvtWEwZfY", title: "A" }] } });
   assertEquals(r.body.videos, [{ video_id: "sa6hGksnxlU", title: "Pinned", published_at: null }]);
+});
+
+Deno.test("latest-video: an outdated single-video cache (the production state before this fix) is re-checked → three videos", async () => {
+  // Exactly what production held: one video, no "videos" list, checked minutes ago.
+  const r = await run({ cache: { video_id: "iFRvtWEwZfY", title: "Can AI Grade", checked_at: new Date(NOW - 5 * 60_000).toISOString() },
+    routes: { "playlist_id=UULF": ok(FIVE) } });
+  assertEquals(r.fetched.some(u => u.includes("playlist_id=UULF")), true);
+  assertEquals(r.body.videos.map((v: Row) => v.video_id), ["iFRvtWEwZfY", "sa6hGksnxlU", "N2japLcXHxo"]);
+  assertEquals(new Set(r.body.videos.map((v: Row) => v.video_id)).size, 3);
+  assertEquals(r.body.videos.every((v: Row) => v.title && v.published_at), true);
 });

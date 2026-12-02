@@ -69,7 +69,7 @@ export async function newestFullLengthVideos(deps: LatestVideoDeps, channelId: s
   const c = await deps.fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, { headers: UA });
   if (!c.ok) throw new Error(`feed answered ${c.status}`);
   const found: Video[] = [];
-  for (const v of parseFeed(await c.text()).sort(newestFirst).slice(0, 12)) {
+  for (const v of parseFeed(await c.text()).sort(newestFirst)) {   // the channel feed lists the ~15 newest uploads
     const s = await deps.fetch(`https://www.youtube.com/shorts/${v.video_id}`, { headers: UA, redirect: "manual" });
     if (s.status !== 200) found.push(v);   // not a Short
     if (found.length >= count) break;
@@ -113,7 +113,8 @@ export function latestVideoHandler(deps: LatestVideoDeps = defaultLatestVideoDep
 
     if (config.mode === "manual") return reply(await fallback());
     const age = (k: string) => cache[k] ? deps.now() - Date.parse(cache[k]) : Infinity;
-    if (cache.video_id && age("checked_at") < CHECK_EVERY_MS) return fromCache("auto")!;
+    // A cache written before the three-video list existed (no "videos") is outdated: re-check YouTube now.
+    if (cache.video_id && Array.isArray(cache.videos) && age("checked_at") < CHECK_EVERY_MS) return fromCache("auto")!;
     if (age("last_attempt_at") < RETRY_AFTER_FAILURE_MS) {   // recent failure: don't hammer YouTube
       return fromCache("cache") ?? reply(await fallback());
     }

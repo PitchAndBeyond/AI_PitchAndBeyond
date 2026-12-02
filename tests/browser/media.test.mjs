@@ -77,17 +77,17 @@ const INTRO = "Explore founder interviews, AI insights and event highlights. Sta
 
 // ---------- Layout at several widths, fresh cache (no function call) ----------
 for (const width of [320, 390, 768, 1280]) {
-  const { page, ctx, errors, calls } = await open("media.html", { tables: settings({}, { ...LATEST, checked_at: NOWISO() }) }, { width, height: 900 });
+  const { page, ctx, errors, calls } = await open("media.html", { tables: settings({}, { ...LATEST, videos: [LATEST], checked_at: NOWISO() }) }, { width, height: 900 });
   const main = await page.locator("main").innerText();
   ok(main.includes(INTRO), `media-${width}`, "intro text");
   ok(!/Coming soon on this page/.test(main) && await page.locator("main .card").count() === 0, `media-${width}`, "old cards still there");
   const heads = await page.locator("main h2").allInnerTexts();
-  ok(heads[0] === "Latest Interview" && heads[1] === "Follow Us", `media-${width}`, `section order: ${heads}`);
-  const src = await page.getAttribute(".video iframe", "src");
+  ok(heads[0] === "Latest Interviews" && heads[1] === "Follow Us", `media-${width}`, `section order: ${heads}`);
+  const src = await page.getAttribute(".video-item--featured iframe", "src");
   ok(src === "https://www.youtube-nocookie.com/embed/iFRvtWEwZfY?rel=0&playsinline=1" && !/autoplay/.test(src), `media-${width}`, `embed src ${src}`);
-  ok(await page.getAttribute(".video iframe", "allow").then(a => !/autoplay/.test(a)), `media-${width}`, "autoplay permission granted");
-  ok(await page.locator(".video__title").innerText() === LATEST.title, `media-${width}`, "video title");
-  const box = await page.locator(".video").boundingBox();
+  ok(await page.getAttribute(".video-item--featured iframe", "allow").then(a => !/autoplay/.test(a)), `media-${width}`, "autoplay permission granted");
+  ok(await page.locator(".video-item--featured .video__title").innerText() === LATEST.title, `media-${width}`, "video title");
+  const box = await page.locator(".video-item--featured .video").boundingBox();
   ok(box && Math.abs(box.width / box.height - 16 / 9) < 0.03 && box.width <= width, `media-${width}`, `16:9 box ${JSON.stringify(box)}`);
   ok(!calls().some(c => c[0] === "fn"), `media-${width}`, "fresh cache should not call the function");
   // Follow Us
@@ -110,37 +110,93 @@ for (const width of [320, 390, 768, 1280]) {
   const { page, ctx, calls } = await open("media.html", { tables: settings({}, { ...LATEST, video_id: "sa6hGksnxlU", checked_at: OLD }),
     fn: { "latest-video": { ok: true, video_id: "AbCdEfGhIjK", title: "Brand <new> interview", source: "auto" } } });
   ok(calls().some(c => c[0] === "fn" && c[1] === "latest-video"), "media-stale", "function not called");
-  ok(/embed\/AbCdEfGhIjK/.test(await page.getAttribute(".video iframe", "src")) && await page.locator(".video__title").innerText() === "Brand <new> interview", "media-stale", "new video + escaped title");
+  ok(/embed\/AbCdEfGhIjK/.test(await page.getAttribute(".video-item--featured iframe", "src")) && await page.locator(".video-item--featured .video__title").innerText() === "Brand <new> interview", "media-stale", "new video + escaped title");
   await ctx.close();
 }
 {
   const { page, ctx } = await open("media.html", { tables: settings({}, { ...LATEST, checked_at: OLD }), fnError: { "latest-video": "down" } });
-  ok(/embed\/iFRvtWEwZfY/.test(await page.getAttribute(".video iframe", "src")), "media-fn-down", "last known video");
+  ok(/embed\/iFRvtWEwZfY/.test(await page.getAttribute(".video-item--featured iframe", "src")), "media-fn-down", "last known video");
   await ctx.close();
 }
 {
   const { page, ctx } = await open("media.html", { tables: settings({ fallback_video_id: "sa6hGksnxlU", fallback_title: "Agency before agents" }, {}), fnError: { "latest-video": "down" } });
-  ok(/embed\/sa6hGksnxlU/.test(await page.getAttribute(".video iframe", "src")) && /Agency before agents/.test(await page.locator(".video__title").innerText()), "media-fallback", "admin fallback");
+  ok(/embed\/sa6hGksnxlU/.test(await page.getAttribute(".video-item--featured iframe", "src")) && /Agency before agents/.test(await page.locator(".video-item--featured .video__title").innerText()), "media-fallback", "admin fallback");
   await ctx.close();
 }
 {
   const { page, ctx, errors } = await open("media.html", { tables: settings(), fnError: { "latest-video": "down" } });
   // nothing in the database and the function unreachable: the built-in default video (site.config.js) is shown
-  ok(/embed\/iFRvtWEwZfY/.test(await page.getAttribute(".video iframe", "src") || ""), "media-none", "default video");
+  ok(/embed\/iFRvtWEwZfY/.test(await page.getAttribute(".video-item--featured iframe", "src") || ""), "media-none", "default video");
   ok(!/can't be shown here/.test(await page.locator("#latest-video").innerText()), "media-none", "error message shown");
   ok(errors.filter(e => !/Failed to load resource/.test(e)).length === 0, "media-none", errors.join(" | "));
   await ctx.close();
 }
 {
   const { page, ctx, calls } = await open("media.html", { tables: settings({ mode: "manual", fallback_video_id: "sa6hGksnxlU", fallback_title: "Pinned" }, { ...LATEST, checked_at: NOWISO() }) });
-  ok(/embed\/sa6hGksnxlU/.test(await page.getAttribute(".video iframe", "src")) && !calls().some(c => c[0] === "fn"), "media-manual", "manual video without a function call");
+  ok(/embed\/sa6hGksnxlU/.test(await page.getAttribute(".video-item--featured iframe", "src")) && !calls().some(c => c[0] === "fn"), "media-manual", "manual video without a function call");
   await ctx.close();
 }
 
 { // the production bug: the function call is blocked (CORS) and nothing is cached → still a video, never the error
   const { page, ctx } = await open("media.html", { tables: settings({ fallback_video_id: "iFRvtWEwZfY", fallback_title: "Can AI Grade Better Than Teachers?" }, {}),
     fnError: { "latest-video": "Failed to send a request to the Edge Function" } }, { width: 390, height: 844 });
-  ok(/embed\/iFRvtWEwZfY/.test(await page.getAttribute(".video iframe", "src") || "") && /Can AI Grade Better/.test(await page.locator(".video__title").innerText()), "media-cors", "default video while the function is blocked");
+  ok(/embed\/iFRvtWEwZfY/.test(await page.getAttribute(".video-item--featured iframe", "src") || "") && /Can AI Grade Better/.test(await page.locator(".video-item--featured .video__title").innerText()), "media-cors", "default video while the function is blocked");
+  await ctx.close();
+}
+
+// ---------- Three latest interviews: layout, order, lazy loading, no placeholders ----------
+const THREE = [
+  { video_id: "iFRvtWEwZfY", title: "Can AI Grade Better Than Teachers?", published_at: "2026-11-30T16:45:23Z" },
+  { video_id: "sa6hGksnxlU", title: "AGENCY BEFORE AGENTS", published_at: "2026-11-16T17:00:32Z" },
+  { video_id: "N2japLcXHxo", title: "Building, Investing & Winning in the AI Era", published_at: "2026-11-03T16:45:20Z" }];
+for (const width of [320, 375, 768, 1280]) {
+  const { page, ctx, errors } = await open("media.html", { tables: settings({}, { ...THREE[0], videos: THREE, checked_at: NOWISO() }) }, { width, height: 900 });
+  const items = page.locator("#latest-video .video-item");
+  ok(await items.count() === 3, `three-${width}`, "three videos");
+  const ids = await page.locator("#latest-video iframe").evaluateAll(fs => fs.map(f => f.src.match(/embed\/([^?]+)/)[1]));
+  ok(JSON.stringify(ids) === JSON.stringify(["iFRvtWEwZfY", "sa6hGksnxlU", "N2japLcXHxo"]), `three-${width}`, `order ${ids}`);
+  const titles = await page.locator("#latest-video .video__title").allInnerTexts();
+  ok(JSON.stringify(titles) === JSON.stringify(THREE.map(v => v.title)), `three-${width}`, `titles ${titles}`);
+  const attrs = await page.locator("#latest-video iframe").evaluateAll(fs => fs.map(f => [f.loading, f.src.startsWith("https://www.youtube-nocookie.com/embed/"), /autoplay/.test(f.src + f.allow), f.title]));
+  ok(attrs.every(([lazy, nocookie, auto, t]) => lazy === "lazy" && nocookie && !auto && t), `three-${width}`, `iframe attrs ${JSON.stringify(attrs)}`);
+  const boxes = await page.locator("#latest-video .video").evaluateAll(vs => vs.map(v => { const r = v.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }));
+  ok(boxes.every(([, , w, h]) => Math.abs(w / h - 16 / 9) < 0.04), `three-${width}`, `16:9 ${JSON.stringify(boxes)}`);
+  const [f, a, b] = boxes;
+  if (width >= 768) ok(a[1] === b[1] && a[0] < b[0] && a[1] > f[1] + f[3] && f[2] > a[2] * 1.8, `three-${width}`, `desktop layout ${JSON.stringify(boxes)}`);
+  else ok(f[0] === a[0] && a[0] === b[0] && f[1] < a[1] && a[1] < b[1] && a[2] === f[2], `three-${width}`, `stacked on mobile ${JSON.stringify(boxes)}`);
+  const btn = page.locator('a[data-social-videos]');
+  ok(/^View All Interviews on YouTube/.test(await btn.innerText()), `three-${width}`, "button text");
+  ok(await btn.getAttribute("href") === "https://www.youtube.com/@ai.businessmindset/videos" && await btn.getAttribute("target") === "_blank", `three-${width}`, "button link");
+  const order = await page.evaluate(() => { const v = document.getElementById("latest-video"), b = document.querySelector("[data-social-videos]"), f = document.querySelector(".follow");
+    return !!(v.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(b.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  ok(order, `three-${width}`, "videos → button → Follow Us");
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `three-${width}`, "horizontal scroll");
+  ok(errors.length === 0, `three-${width}`, errors.join(" | "));
+  await ctx.close();
+}
+{ // fewer than three → only those, no empty placeholders
+  const { page, ctx } = await open("media.html", { tables: settings({}, { ...THREE[0], videos: THREE.slice(0, 2), checked_at: NOWISO() }) });
+  ok(await page.locator("#latest-video .video-item").count() === 2 && await page.locator("#latest-video .video-grid .video-item").count() === 1, "two-videos", "two shown");
+  await ctx.close();
+  const one = await open("media.html", { tables: settings({}, { ...THREE[0], videos: [THREE[0]], checked_at: NOWISO() }) });
+  ok(await one.page.locator("#latest-video .video-item").count() === 1 && await one.page.locator("#latest-video .video-grid").count() === 0, "one-video", "single video, no empty grid");
+  await one.ctx.close();
+}
+{ // automatic update: stale list → the function's newer list replaces it (new video first)
+  const NEWER = [{ video_id: "NeWvIdEo123", title: "Brand new interview" }, THREE[0], THREE[1]];
+  const { page, ctx } = await open("media.html", { tables: settings({}, { ...THREE[0], videos: THREE, checked_at: OLD }),
+    fn: { "latest-video": { ok: true, ...NEWER[0], source: "auto", videos: NEWER } } });
+  const ids = await page.locator("#latest-video iframe").evaluateAll(fs => fs.map(f => f.src.match(/embed\/([^?]+)/)[1]));
+  ok(JSON.stringify(ids) === JSON.stringify(["NeWvIdEo123", "iFRvtWEwZfY", "sa6hGksnxlU"]), "auto-update", `ids ${ids}`);
+  await ctx.close();
+}
+
+{ // production state before this fix: a fresh SINGLE-video cache (no "videos") must not stop the page from loading three
+  const { page, ctx, calls } = await open("media.html", { tables: settings({ fallback_video_id: "iFRvtWEwZfY", fallback_title: "Can AI Grade" }, { ...LATEST, checked_at: NOWISO() }),
+    fn: { "latest-video": { ok: true, ...THREE[0], source: "auto", videos: THREE } } }, { width: 1280, height: 900 });
+  ok(calls().some(c => c[0] === "fn" && c[1] === "latest-video"), "single-cache", "outdated single-video cache didn't trigger a refresh");
+  const ids = await page.locator("#latest-video iframe").evaluateAll(fs => fs.map(f => f.src.match(/embed\/([^?]+)/)[1]));
+  ok(JSON.stringify(ids) === JSON.stringify(["iFRvtWEwZfY", "sa6hGksnxlU", "N2japLcXHxo"]), "single-cache", `rendered ${ids}`);
   await ctx.close();
 }
 

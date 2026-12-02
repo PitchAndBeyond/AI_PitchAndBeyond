@@ -16,8 +16,9 @@ async function load(){
   f.fallback_url.value = watch(cfg.fallback_video_id); f.fallback_title.value = cfg.fallback_title || "";
   f.channel_id.value = cfg.channel_id || "";
   $("media-state").innerHTML = [
-    ["Showing now", cfg.mode === "manual" ? (cfg.fallback_title || cfg.fallback_video_id || "—") : (cache.title || "Not checked yet"),
-      cfg.mode === "manual" ? "Fallback video (chosen)" : cache.video_id ? `Newest full-length video · ${watch(cache.video_id)}` : "Checked on the next page view"],
+    ["Showing now", cfg.mode === "manual" ? (cfg.fallback_title || cfg.fallback_video_id || "—")
+        : (Array.isArray(cache.videos) && cache.videos.length ? cache.videos.map((v, i) => `${i + 1}. ${v.title || v.video_id}`).join("  ") : cache.title || "Not checked yet"),
+      cfg.mode === "manual" ? "Fallback video (chosen)" : cache.video_id ? "Newest full-length videos, newest first" : "Checked on the next page view"],
     ["Last checked", cache.checked_at ? when(cache.checked_at) : "—", cache.last_error && cache.last_attempt_at !== cache.checked_at ? `Last attempt failed: ${cache.last_error}` : ""],
   ].map(([k, v, s]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}<small>${esc(s)}</small></dd></div>`).join("");
 }
