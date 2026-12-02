@@ -363,8 +363,8 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .follow__icon{display:inline-flex}
 .follow__icon svg{width:1.2rem;height:1.2rem;fill:var(--gold)}
 @media (max-width:480px){
-  .follow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-  .follow a{flex-direction:column;justify-content:center;gap:.3rem;width:100%;padding:.6rem .25rem;border-radius:var(--r-md);font-size:.85rem}
+  .follow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .follow a{justify-content:center;gap:.4rem;width:100%;padding:.5rem .4rem;border-radius:var(--r-md);font-size:.85rem;line-height:1.2;text-align:center}
 }
 /* Media page: three latest interviews (newest large; the next two side by side on wider screens, stacked on phones) */
 .video-item{min-width:0}

@@ -23,7 +23,7 @@ export const SITE = {
     instagram: "https://www.instagram.com/ai_businessmindset/reels/",
     tiktok: "https://www.tiktok.com/@ai.business.minds",
     youtube: "https://www.youtube.com/@ai.businessmindset",
-    linkedin: "" // hidden until configured
+    linkedin: "https://www.linkedin.com/company/ai-pitch-beyond/"
   },
   // VIP membership terms. The database setting platform_settings.vip_offer (Admin → VIP Club → Offer and price) is the
   // source of truth; these values are only the fallback for static preview mode and must match it.

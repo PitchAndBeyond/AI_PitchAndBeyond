@@ -92,14 +92,23 @@ for (const width of [320, 390, 768, 1280]) {
   ok(!calls().some(c => c[0] === "fn"), `media-${width}`, "fresh cache should not call the function");
   // Follow Us
   const links = page.locator(".follow a");
-  ok(await links.count() === 3, `media-${width}`, "three links");
+  ok(await links.count() === 4, `media-${width}`, "four links");
   const hrefs = await links.evaluateAll(as => as.map(a => [a.href, a.target, a.rel, !!a.querySelector("svg"), a.textContent.trim()]));
-  ok(JSON.stringify(hrefs.map(h => h[0])) === JSON.stringify(["https://www.youtube.com/@ai.businessmindset", "https://www.instagram.com/ai_businessmindset/reels/", "https://www.tiktok.com/@ai.business.minds"]), `media-${width}`, `hrefs ${hrefs.map(h => h[0])}`);
-  ok(hrefs.every(h => h[1] === "_blank" && /noopener/.test(h[2]) && h[3]), `media-${width}`, "new tab + rel + icons");
-  const tops = await links.evaluateAll(as => as.map(a => Math.round(a.getBoundingClientRect().top)));
-  ok(new Set(tops).size === 1, `media-${width}`, `links not in one row: ${tops}`);
-  const big = await links.evaluateAll(as => as.every(a => a.getBoundingClientRect().height <= 76));
-  ok(big, `media-${width}`, "oversized buttons");
+  ok(JSON.stringify(hrefs.map(h => h[0])) === JSON.stringify(["https://www.youtube.com/@ai.businessmindset", "https://www.instagram.com/ai_businessmindset/reels/",
+    "https://www.tiktok.com/@ai.business.minds", "https://www.linkedin.com/company/ai-pitch-beyond/"]), `media-${width}`, `hrefs ${hrefs.map(h => h[0])}`);
+  ok(hrefs.every(h => h[1] === "_blank" && /noopener/.test(h[2]) && /noreferrer/.test(h[2]) && h[3]), `media-${width}`, "new tab + rel + icons");
+  ok(hrefs[3][4] === "Follow on LinkedIn (opens in a new tab)", `media-${width}`, `LinkedIn label: ${hrefs[3][4]}`);
+  ok(await page.locator('.follow a[data-social="linkedin"] .follow__icon svg').count() === 1, `media-${width}`, "LinkedIn icon");
+  const rects = await links.evaluateAll(as => as.map(a => { const r = a.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right)]; }));
+  if (width > 480) ok(new Set(rects.map(r => r[1])).size === 1, `media-${width}`, `links not in one row: ${JSON.stringify(rects)}`);
+  else ok(rects[0][1] === rects[1][1] && rects[2][1] === rects[3][1] && rects[2][1] > rects[0][1] && rects[0][0] === rects[2][0], `media-${width}`, `phone 2×2 grid: ${JSON.stringify(rects)}`);
+  ok(rects.every(r => r[0] >= 0 && r[2] <= width), `media-${width}`, "links inside the screen");
+  const big = await links.evaluateAll(as => as.every(a => a.getBoundingClientRect().height <= 76 && a.getBoundingClientRect().height >= 44));
+  ok(big, `media-${width}`, "button size (44–76 px)");
+  // Footer: LinkedIn icon beside the other channels, new tab, safe rel, labelled
+  const foot = await page.locator(".site-footer .social a").evaluateAll(as => as.map(a => [a.href, a.target, a.rel, a.getAttribute("aria-label"), !!a.querySelector("svg")]));
+  const li = foot.find(f => f[0] === "https://www.linkedin.com/company/ai-pitch-beyond/");
+  ok(foot.length === 4 && li && li[1] === "_blank" && /noopener/.test(li[2]) && /noreferrer/.test(li[2]) && li[3] === "LinkedIn (opens in a new tab)" && li[4], `media-${width}`, `footer links ${JSON.stringify(foot)}`);
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `media-${width}`, "horizontal scroll");
   ok(errors.length === 0, `media-${width}`, errors.join(" | "));
   await ctx.close();
