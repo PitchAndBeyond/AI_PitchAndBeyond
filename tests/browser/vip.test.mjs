@@ -334,7 +334,9 @@ const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: 
 }
 { // provider off, not connected: no LinkedIn section
   const { page, ctx } = await open("dashboard.html", { session: SESSION, rpc: { my_vip: { ...base, access: "complimentary", linkedin: { connected: false } }, my_tickets: [] } });
-  ok(await page.locator("#li-box").isHidden(), "linkedin-dash-off", "LinkedIn section shown while the provider is off");
+  ok(await page.locator("#li-box").isVisible() && await page.locator("#li-connect").isDisabled()
+     && /Connect LinkedIn Account/.test(await page.locator("#li-connect").innerText())
+     && /isn't available yet/.test(await page.locator("#li-state").innerText()), "linkedin-dash-off", "provider off: disabled Connect LinkedIn Account + explanation");
   await ctx.close();
 }
 { // login.html: Continue with LinkedIn keeps "next" through the round trip; admins still need MFA afterwards
@@ -442,6 +444,38 @@ const PUB = "11111111-1111-1111-1111-111111111111";
   await ctx.close();
 }
 
+{ // connected member: Sync LinkedIn profile, own-card preview with LinkedIn photo + headline under the name
+  const ids = [{ provider: "email", id: "e1" }, { provider: "linkedin_oidc", id: "li1" }];
+  const pr = { ...base.profile, full_name: "Erin Existing", headline: "Founder, AI health startup", show_photo: true };
+  const { page, ctx, calls, errors } = await open("dashboard.html", { linkedin: true, licdn: 200, session: SESSION, identities: ids,
+    rpc: { my_vip: { ...base, profile: pr, access: "complimentary", linkedin: { connected: true, photo_url: "https://media.licdn.com/dms/image/v2/erin" } },
+           my_vip_extras: { guidelines_accepted: true, public_id: PUB, photo_path: null }, my_tickets: [], directory_suggestions: [] } }, { width: 390, height: 844 });
+  const card = page.locator("#my-card-preview .member");
+  ok(await card.locator("img.avatar--photo").getAttribute("src") === "https://media.licdn.com/dms/image/v2/erin", "my-card", "LinkedIn photo on own card");
+  ok(await card.locator(".member__name + .member__headline").innerText() === "Founder, AI health startup", "my-card", "headline under the name");
+  const hs = await card.locator(".member__headline").evaluate(el => { const c = getComputedStyle(el), n = getComputedStyle(el.previousElementSibling); return [parseFloat(c.fontSize) < parseFloat(n.fontSize), c.color !== n.color]; });
+  ok(hs[0] && hs[1], "my-card", "headline smaller + muted");
+  ok(await page.locator("#my-card-hint").isHidden(), "my-card", "hint shown for a complete profile");
+  ok(await page.locator("#pf-photo-field img.avatar--photo").getAttribute("src") === "https://media.licdn.com/dms/image/v2/erin", "my-card", "LinkedIn photo in the photo field");
+  ok(await page.locator("#li-sync").isVisible() && /Connected/.test(await page.locator("#li-state").innerText()), "li-sync", "Sync button");
+  await page.click("#li-sync"); await page.waitForTimeout(100);
+  const o = calls().filter(c => c[0] === "signInWithOAuth").at(-1)?.[1];
+  ok(o?.provider === "linkedin_oidc" && /\/dashboard\.html$/.test(o?.options?.redirectTo), "li-sync", `sync call ${JSON.stringify(o)}`);
+  ok(errors.length === 0, "my-card", errors.join(" | "));
+  await ctx.close();
+}
+{ // existing member without headline/photo: tips; connected but LinkedIn shared no photo
+  const pr = { ...base.profile, full_name: "Ned NoPhoto", headline: null };
+  const { page, ctx } = await open("dashboard.html", { linkedin: true, session: SESSION, identities: [{ provider: "email" }, { provider: "linkedin_oidc", id: "x" }],
+    rpc: { my_vip: { ...base, profile: pr, access: "complimentary", linkedin: { connected: true, photo_url: null } },
+           my_vip_extras: { guidelines_accepted: true, public_id: PUB }, my_tickets: [] } });
+  const hint = await page.locator("#my-card-hint").innerText();
+  ok(/Add your professional headline/.test(hint) && /Sync LinkedIn profile/.test(hint), "my-card-tips", hint);
+  ok(await page.locator("#my-card-preview .avatar").innerText() === "NN", "my-card-tips", "initials fallback");
+  ok(/didn't share a profile photo/.test(await page.locator("#li-state").innerText()), "my-card-tips", "explains missing LinkedIn photo");
+  await ctx.close();
+}
+
 // ---------- admin VIP page ----------
 {
   const members = [{ user_id: "u2", full_name: "Bob Builder", email: "bob@example.org", linkedin_url: "https://www.linkedin.com/in/bob/", access: "complimentary", listed: true,
@@ -449,7 +483,8 @@ const PUB = "11111111-1111-1111-1111-111111111111";
     headline: "Builder of things", linkedin_connected: true }];
   const { page, ctx, rpc, errors } = await open("admin/vip.html", { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_vip_members: members,
     admin_vip_stats: { by_access: { complimentary: 1 }, listed: 1, growth: [{ month: "2026-12", joined: 1 }], revenue: { collected_cents: 499, paid_invoices: 1, failed_invoices: 0 },
-      offer: { complimentary_until: "2027-06-01", monthly_price_cents: 499 } }, admin_update_vip_offer: {} },
+      offer: { complimentary_until: "2027-06-01", monthly_price_cents: 499 } }, admin_update_vip_offer: {},
+      admin_vip_profile_health: { profiles: 4, with_headline: 3, linkedin_connected: 1, linkedin_photo: 1, uploaded_photo: 1, shown_with_photo: 2, guidelines_accepted: 4 } },
     tables: { public_settings: [], network_categories: [{ kind: "seeking", key: "investors", label: "Investors", position: 10, is_active: true, matches: ["investment"] }] } });
   ok(/Bob Builder/.test(await page.locator("#m-table").innerText()) && /bob@example\.org/.test(await page.locator("#m-table").innerText()), "admin-vip", "members list");
   page.once("dialog", d => d.accept("Spam"));
@@ -466,6 +501,7 @@ const PUB = "11111111-1111-1111-1111-111111111111";
   ok(JSON.stringify(rpc("admin_update_vip_offer")[0]?.[2]) === JSON.stringify({ p_complimentary_until: "2027-06-01", p_monthly_price_cents: 650 }), "admin-vip", "offer saved in cents");
   await page.click("#t-stats");
   ok(/\$4\.99/.test(await page.locator("#s-revenue").innerText()), "admin-vip", "collected revenue");
+  ok(/With headline\s*3/.test(await page.locator("#s-health").innerText()) && /LinkedIn photo\s*1/.test(await page.locator("#s-health").innerText()), "admin-vip", "profile completeness");
   ok(errors.length === 0, "admin-vip", errors.join(" | "));
   await ctx.close();
 }

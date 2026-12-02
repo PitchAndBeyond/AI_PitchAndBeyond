@@ -4,7 +4,8 @@ import { callFunction, getClient, isConfigured } from "./supabase.js";
 import { listEvents } from "./data.js";
 import { esc, monthLabel } from "./util.js";
 import { SITE } from "../../config/site.config.js";
-import { guidelinesBox, hydratePhotos, initials, wireGuidelines, wireReports } from "./vip-common.js";
+import { avatar, guidelinesBox, hydratePhotos, initials, wireGuidelines, wireReports } from "./vip-common.js";
+import { continueWithLinkedIn } from "./vip-common.js";
 import { checkedValues, connectLinkedIn, linkedinEnabled, linkedinErrorText, linkedinReturnError, loadCategories, memberCard, priceLabel, tagPicker, validLinkedIn } from "./vip-common.js";
 
 const $ = id => document.getElementById(id);
@@ -47,7 +48,7 @@ async function main(c, session){
   const { data: extras } = await c.rpc("my_vip_extras");
   renderNotices(c, me, extras || {});
   if (me.profile || me.access !== "none") renderPrefs(c, me, cats);
-  if (me.profile) renderPhoto(c, me, extras || {});
+  if (me.profile) { renderPhoto(c, me, extras || {}, cats); renderMyCard(c, me, cats, extras?.photo_path || null); }
   if (me.listed && extras?.guidelines_accepted) renderSuggestions(c, cats);
   renderEvents(me);
   renderTickets(c);
@@ -131,26 +132,36 @@ function renderPrefs(c, me, cats){
 // LinkedIn connection for this account. Connecting adds LinkedIn to THIS account (Supabase manual identity linking),
 // so existing members never end up with a second account. Disconnecting needs another way to sign in (email).
 async function renderLinkedIn(c, me){
-  const box = $("li-box"), state = $("li-state"), msg = $("li-msg"), btnC = $("li-connect"), btnD = $("li-disconnect");
+  const box = $("li-box"), state = $("li-state"), msg = $("li-msg"), btnC = $("li-connect"), btnS = $("li-sync"), btnD = $("li-disconnect");
   const returnErr = linkedinReturnError();
   const enabled = await linkedinEnabled();
   const { data } = await c.auth.getUserIdentities();
   const ids = data?.identities || [];
   const li = ids.find(i => i.provider === "linkedin_oidc");
-  if (!enabled && !li) { if (returnErr) say(status, "error", returnErr); return; }
   box.hidden = false;
   if (returnErr) say(msg, "error", returnErr);
   if (li) {
-    state.textContent = `Connected. You can sign in with LinkedIn${me.linkedin?.photo_url ? ", and your LinkedIn photo can appear on your profile" : ""}.`;
+    state.textContent = me.linkedin?.photo_url
+      ? "Connected. Your LinkedIn photo appears on your member card (you can turn this off in your networking profile). Use Sync after changing your photo on LinkedIn."
+      : "Connected, but LinkedIn didn't share a profile photo. If you've just added one on LinkedIn, use Sync; otherwise upload a photo in your networking profile.";
+    btnS.hidden = !enabled;
     btnD.hidden = ids.length < 2;
     if (ids.length < 2) state.textContent += " LinkedIn is the only way to sign in to this account, so it can't be disconnected here.";
-  } else {
-    state.textContent = "Sign in with LinkedIn and show your LinkedIn photo on your profile. Your membership and profile stay the same.";
+  } else if (enabled) {
+    state.textContent = "Connect your LinkedIn account to show your LinkedIn photo on your member card and sign in with LinkedIn. Your membership and networking preferences stay the same.";
     btnC.hidden = false;
+  } else {
+    state.textContent = "Connecting a LinkedIn account isn't available yet. In the meantime, upload a photo and paste your LinkedIn headline in your networking profile.";
+    btnC.hidden = false; btnC.disabled = true;
   }
   btnC.addEventListener("click", async () => {
     btnC.disabled = true;
     try { await connectLinkedIn(c); } catch (err) { btnC.disabled = false; say(msg, "error", linkedinErrorText(err)); }
+  });
+  // Signing in with LinkedIn again makes Supabase refresh the stored LinkedIn data (name, photo) for this same account.
+  btnS.addEventListener("click", async () => {
+    btnS.disabled = true;
+    try { await continueWithLinkedIn(c, "dashboard.html"); } catch (err) { btnS.disabled = false; say(msg, "error", linkedinErrorText(err)); }
   });
   btnD.addEventListener("click", async () => {
     btnD.disabled = true;
@@ -158,6 +169,20 @@ async function renderLinkedIn(c, me){
     if (error) { btnD.disabled = false; return say(msg, "error", "Couldn't disconnect LinkedIn. Try again in a minute."); }
     location.reload();
   });
+}
+
+// "How members see you": the member's own card, exactly as the directory renders it.
+async function renderMyCard(c, me, cats, photoPath){
+  const p = me.profile; if (!p) return;
+  $("my-card").hidden = false;
+  const linkedinPhoto = p.show_photo !== false ? me.linkedin?.photo_url : null;
+  $("my-card-preview").innerHTML = memberCard({ full_name: p.full_name, headline: p.headline, linkedin_url: p.linkedin_url,
+    seeking: p.seeking, offering: p.offering, photo_url: photoPath ? null : linkedinPhoto, photo_path: photoPath, is_me: true }, cats);
+  await hydratePhotos(c, $("my-card-preview"));
+  const hint = $("my-card-hint"), tips = [];
+  if (!p.headline) tips.push("Add your professional headline below: copy it from the top of your LinkedIn profile.");
+  if (!photoPath && !linkedinPhoto) tips.push(me.linkedin?.connected ? "Upload a photo below, or use Sync LinkedIn profile." : "Upload a photo below, or connect your LinkedIn account in Account settings.");
+  hint.textContent = tips.join(" "); hint.hidden = !tips.length;
 }
 
 // Moderation warning (from an administrator) and the one-time community guidelines agreement.
@@ -172,7 +197,7 @@ function renderNotices(c, me, x){
 
 // Optional uploaded photo (for members without LinkedIn). Private storage; members see it instead of initials.
 const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-function renderPhoto(c, me, x){
+function renderPhoto(c, me, x, cats){
   const prev = $("pf-photo-preview"), input = $("pf-photo"), rm = $("pf-photo-remove"), msg = $("pf-photo-msg");
   const note = (k, t) => { msg.dataset.kind = k; msg.textContent = t; msg.hidden = false; };
   let current = x.photo_path || null;
@@ -183,7 +208,12 @@ function renderPhoto(c, me, x){
     if (current) fresh.dataset.photoPath = current;
     $("pf-photo-preview").replaceWith(fresh);
     rm.hidden = !current;
+    // No upload: show the LinkedIn photo (if connected and allowed), else initials
+    const li = me.profile.show_photo !== false ? me.linkedin?.photo_url : null;
+    if (!current && li) { const tmp = document.createElement("div"); tmp.innerHTML = avatar(me.profile.full_name, li);
+      const img = tmp.firstElementChild; img.id = "pf-photo-preview"; $("pf-photo-preview").replaceWith(img); }
     await hydratePhotos(c, $("pf-photo-field"));
+    renderMyCard(c, me, cats, current);
   };
   show();
   input.addEventListener("change", async () => {

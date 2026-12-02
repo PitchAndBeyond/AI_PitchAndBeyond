@@ -45,6 +45,11 @@ async function loadStats(){
     <tbody>${data.growth.map(g => `<tr><td>${esc(g.month)}</td><td>${g.joined}</td></tr>`).join("")}</tbody></table>` : `<p class="admin-empty">No members yet.</p>`;
   $("s-revenue").innerHTML = [["Collected", usd(data.revenue.collected_cents)], ["Paid invoices", data.revenue.paid_invoices], ["Failed payments", data.revenue.failed_invoices]]
     .map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+  const { data: h } = await c.rpc("admin_vip_profile_health");
+  if (h) $("s-health").innerHTML = [["Profiles", h.profiles, ""], ["With headline", h.with_headline, ""], ["LinkedIn connected", h.linkedin_connected, ""],
+    ["LinkedIn photo", h.linkedin_photo, "From the LinkedIn account"], ["Uploaded photo", h.uploaded_photo, ""], ["Card shows a photo", h.shown_with_photo, "Others show initials"],
+    ["Accepted guidelines", h.guidelines_accepted, ""]]
+    .map(([k, v, s]) => `<div><dt>${esc(k)}</dt><dd>${esc(v ?? 0)}<small>${esc(s)}</small></dd></div>`).join("");
   return data;
 }
 

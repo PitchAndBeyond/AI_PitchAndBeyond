@@ -392,3 +392,7 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .photo-field__row{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
 .photo-field__row .linklike{width:auto;display:inline;padding:0}
 .report-actions{display:flex;flex-wrap:wrap;gap:.35rem;min-width:14rem}
+/* Dashboard: own member card preview; headline in smaller muted text under the name */
+.my-card{margin:0 0 var(--s3)}
+.my-card .members{grid-template-columns:minmax(0,1fr);max-width:26rem}
+.member__headline{font-size:.88rem;color:var(--text-2)}
