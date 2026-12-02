@@ -223,6 +223,15 @@ export function linkedinReturnError(){
   if (/email/i.test(desc)) return "LinkedIn didn't share a verified email address, so we couldn't sign you in. Join with your email instead.";
   return "LinkedIn sign-in didn't work. Try again, or use your email and password.";
 }
+// Shown wherever a LinkedIn button is disabled, so the missing configuration is never silent.
+export const LINKEDIN_OFF_TEXT = "Continue with LinkedIn isn't switched on yet: the site's LinkedIn sign-in (Supabase's LinkedIn (OIDC) provider) still has to be enabled by the site administrator.";
+export async function linkedinButtonState(btn, statusEl, extra = ""){
+  const preview = !isConfigured();
+  const on = !preview && await linkedinEnabled();
+  btn.disabled = !on;
+  if (!on) { statusEl.dataset.kind = "error"; statusEl.textContent = preview ? "LinkedIn sign-in isn't connected in preview mode." : `${LINKEDIN_OFF_TEXT}${extra}`; statusEl.hidden = false; }
+  return on;
+}
 export function linkedinErrorText(err){
   const m = String(err?.message || err || "");
   if (/manual.*link/i.test(m)) return "Connecting LinkedIn to an existing account isn't switched on yet. Try again later.";

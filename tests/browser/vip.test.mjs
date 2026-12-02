@@ -109,7 +109,7 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
   await page.click("#join-form button[type=submit]");
   ok(!calls().some(c => c[0] === "signUp"), "vip", "submitted with a company LinkedIn URL");
   await page.fill("#vj-li", "linkedin.com/in/ann-able");
-  await page.fill("#vj-headline", "Founder, AI health startup");
+  await page.click("#vj-optional summary"); await page.fill("#vj-headline", "Founder, AI health startup");
   await page.click("#join-form button[type=submit]"); await page.waitForTimeout(200);
   const su = calls().find(c => c[0] === "signUp")?.[1];
   ok(su?.email === "ann@example.org" && su?.options?.emailRedirectTo?.endsWith("/dashboard.html"), "vip", `sign-up call: ${JSON.stringify(su)}`);
@@ -219,7 +219,12 @@ const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: 
 { // provider off (current production state): no LinkedIn button anywhere
   for (const path of ["vip.html", "login.html"]) {
     const { page, ctx, errors } = await open(path, {});
-    ok(await page.locator("#li-join, #li-login").isHidden(), "linkedin-off", `${path} shows LinkedIn while the provider is off`);
+    const btn = page.locator("#li-join-btn, #li-login-btn"), st = page.locator("#li-join-status, #li-login-status");
+    ok(await btn.isVisible() && await btn.isDisabled() && /Continue with LinkedIn/.test(await btn.innerText()), "linkedin-off", `${path}: LinkedIn button must stay visible but disabled while the provider is off`);
+    ok(/isn't switched on yet/.test(await st.innerText()) && /LinkedIn \(OIDC\) provider/.test(await st.innerText()), "linkedin-off", `${path}: missing configuration explained`);
+    const first = await page.evaluate(() => { const li = document.querySelector("#li-join-btn, #li-login-btn"), em = document.querySelector("#vj-email, #li-email");
+      return !!(li.compareDocumentPosition(em) & Node.DOCUMENT_POSITION_FOLLOWING); });
+    ok(first, "linkedin-off", `${path}: LinkedIn comes before email`);
     ok(errors.length === 0, "linkedin-off", `${path}: ${errors.join(" | ")}`);
     await ctx.close();
   }
@@ -241,7 +246,7 @@ const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: 
   ok(await page.locator("#vj-email").isHidden() && await page.locator("#vj-pass").isHidden() && await page.locator("#li-join").isHidden(), "linkedin-return", "asked for email/password again");
   ok(/Signed in with LinkedIn as lia@example\.org/.test(await page.locator("#join-status").innerText()), "linkedin-return", "status");
   ok(await page.inputValue("#vj-li") === "" && await page.locator("#vj-li").getAttribute("required") !== null, "linkedin-return", "profile link still required");
-  await page.fill("#vj-li", "https://www.linkedin.com/in/lia-lambert"); await page.fill("#vj-headline", "Founder & CEO, Genomics AI");
+  await page.fill("#vj-li", "https://www.linkedin.com/in/lia-lambert"); await page.click("#vj-optional summary"); await page.fill("#vj-headline", "Founder & CEO, Genomics AI");
   await page.check('#vj-seeking input[value="investors"]', { force: true }); await page.check('#vj-offering input[value="ai_technical"]', { force: true });
   await page.check('#join-form [name="consent"]'); await page.check('#join-form [name="guidelines"]');
   ok(await page.locator("#vj-headline").getAttribute("maxlength") === "160", "linkedin-return", "headline limit");
@@ -336,7 +341,7 @@ const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: 
   const { page, ctx } = await open("dashboard.html", { session: SESSION, rpc: { my_vip: { ...base, access: "complimentary", linkedin: { connected: false } }, my_tickets: [] } });
   ok(await page.locator("#li-box").isVisible() && await page.locator("#li-connect").isDisabled()
      && /Connect LinkedIn Account/.test(await page.locator("#li-connect").innerText())
-     && /isn't available yet/.test(await page.locator("#li-state").innerText()), "linkedin-dash-off", "provider off: disabled Connect LinkedIn Account + explanation");
+     && /isn't switched on yet/.test(await page.locator("#li-state").innerText()) && /LinkedIn \(OIDC\) provider/.test(await page.locator("#li-state").innerText()), "linkedin-dash-off", "provider off: disabled Connect LinkedIn Account + explanation");
   await ctx.close();
 }
 { // login.html: Continue with LinkedIn keeps "next" through the round trip; admins still need MFA afterwards
@@ -501,6 +506,7 @@ const PUB = "11111111-1111-1111-1111-111111111111";
   ok(JSON.stringify(rpc("admin_update_vip_offer")[0]?.[2]) === JSON.stringify({ p_complimentary_until: "2027-06-01", p_monthly_price_cents: 650 }), "admin-vip", "offer saved in cents");
   await page.click("#t-stats");
   ok(/\$4\.99/.test(await page.locator("#s-revenue").innerText()), "admin-vip", "collected revenue");
+  ok(/LinkedIn sign-in is OFF/.test(await page.locator("#s-linkedin").innerText()) && /LinkedIn \(OIDC\) is not enabled/.test(await page.locator("#s-linkedin").innerText()), "admin-vip", "LinkedIn provider status for admins");
   ok(/With headline\s*3/.test(await page.locator("#s-health").innerText()) && /LinkedIn photo\s*1/.test(await page.locator("#s-health").innerText()), "admin-vip", "profile completeness");
   ok(errors.length === 0, "admin-vip", errors.join(" | "));
   await ctx.close();

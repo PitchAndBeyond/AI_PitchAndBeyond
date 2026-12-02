@@ -281,17 +281,21 @@ Supabase's public Auth settings and **hides every LinkedIn button until the prov
 before you set it up.
 
 ### 8.1 What LinkedIn shares, and what it doesn't
-- Scopes `openid profile email`: name, email, whether the email is verified, and profile photo. Supabase stores
-  this on the account (`auth.identities`) and refreshes it at every LinkedIn sign-in.
-- **Not shared:** the headline and the public profile link. They aren't part of Sign In with LinkedIn. The Profile
-  API permissions that include the headline (`r_basicprofile` and similar) aren't available to ordinary
-  self-serve apps; they belong to LinkedIn's partner programs. So:
-  - the **professional headline** is a short optional field (160 characters) that members paste from LinkedIn;
-  - the **LinkedIn profile link** stays required.
-- No scraping, no paid profile services, no posting to LinkedIn, no connections data.
-- The photo is shown only from LinkedIn's image host (`media.licdn.com`), only while LinkedIn is connected and the
-  member leaves "Show my LinkedIn photo" on. LinkedIn photo links can expire; cards then fall back to initials until
-  the member next signs in with LinkedIn.
+Checked on 2 December 2026 in LinkedIn's own OpenID configuration (`https://www.linkedin.com/oauth/.well-known/openid-configuration`):
+- **Scopes available to self-serve apps:** `openid`, `profile`, `email`.
+- **Data LinkedIn returns:** name, given and family name, **profile photo** (`picture`), email, whether the email is verified, and locale.
+- **Not available:** the headline, biography/about section and public profile link (`linkedin.com/in/…`).
+  - The member ID LinkedIn returns is *pairwise*: it's unique to each app, so the profile link can't be derived from it.
+  - LinkedIn's Profile API fields with headline and bio require partner programs, not the self-serve "Sign In with LinkedIn".
+
+What the site does with this:
+- **Imported automatically:** name, email and photo.
+- **Headline and biography:** left out; members can add them, but they're optional.
+- **Profile link:** requested once (it powers *Connect on LinkedIn*).
+- **No** scraping, paid profile services, posting to LinkedIn or connections data.
+- **Photo display:** only from LinkedIn's image host (`media.licdn.com`), and only to other VIP members. It's shown only while LinkedIn is connected and the member leaves *Show my LinkedIn photo* on.
+- **Photo refresh:** Supabase refreshes the photo at every LinkedIn sign-in (*Sync LinkedIn profile*). LinkedIn photo links can expire; cards then show initials until the next sign-in.
+- **Removal:** disconnecting LinkedIn or deleting the account removes the imported data from the directory.
 
 ### 8.2 Create the LinkedIn Developer app (about 10 minutes)
 LinkedIn requires every app to belong to a **LinkedIn Company Page**. If AI Pitch & Beyond doesn't have one yet,

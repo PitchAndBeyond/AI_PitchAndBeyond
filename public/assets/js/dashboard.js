@@ -151,7 +151,7 @@ async function renderLinkedIn(c, me){
     state.textContent = "Connect your LinkedIn account to show your LinkedIn photo on your member card and sign in with LinkedIn. Your membership and networking preferences stay the same.";
     btnC.hidden = false;
   } else {
-    state.textContent = "Connecting a LinkedIn account isn't available yet. In the meantime, upload a photo and paste your LinkedIn headline in your networking profile.";
+    state.textContent = "Connect LinkedIn Account isn't switched on yet: the site's LinkedIn sign-in (Supabase's LinkedIn (OIDC) provider) still has to be enabled by the site administrator. Your membership works without it.";
     btnC.hidden = false; btnC.disabled = true;
   }
   btnC.addEventListener("click", async () => {

@@ -27,16 +27,17 @@
     <p class="form-msg" id="login-status" role="status" aria-live="polite" hidden></p>
 
     <form class="form" id="signin-form" novalidate>
+      <div class="oauth oauth--primary" id="li-login">
+        <button class="btn btn--primary btn--linkedin" type="button" id="li-login-btn"><svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 20.5h-3.6v-5.6c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9v5.7H9.4V9h3.4v1.6h.1a3.7 3.7 0 013.4-1.9c3.6 0 4.3 2.4 4.3 5.5v6.3zM5.3 7.4a2.1 2.1 0 110-4.1 2.1 2.1 0 010 4.1zM7.1 20.5H3.6V9h3.5v11.5zM22.2 0H1.8C.8 0 0 .8 0 1.7v20.6c0 .9.8 1.7 1.8 1.7h20.4c1 0 1.8-.8 1.8-1.7V1.7C24 .8 23.2 0 22.2 0z"/></svg>Continue with LinkedIn</button>
+        <p class="form-msg" id="li-login-status" role="status" aria-live="polite" hidden></p>
+        <p class="form-note">Uses the email on your LinkedIn account. Joined with a different email? Sign in with your password below, then connect LinkedIn in My account, so you don't end up with two accounts.</p>
+        <p class="or-divider">or sign in with email</p>
+      </div>
       <div class="field"><label for="li-email">Email</label><input id="li-email" name="email" type="email" autocomplete="username" required maxlength="254"></div>
       <div class="field"><label for="li-pass">Password</label><input id="li-pass" name="password" type="password" autocomplete="current-password" required maxlength="200"></div>
       <button class="btn btn--primary" type="submit">Sign in</button>
       <button class="linklike" type="button" id="show-forgot">Forgot your password?</button>
       <p class="form-msg" role="status" aria-live="polite" hidden></p>
-      <div class="oauth" id="li-login" hidden>
-        <p class="or-divider">or</p>
-        <button class="btn btn--ghost" type="button" id="li-login-btn">Continue with LinkedIn</button>
-        <p class="form-note">Uses the email on your LinkedIn account. If it's different from the email you joined with, sign in with your password and connect LinkedIn from My account, so you don't end up with two accounts.</p>
-      </div>
     </form>
 
     <form class="form" id="enroll-form" novalidate hidden>

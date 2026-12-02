@@ -179,7 +179,7 @@ async function open(path, state){
   const { page, ctx, errors } = await open("login.html", { admin: true, factors: [] });
   await page.fill("#li-email", "boss@test.dev"); await page.fill("#li-pass", "wrong");
   await page.click("#signin-form button[type=submit]");
-  ok(/don't match/.test(await page.locator("#signin-form .form-msg").textContent()), "login", "wrong password message");
+  ok(/don't match/.test(await page.locator("#signin-form .form-msg:not(#li-login-status)").textContent()), "login", "wrong password message");
   await page.fill("#li-pass", "right-password");
   await page.click("#signin-form button[type=submit]");
   await page.locator("#enroll-form").waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
