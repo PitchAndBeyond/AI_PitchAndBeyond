@@ -50,6 +50,10 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   other members' rows: the directory goes through `directory_search()`/`directory_suggestions()` (access check,
   public fields only, paging, rate limit). Subscription state is written only by the signed webhook
   (`vip_apply_subscription()`). No internal messaging, LinkedIn API calls or scraping: members connect on LinkedIn.
+- Member photos: LinkedIn photo (from `auth.identities`) or an uploaded photo in the PRIVATE `member-photos` bucket under the
+  member's `public_id` (`vip_set_photo()`; members read them through short-lived signed URLs). Directory browsing requires
+  accepted community guidelines (`directory_guard()`). Reports (`member_reports`) are admin-only; moderation is always an
+  admin decision (`admin_handle_report()`), never automatic.
 - LinkedIn sign-in is Supabase Auth's `linkedin_oidc` provider only (name, email, photo). The headline is member-entered.
   Photos come only from `auth.identities` via `vip_linkedin_picture()` (`media.licdn.com`, never from user metadata
   or the browser). LinkedIn buttons stay hidden unless `/auth/v1/settings` reports the provider on; return pages are

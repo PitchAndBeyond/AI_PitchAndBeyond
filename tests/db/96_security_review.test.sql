@@ -169,7 +169,9 @@ do $$ declare bad text; begin
                            'staffs_event','my_checkin_events','check_in_ticket','staff_search','staff_counts',
                            'vip_complimentary_until','vip_price_cents',
                            -- VIP: each checks auth.uid() and membership access itself (see tests/db/98_vip.test.sql)
-                           'vip_join','vip_update_profile','my_vip','directory_search','directory_suggestions','my_tickets')
+                           'vip_join','vip_update_profile','my_vip','directory_search','directory_suggestions','my_tickets',
+                           -- VIP photos, guidelines, reports (see tests/db/92_vip_moderation.test.sql); the two storage-policy helpers return only the caller's own status
+                           'vip_set_photo','vip_accept_guidelines','my_vip_extras','report_member','my_member_folder','can_view_member_photos')
      and p.proname not like 'admin\_%';
   assert bad is null, 'SR9d authenticated can call: ' || bad;
   -- every admin_* function really checks is_admin() in its body

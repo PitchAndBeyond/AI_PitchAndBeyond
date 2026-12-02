@@ -119,7 +119,7 @@ const FORMS = {
     // LinkedIn must be a personal profile URL (linkedin.com/in/…): a company page is refused in the browser too
     await pg.fill("#vj-li", "https://www.linkedin.com/company/acme");
     await pg.check('#vj-seeking input[value="investors"]', { force: true }); await pg.check('#vj-offering input[value="mentorship"]', { force: true });
-    await pg.check('#join-form input[name="consent"]');
+    await pg.check('#join-form input[name="consent"]'); await pg.check('#join-form input[name="guidelines"]');
     await pg.click("#join-form button[type=submit]");
     if (!(await pg.evaluate(() => document.getElementById("vj-li").validity.customError))) throw new Error("company LinkedIn URL accepted");
     await pg.fill("#vj-li", "linkedin.com/in/vic-member");

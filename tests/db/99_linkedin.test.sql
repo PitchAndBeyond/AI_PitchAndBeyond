@@ -109,6 +109,8 @@ do $$ begin
 end $$;
 reset role;
 
+-- (migration 25: browsing requires accepted community guidelines; tested in 92_vip_moderation)
+update vip_memberships set guidelines_accepted_at = now() where guidelines_accepted_at is null;
 -- L5 directory: headline under the name, photo only from a valid LinkedIn identity, headline search
 select pg_temp.as_user('00000000-0000-0000-0000-000000000041'); set role authenticated;
 do $$ declare r jsonb; lia jsonb; ned jsonb; ola jsonb; begin

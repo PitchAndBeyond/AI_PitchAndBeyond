@@ -212,6 +212,16 @@ Object.assign(TEMPLATES, {
     ],
     cta: { label: "Manage subscription", path: dash(p) },
   }),
+  vip_member_warning: (p: P) => ({
+    subject: "A note about your Beyond Network membership",
+    heading: `Hi ${s(p.name, 80)},`,
+    paragraphs: [
+      "We received a report about activity connected to your Beyond Network profile. After reviewing it, we're asking you to follow our community guidelines:",
+      s(p.note, 500),
+      "Beyond Network is built on trust, collaboration and meaningful professional connections. Further violations may result in membership suspension or termination. If you think this is a mistake, reply to this email.",
+    ],
+    cta: { label: "Read the community guidelines", path: "/community-guidelines.html" },
+  }),
 } satisfies Record<string, (p: P) => Body>);
 
 export const TEMPLATE_NAMES = Object.keys(TEMPLATES);

@@ -21,7 +21,7 @@ export async function fillEventSelect(sel, preselect){
 }
 
 let turnstileLoading = null;
-function addTurnstile(form){
+export function addTurnstile(form){
   if (!SITE.turnstileSiteKey || form.querySelector(".cf-turnstile")) return;
   const box = document.createElement("div");
   box.className = "cf-turnstile"; box.dataset.sitekey = SITE.turnstileSiteKey; box.dataset.theme = "dark";

@@ -50,7 +50,7 @@ async function loadStats(){
 
 if (c) {
   $("admin-status").hidden = true; $("app").hidden = false;
-  const tabs = ["members", "cats", "offer", "stats"];
+  const tabs = ["members", "cats", "offer", "stats", "reports"];
   tabs.forEach((t, i) => $(`t-${t}`).addEventListener("click", () => tabs.forEach(o => {
     const on = o === t; $(`t-${o}`).setAttribute("aria-selected", on); $(`t-${o}`).tabIndex = on ? 0 : -1; $(`p-${o}`).hidden = !on;
   })));
@@ -97,4 +97,43 @@ if (c) {
   const stats = await loadStats();
   if (stats?.offer) { $("offer-form").until.value = stats.offer.complimentary_until; $("offer-form").price.value = (stats.offer.monthly_price_cents / 100).toFixed(2); }
   await Promise.all([loadMembers(), loadCats()]);
+}
+
+// ---------- Member reports (confidential; admin decisions only, no automatic suspension) ----------
+const REASON = { spam: "Spam or unsolicited sales", harassment: "Harassment or inappropriate behavior", fake: "Fake profile or scam", other: "Other" };
+const ACTIONS = [["warn", "Warn"], ["suspend", "Suspend membership"], ["reinstate", "Reinstate"], ["resolve", "Resolve"], ["dismiss", "Dismiss"]];
+async function loadReports(){
+  const { data, error } = await c.rpc("admin_member_reports", { p_status: $("r-status").value || null });
+  if (error) { $("r-table").innerHTML = `<p class="admin-empty">${esc(error.message)}</p>`; return; }
+  const open = (data || []).filter(r => r.status === "open").length;
+  $("r-count").hidden = !open; $("r-count").textContent = open;
+  const list = data || [];
+  $("r-table").innerHTML = list.length ? `<table class="data"><caption class="sr-only">Member reports</caption>
+    <thead><tr><th scope="col">Received</th><th scope="col">Reported member</th><th scope="col">Reason</th><th scope="col">Reporter</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+    <tbody>${list.map(r => `<tr><td>${esc(when(r.created_at))}</td>
+      <td>${esc(r.reported_name || "(deleted account)")}<br><span class="muted">${esc(r.reported_email || "")} · ${esc(ACCESS[r.reported_access] || r.reported_access)}${r.reported_open_reports > 1 ? ` · ${r.reported_open_reports} open reports` : ""}</span>
+        ${r.reported_linkedin ? `<br><a href="${esc(r.reported_linkedin)}" target="_blank" rel="noopener noreferrer nofollow">LinkedIn profile</a>` : ""}</td>
+      <td>${esc(REASON[r.reason] || r.reason)}${r.details ? `<details><summary>Details</summary><p>${esc(r.details)}</p></details>` : ""}</td>
+      <td>${esc(r.reporter_name || "(deleted account)")}<br><span class="muted">${esc(r.reporter_email || "")}</span></td>
+      <td>${esc(label(r.status))}${r.admin_note ? `<br><span class="muted">${esc(r.admin_note)}</span>` : ""}</td>
+      <td class="report-actions">${ACTIONS.map(([a, l]) => `<button class="btn btn--ghost btn--small" type="button" data-act="${a}" data-id="${esc(r.id)}">${esc(l)}<span class="sr-only"> (report about ${esc(r.reported_name || "deleted account")})</span></button>`).join("")}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="admin-empty">No reports${$("r-status").value ? " with this status" : ""}.</p>`;
+}
+if (c) {
+  $("r-status").addEventListener("change", loadReports);
+  $("r-table").addEventListener("click", async e => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const act = b.dataset.act;
+    const ask = { warn: "Warning shown to the member (dashboard and email):", suspend: "Reason for the suspension (shown to the member):",
+                  reinstate: "Note (optional):", resolve: "Note (optional):", dismiss: "Note (optional):" }[act];
+    const note = prompt(ask);
+    if (note === null) return;
+    b.disabled = true;
+    const { error } = await c.rpc("admin_handle_report", { p_report: b.dataset.id, p_action: act, p_note: note.trim() || null });
+    const m = $("r-msg"); m.hidden = false; m.dataset.kind = error ? "error" : "ok";
+    m.textContent = error ? error.message : "Done. The action was logged.";
+    b.disabled = false;
+    if (!error) { await loadReports(); if (["suspend", "reinstate"].includes(act)) loadMembers(); }
+  });
+  loadReports();
 }

@@ -24,6 +24,7 @@
         <button role="tab" id="t-cats" aria-controls="p-cats" aria-selected="false" tabindex="-1">Categories</button>
         <button role="tab" id="t-offer" aria-controls="p-offer" aria-selected="false" tabindex="-1">Offer and price</button>
         <button role="tab" id="t-stats" aria-controls="p-stats" aria-selected="false" tabindex="-1">Growth and revenue</button>
+        <button role="tab" id="t-reports" aria-controls="p-reports" aria-selected="false" tabindex="-1">Reports <span class="status" id="r-count" hidden></span></button>
       </div>
 
       <section role="tabpanel" id="p-members" aria-labelledby="t-members">
@@ -64,6 +65,17 @@
           <button class="btn btn--primary" type="submit">Save offer</button>
           <p class="form-msg" role="status" aria-live="polite" hidden></p>
         </form>
+      </section>
+
+      <section role="tabpanel" id="p-reports" aria-labelledby="t-reports" hidden>
+        <p class="muted">Confidential reports from members. Nothing happens automatically: review the member, then warn (they see your note on their dashboard and by email), suspend, reinstate, resolve or dismiss. Every action is logged.</p>
+        <div class="admin-bar">
+          <div class="field"><label for="r-status">Show</label><select id="r-status">
+            <option value="">All reports</option><option value="open" selected>Open</option><option value="warned">Warned</option><option value="suspended">Suspended</option>
+            <option value="reinstated">Reinstated</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select></div>
+        </div>
+        <div class="table-wrap" id="r-table"></div>
+        <p class="form-msg" id="r-msg" role="status" aria-live="polite" hidden></p>
       </section>
 
       <section role="tabpanel" id="p-stats" aria-labelledby="t-stats" hidden>
