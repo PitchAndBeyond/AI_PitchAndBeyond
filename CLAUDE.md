@@ -42,8 +42,8 @@ If the spec conflicts with these conventions, these conventions win; ask the own
 - Event logistics (date, time, venue) are public only when `events.logistics_published` (admin-published). Visitors and
   members never read `public.events` or `event_agenda_items` (internal); public pages use `public_events`, which masks
   unpublished logistics. Never show placeholder times, durations or schedules; "What to Expect" has none either.
-- Media page video: `latest-video` Edge Function (YouTube's public long-form uploads feed, no API key) caches into
-  `platform_settings.media_latest_video`; admins set mode/fallback via `admin_update_media_video()` (Admin → Media).
+- Media page videos: `latest-video` Edge Function (YouTube's public long-form uploads feed, no API key) caches the three
+  newest full-length videos into `platform_settings.media_latest_video.videos`; admins set mode/fallback via `admin_update_media_video()` (Admin → Media).
 - VIP price: one source, `platform_settings.vip_offer.monthly_price_cents` (499). `SITE.vip` is only the preview fallback.
 - VIP: access is COMPUTED (`vip_access_at()`: promotional date from `platform_settings.vip_offer`, Stripe-verified
   subscription, suspension, email verification) — never stored as a status a job must update. Members never read

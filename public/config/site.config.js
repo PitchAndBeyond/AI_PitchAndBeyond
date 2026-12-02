@@ -28,9 +28,12 @@ export const SITE = {
   // VIP membership terms. The database setting platform_settings.vip_offer (Admin → VIP Club → Offer and price) is the
   // source of truth; these values are only the fallback for static preview mode and must match it.
   vip: { complimentaryUntil: "2027-06-01", monthlyPriceCents: 499, currency: "USD", timezone: "America/New_York" },
-  // Media page: video shown if the database can't be reached (Admin → Media manages the live choice). The latest
-  // full-length interview as of 1 December 2026; the page replaces it automatically when a newer one is published.
-  media: { defaultVideo: { video_id: "iFRvtWEwZfY", title: "Can AI Grade Better Than Teachers? | The Future of Education w/ Jack Tran - Co-founder of GraideMind" } },
+  // Media page: videos shown if the database can't be reached (Admin → Media manages the live choice). The three latest
+  // full-length interviews as of 1 December 2026, newest first; the page replaces them automatically as new ones appear.
+  media: { defaultVideos: [
+    { video_id: "iFRvtWEwZfY", title: "Can AI Grade Better Than Teachers? | The Future of Education w/ Jack Tran - Co-founder of GraideMind" },
+    { video_id: "sa6hGksnxlU", title: "AGENCY BEFORE AGENTS | Why Human Agency Matters More Than AI Agents | Thena Founder Priya" },
+    { video_id: "N2japLcXHxo", title: "Building, Investing & Winning in the AI Era | Paul Rios on Startup Success" }] },
   analytics: { enabled: false, provider: "", siteId: "" },
   features: {
     ticketing: false,   // stays off until an admin confirms date + venue
