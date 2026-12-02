@@ -77,6 +77,7 @@ do $$ begin
 end $$;
 
 -- ===== Item 5: event staff and city managers can't manage events or prices directly =====
+create temp table investor_types_before as select count(*) n from ticket_types where kind = 'investor';
 do $$ declare who text; begin
   foreach who in array array['00000000-0000-0000-0000-000000000033', '00000000-0000-0000-0000-000000000034'] loop
     perform set_config('request.jwt.claim.sub', who, true);
@@ -96,7 +97,7 @@ do $$ begin
   assert not exists (select 1 from ticket_types where price_cents = 1), 'SR5b non-admin changed a price';
   assert not exists (select 1 from events where theme like '% (edited)'), 'SR5c non-admin edited an event';
   assert not exists (select 1 from event_agenda_items where title = 'hacked'), 'SR5d non-admin edited an agenda';
-  assert (select count(*) from ticket_types where kind = 'investor') = 3, 'SR5e non-admin deleted a ticket type';
+  assert (select count(*) from ticket_types where kind = 'investor') = (select n from investor_types_before), 'SR5e non-admin deleted a ticket type';
 end $$;
 -- …but city managers can still READ their city's events (including unpublished) and door staff can still check in.
 update events set is_published = false where slug = '2027-11-the-future-of-work';
@@ -171,7 +172,8 @@ do $$ declare bad text; begin
                            -- VIP: each checks auth.uid() and membership access itself (see tests/db/98_vip.test.sql)
                            'vip_join','vip_update_profile','my_vip','directory_search','directory_suggestions','my_tickets',
                            -- VIP photos, guidelines, reports (see tests/db/92_vip_moderation.test.sql); the two storage-policy helpers return only the caller's own status
-                           'vip_set_photo','vip_accept_guidelines','my_vip_extras','report_member','my_member_folder','can_view_member_photos')
+                           'vip_set_photo','vip_accept_guidelines','my_vip_extras','report_member','my_member_folder','can_view_member_photos',
+                           'vip_set_event_matching')
      and p.proname not like 'admin\_%';
   assert bad is null, 'SR9d authenticated can call: ' || bad;
   -- every admin_* function really checks is_admin() in its body

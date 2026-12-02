@@ -25,7 +25,12 @@ psql -q -v ON_ERROR_STOP=1 -d $PROD -f tests/db/supabase_stub.sql
 for f in supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 -1 -d $PROD -f "$f" >/dev/null; done
 psql -q -v ON_ERROR_STOP=1 -d $PROD -c "do \$\$ begin
   assert (select count(*) from public.events) = 21, 'production apply: expected 21 events';
-  assert (select count(*) from public.ticket_types) = 9, 'production apply: expected 9 ticket types';
+  -- 3 Founding Season Pitch Nights × 3 types (migration 14) + 9 regular Pitch Nights × 3 + 9 Beyond Connections × 1 (migration 27)
+  assert (select count(*) from public.ticket_types) = 45, 'production apply: expected 45 ticket types';
+  assert (select count(*) from public.ticket_types t join public.events e on e.id = t.event_id where t.kind = 'general'
+          and ((e.planned_month < '2027-04-01' and t.price_cents = 2900 and t.vip_price_cents is null)
+            or (e.event_type = 'AI Pitch Night' and e.planned_month >= '2027-04-01' and t.price_cents = 4900 and t.vip_price_cents = 3900)
+            or (e.event_type = 'Beyond Connections' and t.price_cents = 2900 and t.vip_price_cents = 1900))) = 21, 'production apply: prices';
   assert (select count(*) from public.event_agenda_items) = 132, 'production apply: expected 132 agenda items';
   assert (select count(*) from public.platform_settings) >= 6, 'production apply: settings missing';
 end \$\$;"
