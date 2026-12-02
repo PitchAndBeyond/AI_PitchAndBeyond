@@ -7,8 +7,10 @@ insert into auth.users(id, email, email_confirmed_at) values ('00000000-0000-000
 
 -- M1 defaults: automatic, the real channel, no invented fallback video; both settings public (no secrets)
 do $$ begin
-  assert (select value->>'mode' = 'auto' and value->>'channel_id' = 'UCLmwQ_JmL9Q-n2Da4Z10_6w' and value->'fallback_video_id' = 'null'::jsonb
-          from platform_settings where key = 'media_video'), 'M1a defaults';
+  assert (select value->>'mode' = 'auto' and value->>'channel_id' = 'UCLmwQ_JmL9Q-n2Da4Z10_6w' and value->>'fallback_video_id' = 'iFRvtWEwZfY'
+          and value->>'fallback_title' like 'Can AI Grade Better Than Teachers?%' from platform_settings where key = 'media_video'), 'M1a defaults (migration 23 default video)';
+  -- the last successfully retrieved video is seeded (persistent fallback) but not marked as checked, so a newer one is still looked for
+  assert (select value->>'video_id' = 'iFRvtWEwZfY' and not (value ? 'checked_at') from platform_settings where key = 'media_latest_video'), 'M1c seeded cache';
   assert (select is_public from platform_settings where key = 'media_video') and (select is_public from platform_settings where key = 'media_latest_video'), 'M1b public';
 end $$;
 

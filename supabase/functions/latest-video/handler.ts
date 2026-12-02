@@ -4,7 +4,20 @@
 // The result is cached in platform_settings.media_latest_video and re-checked at most once an hour (failed attempts
 // back off 10 minutes), so visitors never cause more than a trickle of requests to YouTube.
 // Manual mode, or when YouTube can't be reached: the admin-chosen fallback video (or the last video found).
-import { admin, cors, json } from "../_shared/http.ts";
+import { admin } from "../_shared/http.ts";
+
+// This endpoint only returns PUBLIC data (a video ID and title; the same values anyone can read from
+// public_settings) and needs no login or cookies, so any origin may read it. It deliberately does NOT depend on the
+// ALLOWED_ORIGINS secret used by the form endpoints: with that secret unset, browsers blocked every call (no
+// Access-Control-Allow-Origin header), the cache never filled and the Media page showed no video.
+export const CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+};
+const json = (_req: Request, body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" } });
 
 export const CHECK_EVERY_MS = 60 * 60 * 1000;
 export const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
@@ -68,7 +81,7 @@ async function oembedTitle(deps: LatestVideoDeps, id: string): Promise<string> {
 
 export function latestVideoHandler(deps: LatestVideoDeps = defaultLatestVideoDeps) {
   return async (req: Request): Promise<Response> => {
-    if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+    if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
     if (req.method !== "POST" && req.method !== "GET") return json(req, { error: "Method not allowed" }, 405);
     const db = deps.db();
     const { data: state, error } = await db.rpc("media_video_state");

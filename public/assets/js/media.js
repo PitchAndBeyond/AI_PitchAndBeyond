@@ -12,7 +12,7 @@ const channelUrl = () => /^https:\/\//.test(SITE.social.youtube || "") ? SITE.so
 
 export function videoHtml(v){
   const title = String(v.title || "").trim() || "Latest interview";
-  return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${v.video_id}?rel=0" title="${esc(title)}"
+  return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${v.video_id}?rel=0&playsinline=1" title="${esc(title)}"
       loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen
       referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
     <h3 class="video__title">${esc(title)}</h3>
@@ -25,20 +25,26 @@ const unavailable = () => {
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 
 async function main(){
-  if (!isConfigured()) return unavailable();
+  if (!isConfigured()) return show(SITE.media?.defaultVideo) || unavailable();
   const c = await getClient();
   const { data } = await c.from("public_settings").select("key,value");   // small public table (no secrets)
   const get = k => (data || []).find(r => r.key === k)?.value || {};
   const config = get("media_video"), cache = get("media_latest_video");
   const fallback = ID.test(config.fallback_video_id || "") ? { video_id: config.fallback_video_id, title: config.fallback_title } : null;
-  if (config.mode === "manual" && fallback?.title) return show(fallback);
+  // Admin override: always this video.
+  if (config.mode === "manual" && fallback) return show(fallback);
+  // Show the best video we already know straight away (last video found, else the default/fallback video)…
+  const known = ID.test(cache.video_id || "") ? cache : fallback || SITE.media?.defaultVideo;
+  const shown = show(known);
+  // …then, if that information is over an hour old, ask the server for the newest full-length upload.
   const fresh = cache.checked_at && Date.now() - Date.parse(cache.checked_at) < FRESH_MS;
-  if (config.mode !== "manual" && fresh && show(cache)) return;
+  if (fresh && shown) return;
   try {
-    if (show(await withTimeout(callFunction("latest-video", {}), 8000))) return;
-  } catch { /* fall through to what we already know */ }
-  if (config.mode !== "manual" && show(cache)) return;
-  if (show(fallback)) return;
-  unavailable();
+    const v = await withTimeout(callFunction("latest-video", {}), 8000);
+    if (ID.test(v?.video_id || "") && v.video_id !== known?.video_id) show(v);
+    else if (!shown && !show(v)) unavailable();
+  } catch {
+    if (!shown) unavailable();
+  }
 }
-main().catch(unavailable);
+main().catch(() => show(SITE.media?.defaultVideo) || unavailable());

@@ -108,7 +108,15 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
     out("PASS", "media", `featured video mode: ${cfg.mode}${cfg.fallback_video_id ? `, fallback ${cfg.fallback_video_id}` : ", no fallback video set"}`);
     cache?.video_id ? out("PASS", "media", `latest full-length video found: "${cache.title}" (checked ${cache.checked_at ?? "—"})`)
       : out("WARN", "media", "no video found yet (the first Media page visit triggers the check)", cache?.last_error ? `Last error: ${cache.last_error}` : "Open the Media page once");
+    cfg.fallback_video_id ? out("PASS", "media", "a default/fallback video is set (visitors always see a video)")
+      : out("WARN", "media", "no fallback video set", "Merge the Media fix pull request (migration 23) or Admin → Media → Fallback video link");
   }
+  // The browser must be allowed to read the function's answer (the original Media page bug: no CORS header).
+  const pre = await fetch(`${SUPA}/functions/v1/latest-video`, { method: "OPTIONS", headers: { origin: SITE || "https://example.invalid",
+    "access-control-request-method": "POST", "access-control-request-headers": "authorization,apikey,content-type,x-client-info" } });
+  const acao = pre.headers.get("access-control-allow-origin") || "";
+  acao === "*" || acao === SITE ? out("PASS", "media", "browsers can read the latest-video function (CORS header present)")
+    : out("FAIL", "media", "browsers are blocked from the latest-video function (no CORS header)", "Merge the Media fix pull request (latest-video no longer depends on ALLOWED_ORIGINS)");
 }
 
 // ---------- Edge Functions ----------
