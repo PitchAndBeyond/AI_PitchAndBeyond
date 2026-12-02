@@ -1,14 +1,14 @@
 // Event detail: event.html?e=<slug>. Shows the ticket card, description, "What to Expect" and the waitlist.
 // No schedules or times: the agenda is internal, and date/time/venue appear only once an admin publishes them.
 import { getEvent } from "./data.js";
-import { ticketCard } from "./event-card.js";
+import { ticketCard, vipViewer } from "./event-card.js";
 import { mountWaitlist } from "./waitlist.js";
 import { mountForm } from "./forms.js";
 import { esc, monthLabel } from "./util.js";
 import { DEFAULT_WHAT_TO_EXPECT, SITE } from "../../config/site.config.js";
 
 const slug = new URLSearchParams(location.search).get("e") || "";
-const ev = await getEvent(slug);
+const [ev, viewer] = await Promise.all([getEvent(slug), vipViewer()]);
 const main = document.getElementById("event");
 
 function setMeta(title, description){
@@ -63,7 +63,7 @@ if (!ev) {
   main.innerHTML = `
   <section class="hero hero--page"><div class="wrap">
     <p class="muted"><a href="events.html">All events</a></p>
-    ${ticketCard(ev, { h: 1, buy: true })}
+    ${ticketCard(ev, { h: 1, buy: true, viewer })}
   </div></section>
   ${ev.description ? `<section class="section--tight"><div class="wrap prose"><p class="lede">${esc(ev.description)}</p></div></section>` : ""}
   ${expect ? `<section class="section" aria-labelledby="expect-h"><div class="wrap prose">

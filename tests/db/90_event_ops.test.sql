@@ -6,6 +6,9 @@ create temp table o as select
   (select id from events where slug='2027-01-ai-beyond-the-hype') jan,
   (select id from events where slug='2027-03-the-one-person-startup') mar;
 grant select on o to anon, authenticated;
+-- This file tests the "no general admission ticket type" checklist item: start the May event without ticket types
+-- (migration 27 creates them for regular Pitch Nights); E3 adds one back.
+delete from ticket_types where event_id = (select may from o);
 insert into event_waitlist(event_id, name, email, category) select may, 'Wes', 'wes@test.dev', 'attendee' from o;
 insert into event_waitlist(event_id, name, email, category) select may, 'Wyn', 'wyn@test.dev', 'founder' from o;
 
@@ -65,7 +68,7 @@ do $$ declare e record; begin
   select * into e from events where id = (select may from o);
   assert e.starts_at = '2027-05-20 18:00 America/New_York'::timestamptz and e.venue_name = 'Test Hall' and e.time_label = '6:00–9:00 PM', 'E3h saved: ' || e.time_label;
   assert exists (select 1 from audit_logs where action = 'event_details' and entity_id = e.id::text), 'E3i audited';
-  insert into ticket_types(event_id, name, kind, price_cents) values (e.id, 'General Admission', 'general', 4900);
+  insert into ticket_types(event_id, name, kind, price_cents) values (e.id, 'General Admission', 'general', 4900) on conflict (event_id, name) do nothing;
   assert (select sales_end from ticket_types where event_id = e.id and kind = 'general') is null, 'E3j sales_end applies to existing types only';
 end $$;
 

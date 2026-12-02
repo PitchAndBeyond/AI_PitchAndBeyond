@@ -1,7 +1,8 @@
 -- Optional capacity: NULL = no limit, for events and ticket types. Sales open, tickets confirm, never sold out.
 \set ON_ERROR_STOP 1
 create temp table u as select id ev from events where event_type = 'AI Pitch Night' and planned_month = '2027-06-01';
-insert into ticket_types(event_id, name, kind, price_cents) select ev, 'General Admission', 'general', 4900 from u;
+-- (migration 27 already gives regular Pitch Nights a General Admission type; make sure one exists either way)
+insert into ticket_types(event_id, name, kind, price_cents) select ev, 'General Admission', 'general', 4900 from u on conflict (event_id, name) do nothing;
 grant select on u to anon, authenticated;
 
 -- U1 admin sets details WITHOUT a capacity; readiness is complete; sales open
@@ -19,7 +20,7 @@ do $$ begin
 end $$;
 
 -- U2 many holds, comps and confirmations: never sold out
-do $$ declare r jsonb; tt uuid := (select id from ticket_types where event_id = (select ev from u)); i int; begin
+do $$ declare r jsonb; tt uuid := (select id from ticket_types where event_id = (select ev from u) and kind = 'general'); i int; begin
   for i in 1..40 loop
     r := reserve_ticket((select ev from u), tt);
     assert (r->>'ok')::bool, 'U2a hold ' || i || ': ' || r::text;
@@ -55,7 +56,7 @@ end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 
 -- U4 ticket-type capacity: optional too, and enforced when set even if the event has no limit
-do $$ declare r jsonb; tt uuid := (select id from ticket_types where event_id = (select ev from u)); begin
+do $$ declare r jsonb; tt uuid := (select id from ticket_types where event_id = (select ev from u) and kind = 'general'); begin
   update ticket_types set capacity = seats_taken((select ev from u), tt) + 1 where id = tt;
   r := reserve_ticket((select ev from u), tt); assert (r->>'ok')::bool, 'U4a last type seat';
   r := reserve_ticket((select ev from u), tt); assert r->>'reason' = 'sold_out', 'U4b type capacity enforced: ' || r::text;

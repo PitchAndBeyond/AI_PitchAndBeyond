@@ -37,6 +37,18 @@
       <label class="check"><input type="checkbox" id="vip-exclusive"> Exclusive VIP networking event (shown with a "VIP members" badge; invite members with complimentary tickets)</label>
       <p class="form-msg" id="vip-msg" role="status" aria-live="polite" hidden></p>
 
+      <h2 class="admin-h">Theme</h2>
+      <form class="form form--wide" id="theme-form" novalidate>
+        <div class="field"><label for="th-theme">Event theme <span class="hint">(3–80 characters; shown on the calendar and event page. The page address stays the same.)</span></label><input id="th-theme" name="theme" required minlength="3" maxlength="80"></div>
+        <button class="btn btn--primary" type="submit">Save theme</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Ticket prices</h2>
+      <p class="muted">Standard and VIP prices in US dollars. Leave the VIP price blank for no VIP discount (Founding Season events have none, so the two never combine). VIP members with access and a verified email get the VIP price automatically at checkout, for one ticket of their own per event. Changes apply to new checkouts only.</p>
+      <div id="prices"></div>
+      <p class="form-msg" id="prices-msg" role="status" aria-live="polite" hidden></p>
+
       <h2 class="admin-h">Event details</h2>
       <form class="form form--wide" id="details-form" novalidate>
         <p class="form-note">Times are Boston time. Leave the date empty while it's TBD. Saved details stay private until you publish them below.</p>

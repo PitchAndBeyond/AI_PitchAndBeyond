@@ -14,13 +14,15 @@ export interface FormSpec<T> {
   rate: { max: number; windowSeconds: number };
   validate(body: Body): T;
   // response: extra fields for the browser (e.g. a Stripe Checkout url). Never personal data of others.
-  save(data: T, db: Db, deps: Deps): Promise<{ already?: boolean; response?: Record<string, unknown> }>;
+  // req: the incoming request (e.g. to identify a signed-in caller from their own token). Never trusted for prices.
+  save(data: T, db: Db, deps: Deps, req: Request): Promise<{ already?: boolean; response?: Record<string, unknown> }>;
 }
 export interface Deps {
   db: () => Db;
   verifyTurnstile: (token: string, ip: string) => Promise<boolean>;
   stripe: () => StripeApi;
   env: (k: string) => string | undefined;
+  userDb?: (authorization: string) => Db;   // client acting as the caller (default: anon key + their token)
 }
 export const defaultDeps: Deps = { db: admin, verifyTurnstile, stripe: () => realStripe(), env: k => Deno.env.get(k) };
 
@@ -63,7 +65,7 @@ export function formHandler<T>(spec: FormSpec<T>, deps: Deps = defaultDeps) {
       return json(req, { error: "Too many submissions from this connection. Try again in an hour." }, 429);
 
     try {
-      const r = await spec.save(data, db, deps);
+      const r = await spec.save(data, db, deps, req);
       // A duplicate looks like success so the form can't be used to check who has signed up.
       return json(req, { ok: true, ...(r.already ? { already: true } : {}), ...(r.response ?? {}) });
     } catch (e) {

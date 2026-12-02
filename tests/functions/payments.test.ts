@@ -412,3 +412,55 @@ Deno.test("webhook: VIP subscription events (both Stripe API shapes), duplicates
   assertEquals((await res.json()).result, "subscription_checkout");
   assertEquals(db.named("confirm_checkout").length, 0);
 });
+
+// ---------- create-checkout: automatic VIP price (server-side only) ----------
+function postAs(token: string | null, body: Row, db: FakeDb, stripe: FakeStripe) {
+  const h = formHandler(checkout, { db: () => db, verifyTurnstile: () => Promise.resolve(true), stripe: () => stripe, env,
+    userDb: () => userDb() });
+  return h(new Request("https://fn.test/", { method: "POST", headers: { "content-type": "application/json", origin: "https://aipitch.test",
+    "cf-connecting-ip": "9.9.9.9", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) }))
+    .then(async r => ({ status: r.status, body: await r.json() }));
+}
+const BC_RES = { ...RES, price_cents: 2900, event_label: "Beyond Connections: AI Meets Business" };
+
+Deno.test("create-checkout VIP: signed-in member → database VIP price, own email locked, no promo stacking", async () => {
+  const db = new FakeDb(); db.results.reserve_ticket = BC_RES;
+  db.results.apply_vip_price = { applied: true, price_cents: 1900, list_price_cents: 2900, discount_cents: 1000, email: "vip@x.dev" };
+  const stripe = new FakeStripe();
+  const r = await postAs("good-token", { event_slug: "2027-01-ai", ticket_type_id: TT }, db, stripe);
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.vip, true);
+  assertEquals(db.named("apply_vip_price")[0], { p_reservation: "res-1", p_user: UID });   // id from the verified token
+  const p = stripe.sessions[0].params;
+  assertEquals(p.line_items[0].price_data.unit_amount, 1900);
+  assertEquals(p.customer_email, "vip@x.dev");
+  assertEquals(p.allow_promotion_codes, false);
+  assertEquals(db.named("attach_checkout_session")[0], { p_reservation: "res-1", p_session: "cs_test_1", p_email: "vip@x.dev" });
+});
+
+Deno.test("create-checkout VIP: forged token, signed out or body tricks → standard price, no eligibility check", async () => {
+  for (const token of [null, "forged-token"]) {
+    const db = new FakeDb(); db.results.reserve_ticket = BC_RES;
+    db.results.apply_vip_price = { applied: true, price_cents: 1, email: "attacker@x.dev" };   // must never be asked
+    const stripe = new FakeStripe();
+    const r = await postAs(token, { event_slug: "2027-01-ai", ticket_type_id: TT, vip: true, price_cents: 1, vip_price_cents: 1,
+      user_id: UID, email: "attacker@x.dev" }, db, stripe);
+    assertEquals(r.status, 200, JSON.stringify(r.body));
+    assertEquals(db.named("apply_vip_price").length, 0);
+    assertEquals(stripe.sessions[0].params.line_items[0].price_data.unit_amount, 2900);
+    assertEquals(stripe.sessions[0].params.allow_promotion_codes, true);
+    assertEquals("customer_email" in stripe.sessions[0].params, false);
+    assertEquals(r.body.vip, false);
+  }
+});
+
+Deno.test("create-checkout VIP: signed in but not eligible (expired/suspended/already used) → standard price", async () => {
+  const db = new FakeDb(); db.results.reserve_ticket = BC_RES;
+  db.results.apply_vip_price = { applied: false, price_cents: 2900, reason: "not_member" };
+  const stripe = new FakeStripe();
+  const r = await postAs("good-token", { event_slug: "2027-01-ai", ticket_type_id: TT }, db, stripe);
+  assertEquals(r.status, 200);
+  assertEquals(db.named("apply_vip_price").length, 1);
+  assertEquals(stripe.sessions[0].params.line_items[0].price_data.unit_amount, 2900);
+  assertEquals(r.body.vip, false);
+});

@@ -25,7 +25,9 @@ The site is in **waitlist mode**; payments are **test mode only**.
 | Event date, time, venue (private until published), venue permission, capacity, ticket sales end; publish date/time/venue; open/close sales; cancel | Admin → Events and tickets → Manage | Admin UI (audited) |
 | Startup applications, investor interest, partner inquiries, contact messages, waitlist, VIP list (statuses, CSV) | Admin → Records | Admin UI (audited) |
 | Presenter approval + payment link, complimentary tickets, door staff, attendee lists | Admin → Records / Manage event | Admin UI (audited) |
-| Ticket prices, ticket types, planned standard prices | Supabase → Table Editor → `ticket_types` | No admin screen yet (dashboard edit, not audited) |
+| Ticket prices: standard and VIP price per ticket type | Admin → Events and tickets → Manage → Ticket prices | Admin UI (audited, migration 27) |
+| Event theme (Beyond Connections themes etc.; the page address stays the same) | Admin → Events and tickets → Manage → Theme | Admin UI (audited, migration 27) |
+| Adding/removing ticket types, planned standard prices | Supabase → Table Editor → `ticket_types` | No admin screen yet (dashboard edit, not audited) |
 | Event description and "What to Expect" (public) | Admin → Events and tickets → Manage → Public description and What to Expect | Admin UI (audited) |
 | Internal operational agenda (never public) | Admin → Events and tickets → Manage → Internal agenda | Admin UI (audited) |
 | VIP complimentary end date and monthly price | Admin → VIP Club → Offer and price | Admin UI (audited) |
@@ -250,6 +252,18 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Registration focused on networking preferences + guidelines; optional headline/note collapsed | Completed, tested (browser) |
 | Admin → VIP Club shows whether LinkedIn sign-in is on, and what's missing | Completed, tested (browser) |
 
+### Ecosystem, Beyond Connections themes, VIP event pricing ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| Homepage "More Than an Event. An Ecosystem.": inline SVG cycle (Pitch Nights → VIP Network → Beyond Connections → Collaboration, gold arrows, Community Growth at the centre) + text list; readable and without horizontal scroll at 320–1280 px | Completed, tested (browser) |
+| Beyond Connections as its own format (events page + every BC event's What to Expect): no pitches, competitions, agendas or durations | Completed, tested (DB + browser) |
+| Nine BC themes April–December 2027 with unique descriptions (migration 27; only replaces launch defaults, old slugs kept so links keep working); theme editable in admin | Completed, tested (DB + browser) |
+| Prices: Founding Season Pitch Nights $29 (no VIP price); regular Pitch Nights $49 / VIP $39; Beyond Connections $29 / VIP $19; presenters $59 (Jan–Mar) / $99, same for VIP; editable in admin (audited; VIP ≤ standard, ≥ $0.50) | Completed, tested (DB + browser) |
+| Automatic VIP price: decided only by the database (`apply_vip_price()`) for the member identified from their own sign-in token; complimentary/active/canceling/past_due with a verified email; expired, suspended and non-members pay standard; one VIP ticket per member per event, pinned to the member's email; promo codes off for VIP checkouts; price and discount stored on the reservation, payment and ticket | Completed, tested (DB + functions + browser) — **real Stripe Checkout requires Stripe test keys in production** |
+| Event cards show standard + VIP price; signed out → "Sign in to unlock your VIP price" returning to the event; non-members → Join the VIP Club; unverified → verify email | Completed, tested (browser) |
+| Smart Connections: up to 3 suggestions, complementary "Looking for"/"Can help with"; with consent (off by default) members going to the same upcoming Beyond Connections event come first ("Also going to …") | Completed, tested (DB + browser) |
+| VIP page and homepage benefits (five implemented benefits) + "One event discount can cover your monthly membership." | Completed, tested (browser) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -259,9 +273,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (21 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
-| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (54 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (427) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn and moderation (159) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page (125) |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (23 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (57 tests) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (93, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page (125) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 
@@ -277,7 +291,9 @@ Supabase project, Cloudflare Pages, domain, Stripe (test mode first), Resend + D
 - Local tests use PostgreSQL 16; new Supabase projects may run a newer major version. Nothing version-specific is used, but the first real deploy is the real check.
 - City managers can read their city's records but can't edit events or prices directly (admin-only since migration 13). Multi-city admin is a later stage.
 - Admin role management has no UI yet: grant extra admins with the SQL in DEPLOYMENT.md step 10. Door staff do have a UI.
-- Ticket prices are edited in Supabase's Table Editor (`ticket_types`); April onwards has no ticket types until you add them.
+- Ticket prices are edited in Admin → Manage event → Ticket prices; adding or removing ticket types is still done in Supabase's Table Editor (`ticket_types`).
+- VIP pricing edge case: if a VIP checkout hold expires and the member pays it late while also completing a second VIP checkout for the same event, two VIP-priced tickets can result. It needs two overlapping checkouts by the same member; review in Admin → attendees if it ever happens.
+- Beyond Connections page addresses keep their original 2026 slugs (e.g. `2027-04-find-your-next-collaborator` now shows "Find Your Next Co-Founder") so shared links keep working.
 - Stripe advises against collecting personal data in Checkout custom fields; we collect only the attendee's name there (needed on the ticket). Confirm this with your legal review.
 - Partial refunds keep the ticket valid; only full refunds cancel it.
 - Event cancellation emails everyone, but refunds are issued by hand in Stripe (a list is provided).

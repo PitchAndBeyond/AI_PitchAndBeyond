@@ -1,10 +1,10 @@
 import { listEvents, nextEvent } from "./data.js";
-import { ticketCard } from "./event-card.js";
+import { ticketCard, vipViewer } from "./event-card.js";
 import { mountWaitlist } from "./waitlist.js";
 import { esc, monthLabel, STATUS_LABEL } from "./util.js";
 
-const [events, next] = await Promise.all([listEvents(), nextEvent()]);
-if (next) document.getElementById("next-event").innerHTML = ticketCard(next);
+const [events, next, viewer] = await Promise.all([listEvents(), nextEvent(), vipViewer()]);
+if (next) document.getElementById("next-event").innerHTML = ticketCard(next, { viewer });
 const cal = document.getElementById("calendar");
 function render(filter){
   const shown = events.filter(e => filter === "all" || e.event_type === filter);
