@@ -3,7 +3,7 @@
 // The database requires an MFA-verified session (aal2) for every admin permission, so this page only
 // makes that step convenient; skipping it in the browser gains nothing.
 import { getClient } from "./supabase.js";
-import { continueWithLinkedIn, linkedinEnabled, linkedinErrorText, linkedinReturnError } from "./vip-common.js";
+import { continueWithLinkedIn, linkedinButtonState, linkedinErrorText, linkedinReturnError } from "./vip-common.js";
 
 // Read before the Supabase client starts: it consumes the reset-link tokens from the URL hash.
 // Invitation links (door staff, new admins) land here too: they also need to choose a password first.
@@ -27,7 +27,7 @@ function show(id){
   $(id)?.querySelector("input")?.focus();
 }
 function say(form, kind, text){
-  const m = $(form).querySelector(".form-msg");
+  const m = $(form).querySelector(".form-msg:not(#li-login-status)");   // the form's own message, not the LinkedIn status
   m.dataset.kind = kind; m.textContent = text; m.hidden = false;
 }
 function pageStatus(kind, text){ status.dataset.kind = kind; status.textContent = text; status.hidden = false; }
@@ -81,15 +81,17 @@ if (!c) {
 
   const liErr = linkedinReturnError();
   if (liErr) say("signin-form", "error", liErr);
-  if (await linkedinEnabled()) {
-    $("li-login").hidden = false;
-    $("li-login-btn").addEventListener("click", async e => {
-      e.currentTarget.disabled = true;
+  { // LinkedIn first. Always visible; disabled with the reason while the provider is switched off.
+    const btn = $("li-login-btn");
+    await linkedinButtonState(btn, $("li-login-status"), " Sign in with your email and password below.");
+    btn.addEventListener("click", async e => {
+      btn.disabled = true;
       try { if (SAFE_NEXT) sessionStorage.setItem("aipb_next", SAFE_NEXT); } catch {}
       try { await continueWithLinkedIn(c, "login.html"); }
-      catch (err) { e.currentTarget.disabled = false; say("signin-form", "error", linkedinErrorText(err)); }
+      catch (err) { btn.disabled = false; say("signin-form", "error", linkedinErrorText(err)); }
     });
   }
+
 
   c.auth.onAuthStateChange(event => { if (event === "PASSWORD_RECOVERY") show("recovery-form"); });
 

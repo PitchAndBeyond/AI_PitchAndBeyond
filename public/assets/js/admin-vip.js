@@ -1,5 +1,6 @@
 // VIP administration. Every action is a database function that re-checks admin + MFA and writes audit_logs.
 import { $, downloadCsv, esc, guard, label, say, usd, when } from "./admin-common.js";
+import { linkedinEnabled } from "./vip-common.js";
 
 const c = await guard("admin", "admin/vip.html");
 const ACCESS = { complimentary: "Complimentary", active: "Paid", canceling: "Paid (cancelling)", past_due: "Payment problem",
@@ -45,6 +46,11 @@ async function loadStats(){
     <tbody>${data.growth.map(g => `<tr><td>${esc(g.month)}</td><td>${g.joined}</td></tr>`).join("")}</tbody></table>` : `<p class="admin-empty">No members yet.</p>`;
   $("s-revenue").innerHTML = [["Collected", usd(data.revenue.collected_cents)], ["Paid invoices", data.revenue.paid_invoices], ["Failed payments", data.revenue.failed_invoices]]
     .map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+  const liOn = await linkedinEnabled();
+  $("s-linkedin").dataset.kind = liOn ? "ok" : "error";
+  $("s-linkedin").textContent = liOn
+    ? "LinkedIn sign-in is ON (Supabase linkedin_oidc provider enabled). Members can Continue with LinkedIn and connect their accounts."
+    : "LinkedIn sign-in is OFF: Supabase → Authentication → Sign In / Providers → LinkedIn (OIDC) is not enabled, so the LinkedIn buttons are shown disabled. Follow SETUP.md §8 (LinkedIn Developer app + Client ID/Secret + Allow manual linking).";
   const { data: h } = await c.rpc("admin_vip_profile_health");
   if (h) $("s-health").innerHTML = [["Profiles", h.profiles, ""], ["With headline", h.with_headline, ""], ["LinkedIn connected", h.linkedin_connected, ""],
     ["LinkedIn photo", h.linkedin_photo, "From the LinkedIn account"], ["Uploaded photo", h.uploaded_photo, ""], ["Card shows a photo", h.shown_with_photo, "Others show initials"],

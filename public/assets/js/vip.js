@@ -6,7 +6,7 @@
 // account with the same verified email instead of creating a second one), then they finish the same short form.
 import { getClient, isConfigured } from "./supabase.js";
 import { addTurnstile } from "./forms.js";
-import { checkedValues, continueWithLinkedIn, fillOfferText, linkedinEnabled, linkedinErrorText, linkedinReturnError, loadCategories, tagPicker, validLinkedIn } from "./vip-common.js";
+import { checkedValues, continueWithLinkedIn, fillOfferText, linkedinButtonState, linkedinErrorText, linkedinReturnError, loadCategories, tagPicker, validLinkedIn } from "./vip-common.js";
 
 const form = document.getElementById("join-form");
 const status = document.getElementById("join-status");
@@ -24,14 +24,16 @@ if (isConfigured()) {
 }
 const returnErr = linkedinReturnError();
 if (returnErr) say(status, "error", returnErr);
-if (c && !session && await linkedinEnabled()) {
-  document.getElementById("li-join").hidden = false;
-  document.getElementById("li-join-btn").addEventListener("click", async e => {
-    e.currentTarget.disabled = true;
+// LinkedIn first (primary). Always visible to visitors; disabled with the reason while the provider is switched off.
+if (!session) {
+  const btn = document.getElementById("li-join-btn");
+  await linkedinButtonState(btn, document.getElementById("li-join-status"), " You can join with email below.");
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
     try { await continueWithLinkedIn(c, "vip.html"); }
-    catch (err) { e.currentTarget.disabled = false; say(status, "error", linkedinErrorText(err)); }
+    catch (err) { btn.disabled = false; say(status, "error", linkedinErrorText(err)); }
   });
-}
+} else document.getElementById("li-join").hidden = true;
 if (!session) addTurnstile(form);   // existing bot protection, only when a Turnstile site key is configured
 if (session) {
   const viaLinkedIn = (session.user.identities || []).some(i => i.provider === "linkedin_oidc") || session.user.app_metadata?.provider === "linkedin_oidc";
