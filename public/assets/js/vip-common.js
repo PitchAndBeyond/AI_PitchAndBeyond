@@ -117,6 +117,16 @@ export function memberCard(m, cats, extra = ""){
   </article>`;
 }
 
+// Why a member was suggested (Smart Connections). "attending" is set by the database only when BOTH members opted in
+// to event matching and are going to the same upcoming Beyond Connections event.
+export function suggestionWhy(m, cats){
+  const parts = [
+    m.attending ? `Also going to ${esc(m.attending)}` : "",
+    m.they_offer?.length ? `Can help with ${m.they_offer.map(k => esc(cats.label("offering", k))).join(", ")}` : "",
+    m.they_want?.length ? `Looking for ${m.they_want.map(k => esc(cats.label("offering", k))).join(", ")}, which you offer` : ""];
+  return `<p class="member__why">${parts.filter(Boolean).join(" · ")}</p>`;
+}
+
 // ---------- Report member (confidential; reviewed by administrators) ----------
 export const REPORT_REASONS = [["spam", "Spam or unsolicited sales messages"], ["harassment", "Harassment or inappropriate behavior"],
   ["fake", "Fake profile or scam"], ["other", "Other"]];

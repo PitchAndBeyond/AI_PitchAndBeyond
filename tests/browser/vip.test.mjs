@@ -152,6 +152,21 @@ const base = { complimentary_until: UNTIL, price_cents: 499, listed: true, profi
   ok(errors.length === 0, "dashboard", errors.join(" | "));
   await ctx.close();
 }
+{ // Smart Connections: consent off by default, saved through vip_set_event_matching; co-attendees labelled (escaped)
+  const { page, ctx, errors, calls } = await open("dashboard.html", { session: SESSION,
+    rpc: { my_vip: { ...base, access: "complimentary" }, my_vip_extras: { guidelines_accepted: true, event_matching: false, public_id: "11111111-1111-1111-1111-111111111111" },
+      directory_suggestions: [mem({ full_name: "Bo Attendee", they_offer: [], they_want: [], attending: "AI <b>Meets</b> Business" }),
+                              mem({ full_name: "Cy Payer", they_offer: ["investment"], they_want: [] })], vip_set_event_matching: { ok: true }, my_tickets: [] } });
+  ok(!(await page.locator("#match-section").isHidden()) && !(await page.isChecked("#match-on")), "smart-connections", "consent shown, off by default");
+  await page.check("#match-on"); await page.waitForTimeout(150);
+  ok(JSON.stringify(calls().find(c => c[1] === "vip_set_event_matching")?.[2]) === JSON.stringify({ p_on: true }), "smart-connections", "consent saved");
+  ok(/Saved\. Members going to the same/.test(await page.locator("#match-msg").innerText()), "smart-connections", "saved message");
+  const sug = await page.locator("#suggestions").innerText();
+  ok(/Also going to AI <b>Meets<\/b> Business/.test(sug) && await page.locator("#suggestions .member__why b").count() === 0, "smart-connections", `attending label: ${sug}`);
+  ok(sug.indexOf("Bo Attendee") < sug.indexOf("Cy Payer") && await page.locator("#suggestions .member").count() === 2, "smart-connections", "database order kept, max 3");
+  ok(errors.length === 0, "smart-connections", errors.join(" | "));
+  await ctx.close();
+}
 {
   const { page, ctx } = await open("dashboard.html", { session: SESSION, rpc: { my_vip: { ...base, access: "expired", listed: false }, my_tickets: [] } });
   const card = await page.locator("#membership").innerText();

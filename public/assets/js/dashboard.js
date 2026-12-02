@@ -4,7 +4,7 @@ import { callFunction, getClient, isConfigured } from "./supabase.js";
 import { listEvents } from "./data.js";
 import { esc, monthLabel } from "./util.js";
 import { SITE } from "../../config/site.config.js";
-import { avatar, guidelinesBox, hydratePhotos, initials, wireGuidelines, wireReports } from "./vip-common.js";
+import { avatar, guidelinesBox, hydratePhotos, initials, suggestionWhy, wireGuidelines, wireReports } from "./vip-common.js";
 import { continueWithLinkedIn } from "./vip-common.js";
 import { checkedValues, connectLinkedIn, linkedinEnabled, linkedinErrorText, linkedinReturnError, loadCategories, memberCard, priceLabel, tagPicker, validLinkedIn } from "./vip-common.js";
 
@@ -49,6 +49,7 @@ async function main(c, session){
   renderNotices(c, me, extras || {});
   if (me.profile || me.access !== "none") renderPrefs(c, me, cats);
   if (me.profile) { renderPhoto(c, me, extras || {}, cats); renderMyCard(c, me, cats, extras?.photo_path || null); }
+  if (me.profile) renderMatching(c, extras || {});
   if (me.listed && extras?.guidelines_accepted) renderSuggestions(c, cats);
   renderEvents(me);
   renderTickets(c);
@@ -239,13 +240,27 @@ function renderPhoto(c, me, x, cats){
   });
 }
 
+// Smart Connections consent: when on, members going to the same upcoming Beyond Connections event (who also opted in)
+// are suggested first. Off by default; stored only through vip_set_event_matching().
+function renderMatching(c, extras){
+  $("match-section").hidden = false;
+  const box = $("match-on"), msg = $("match-msg");
+  box.checked = Boolean(extras.event_matching);
+  box.addEventListener("change", async () => {
+    box.disabled = true;
+    const { error } = await c.rpc("vip_set_event_matching", { p_on: box.checked });
+    box.disabled = false;
+    if (error) { box.checked = !box.checked; say(msg, "error", `Couldn't save: ${error.message}`); return; }
+    say(msg, "ok", box.checked ? "Saved. Members going to the same Beyond Connections event will be suggested first."
+      : "Saved. Your event plans are no longer used for suggestions.");
+  });
+}
+
 async function renderSuggestions(c, cats){
   const { data, error } = await c.rpc("directory_suggestions", { p_limit: 3 });
   if (error || !data?.length) return;
   $("sug-section").hidden = false;
-  $("suggestions").innerHTML = data.map(m => memberCard(m, cats, `<p class="member__why">${[
-    m.they_offer?.length ? `Can help with ${m.they_offer.map(k => esc(cats.label("offering", k))).join(", ")}` : "",
-    m.they_want?.length ? `Looking for ${m.they_want.map(k => esc(cats.label("offering", k))).join(", ")}, which you offer` : ""].filter(Boolean).join(" · ")}</p>`)).join("");
+  $("suggestions").innerHTML = data.map(m => memberCard(m, cats, suggestionWhy(m, cats))).join("");
   hydratePhotos(c, $("suggestions"));
   wireReports(c, $("suggestions"));
 }

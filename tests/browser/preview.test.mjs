@@ -174,9 +174,66 @@ for (const [p, fill] of Object.entries(FORMS)) {
   ok(await pg.locator('script[type="application/ld+json"]').count() === 0, "event.html", "Event JSON-LD must not appear for unconfirmed events");
   await pg.goto(BASE + "event.html?e=2027-04-find-your-next-collaborator", { waitUntil: "networkidle" });
   const bc = await pg.locator("main").innerText();
-  ok(/Professional networking/.test(bc) && !/Live startup presentations/.test(bc), "event.html", "Beyond Connections What to Expect");
+  ok(/Connection circles/.test(bc) && /Targeted professional introductions/.test(bc) && /Opportunity spotlights/.test(bc)
+    && !/Live startup presentations/.test(bc), "event.html", "Beyond Connections What to Expect");
+  ok((await pg.locator("h1").textContent()).includes("Find Your Next Co-Founder"), "event.html", "old link shows the new Beyond Connections theme");
+  ok(await pg.locator('.ticket a[href="pitch.html"]').count() === 0, "event.html", "Beyond Connections card offers Apply to pitch");
+  ok(/For founders looking for a co-founder/.test(bc), "event.html", "Beyond Connections theme description");
+  ok(!/\d:\d\d|\d ?(AM|PM)\b|hour|minute|guarantee/i.test(bc), "event.html", "BC page shows times, durations or guarantees");
+  // VIP price beside the standard price; signed out → sign in, returning to this event
+  const stub = await pg.locator(".ticket__stub").innerText();
+  ok(/\$29/.test(stub) && /Standard price/.test(stub) && /\$19/.test(stub) && /VIP member price/.test(stub), "event.html", "BC standard + VIP price: " + stub);
+  ok(await pg.locator('.ticket__stub a[href="login.html?next=event.html%3Fe%3D2027-04-find-your-next-collaborator"]').count() === 1, "event.html", "sign-in link keeps the event");
+  await pg.goto(BASE + "event.html?e=2027-04-reinventing-education-with-ai", { waitUntil: "networkidle" });
+  const rp = await pg.locator(".ticket__stub").innerText();
+  ok(/\$49/.test(rp) && /\$39/.test(rp), "event.html", "regular Pitch Night $49 / VIP $39: " + rp);
+  await pg.goto(BASE + "event.html?e=2027-01-ai-beyond-the-hype", { waitUntil: "networkidle" });
+  const fs = await pg.locator(".ticket__stub").innerText();
+  ok(/\$29/.test(fs) && /Founding Season price/.test(fs) && !/VIP/.test(fs), "event.html", "Founding Season has no VIP price: " + fs);
   await pg.goto(BASE + "event.html?e=nope", { waitUntil: "networkidle" });
   ok((await pg.locator("h1").textContent()) === "Event not found", "event.html", "unknown slug not handled");
+  await pg.close();
+}
+
+// Homepage ecosystem cycle, Beyond Connections format block, VIP benefits.
+{
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + "index.html", { waitUntil: "networkidle" });
+  ok(await pg.locator("#eco-h").textContent() === "More Than an Event. An Ecosystem.", "index.html", "ecosystem heading");
+  ok(/Discover\. Connect\. Collaborate\. Grow\./.test(await pg.locator(".eco").innerText()), "index.html", "ecosystem tagline");
+  const labels = await pg.locator(".eco__node text").allTextContents();
+  ok(labels.join(" ") === "Pitch Nights VIP Network Beyond Connections Collaboration", "index.html", "clockwise order: " + labels.join(" "));
+  ok((await pg.locator(".eco__center").allTextContents()).join(" ") === "COMMUNITY GROWTH", "index.html", "center label");
+  ok(await pg.locator(".eco__arc[marker-end]").count() === 4, "index.html", "four directional arrows");
+  ok(await pg.locator(".eco__steps li").count() === 4, "index.html", "text list of the four stages");
+  ok(await pg.locator(".eco__diagram").evaluate(el => getComputedStyle(el.querySelector(".eco__arc")).stroke) === "rgb(212, 175, 55)", "index.html", "arrows gold");
+  for (const w of [320, 375, 768, 1280]) {
+    await pg.setViewportSize({ width: w, height: 900 });
+    const m = await pg.evaluate(() => { const r = document.querySelector(".eco__diagram").getBoundingClientRect();
+      return { over: document.documentElement.scrollWidth - innerWidth, left: r.left, right: r.right, w: r.width,
+        font: document.querySelector(".eco__node text").getBoundingClientRect().height }; });
+    ok(m.over <= 0 && m.left >= 0 && m.right <= w, "index.html", `ecosystem overflows at ${w}px`);
+    ok(m.w >= 260, "index.html", `ecosystem too small at ${w}px (${m.w})`);
+    ok(m.font >= 10, "index.html", `ecosystem labels unreadable at ${w}px (${m.font}px)`);
+  }
+  await pg.setViewportSize({ width: 1280, height: 900 });
+  const vipBand = await pg.locator(".vip").innerText();
+  ok(/Exclusive event pricing/.test(vipBand) && /One event discount can cover your monthly membership\./.test(vipBand), "index.html", "VIP band benefits");
+  await pg.goto(BASE + "vip.html", { waitUntil: "networkidle" });
+  const vb = await pg.locator(".benefits").innerText();
+  for (const b of ["Private professional network", "Personalized connection suggestions", "Exclusive event pricing", "Cross-city networking", "Meaningful collaboration opportunities"])
+    ok(vb.includes(b), "vip.html", "benefit missing: " + b);
+  ok(/One event discount can cover your monthly membership\./.test(await pg.locator("main").innerText()), "vip.html", "highlight");
+  ok(!/VIP networking events/.test(await pg.locator("main").innerText()), "vip.html", "unlisted benefit still advertised");
+  await pg.goto(BASE + "events.html", { waitUntil: "networkidle" });
+  const bcBlock = await pg.locator("#beyond-connections").innerText();
+  ok(/Meet with purpose\. Connect with value\./.test(bcBlock) && /Find people who need what you offer — and offer what you need\./.test(bcBlock)
+    && /Connection circles/.test(bcBlock) && /Open networking/.test(bcBlock), "events.html", "Beyond Connections format block");
+  ok(!/\d:\d\d|\d ?(AM|PM)\b|hour|minute/i.test(bcBlock), "events.html", "BC block shows times or durations");
+  await pg.click('.chip[data-f="Beyond Connections"]');
+  const themes = await pg.locator("#calendar strong").allTextContents();
+  ok(themes.join("|") === "Find Your Next Co-Founder|Founders Meet Investors|AI Meets Business|Talent Meets Opportunity|From Ideas to Partnerships|The Entrepreneur Exchange|AI Builders & Business Leaders|Growth, Sales & Strategy|Connections for 2028",
+    "events.html", "BC themes Apr–Dec: " + themes.join("|"));
   await pg.close();
 }
 

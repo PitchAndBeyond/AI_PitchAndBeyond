@@ -164,8 +164,9 @@ declare before record;
 begin
   if not public.is_admin() then raise exception 'Not authorized' using errcode = '42501'; end if;
   if p_price_cents is null or p_price_cents < 0 or p_price_cents > 100000 then raise exception 'Enter a price between $0 and $1,000.' using errcode = '22023'; end if;
-  if p_vip_price_cents is not null and (p_vip_price_cents < 0 or p_vip_price_cents > p_price_cents) then
-    raise exception 'The VIP price must be at most the standard price (leave it empty for no VIP price).' using errcode = '22023'; end if;
+  if p_vip_price_cents is not null and (p_vip_price_cents < 50 or p_vip_price_cents > p_price_cents) then
+    -- $0.50 is Stripe's smallest card charge; a free VIP admission would be a complimentary ticket instead.
+    raise exception 'The VIP price must be at least $0.50 and at most the standard price (leave it empty for no VIP price).' using errcode = '22023'; end if;
   select * into before from public.ticket_types where id = p_type for update;
   if not found then raise exception 'Ticket type not found' using errcode = 'P0002'; end if;
   update public.ticket_types set price_cents = p_price_cents, vip_price_cents = p_vip_price_cents where id = p_type;

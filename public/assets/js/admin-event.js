@@ -121,6 +121,23 @@ function drawAttendees(){
     : `<p class="admin-empty">No tickets yet.</p>`;
 }
 
+// Ticket prices: read the event's ticket types (admins only, RLS) and save through admin_update_ticket_prices(),
+// which validates and audits. Dollars in the form, integer cents in the database.
+export const toCents = v => { const s = String(v ?? "").trim(); if (!s) return null; const n = Number(s);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN; };
+const dollars = cents => cents == null ? "" : (cents / 100).toFixed(cents % 100 ? 2 : 0);
+async function renderPrices(){
+  const { data, error } = await c.from("ticket_types").select("id,name,kind,price_cents,vip_price_cents").eq("event_id", ev.id).order("price_cents", { ascending: false });
+  const box = $("prices");
+  if (error) { box.innerHTML = `<p class="form-msg" data-kind="error">${esc(error.message)}</p>`; return; }
+  box.innerHTML = data.length ? `<div class="table-wrap"><table class="data"><caption class="sr-only">Ticket prices</caption><thead><tr><th scope="col">Ticket type</th><th scope="col">Standard price ($)</th><th scope="col">VIP price ($)</th><th scope="col"><span class="sr-only">Save</span></th></tr></thead><tbody>
+    ${data.map(t => `<tr data-type="${esc(t.id)}"><th scope="row">${esc(t.name)}</th>
+      <td><input class="price-input" name="price" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="${esc(dollars(t.price_cents))}" aria-label="Standard price for ${esc(t.name)}"></td>
+      <td><input class="price-input" name="vip" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="${esc(dollars(t.vip_price_cents))}" aria-label="VIP price for ${esc(t.name)}"></td>
+      <td><button class="btn btn--ghost btn--small" type="button" data-save-price>Save<span class="sr-only"> ${esc(t.name)} prices</span></button></td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="admin-empty">No ticket types for this event yet.</p>`;
+}
+
 async function renderStaff(){
   const { data, error } = await c.rpc("admin_list_event_staff", { p_event: ev.id });
   if (error) { $("staff").innerHTML = `<p class="admin-empty">${esc(error.message)}</p>`; return; }
@@ -134,6 +151,29 @@ async function renderStaff(){
 if (c && await loadEvent()) {
   $("admin-status").hidden = true; $("app").hidden = false;
   fillDetails(); renderLogistics(); loadAgenda();
+  $("theme-form").theme.value = ev.theme || "";
+  $("theme-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    busy(f.querySelector("button"), async () => {
+      const { error } = await c.rpc("admin_set_event_theme", { p_event: ev.id, p_theme: f.theme.value });
+      formMsg(f, error ? "error" : "ok", error ? error.message : "Saved. The calendar and event page show the new theme.");
+      if (!error) await loadEvent();
+    });
+  });
+  renderPrices();
+  $("prices").addEventListener("click", e => {
+    const b = e.target.closest("[data-save-price]"); if (!b) return;
+    const row = b.closest("tr"), m = $("prices-msg");
+    const price = toCents(row.querySelector('[name="price"]').value), vip = toCents(row.querySelector('[name="vip"]').value);
+    const fail = text => { m.hidden = false; m.dataset.kind = "error"; m.textContent = text; };
+    if (price == null || Number.isNaN(price)) return fail("Enter a standard price (0 or more).");
+    if (Number.isNaN(vip)) return fail("The VIP price must be a number, or blank for none.");
+    if (vip != null && (vip < 50 || vip > price)) return fail("The VIP price must be at least $0.50 and no higher than the standard price, or blank for none.");
+    busy(b, async () => {
+      const { error } = await c.rpc("admin_update_ticket_prices", { p_type: row.dataset.type, p_price_cents: price, p_vip_price_cents: vip });
+      m.hidden = false; m.dataset.kind = error ? "error" : "ok";
+      m.textContent = error ? error.message : `Saved ${row.querySelector("th").textContent} prices. New checkouts use them now.`;
+    });
+  });
   $("content-form").description.value = ev.description || ""; $("content-form").what_to_expect.value = ev.what_to_expect || "";
   $("logistics-btn").addEventListener("click", e => busy(e.target, async () => {
     const publish = !ev.logistics_published;

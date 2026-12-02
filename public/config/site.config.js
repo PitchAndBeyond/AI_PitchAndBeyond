@@ -45,42 +45,58 @@ export const SITE = {
   }
 };
 
-// Used only when Supabase is not configured (static preview). Mirrors seed.sql.
+// Used only when Supabase is not configured (static preview). Mirrors seed.sql plus migration 27 (Beyond Connections
+// themes keep their original slugs so existing links keep working).
 const RAW = [
   ["2027-01","AI Pitch Night","AI Beyond the Hype"],
   ["2027-02","AI Pitch Night","AI Agents: The Digital Workforce"],
   ["2027-03","AI Pitch Night","The One-Person Startup"],
   ["2027-04","AI Pitch Night","Reinventing Education with AI"],
-  ["2027-04","Beyond Connections","Find Your Next Collaborator"],
+  ["2027-04","Beyond Connections","Find Your Next Co-Founder","2027-04-find-your-next-collaborator",
+   "For founders looking for a co-founder or first teammates, and for people ready to build something together."],
   ["2027-05","AI Pitch Night","AI and the Future of Healthcare"],
-  ["2027-05","Beyond Connections","Connect Across Industries"],
+  ["2027-05","Beyond Connections","Founders Meet Investors","2027-05-connect-across-industries",
+   "Founders and people interested in early-stage investing meet in a relaxed setting to start real conversations."],
   ["2027-06","AI Pitch Night","Beyond Software: AI & Robotics"],
-  ["2027-06","Beyond Connections","Meet Your Next Co-Founder"],
+  ["2027-06","Beyond Connections","AI Meets Business","2027-06-meet-your-next-co-founder",
+   "Business leaders and AI practitioners explore where AI can create real value, and who to build it with."],
   ["2027-07","AI Pitch Night","Small Business. Big AI."],
-  ["2027-07","Beyond Connections","Business Meets Technology"],
+  ["2027-07","Beyond Connections","Talent Meets Opportunity","2027-07-business-meets-technology",
+   "Professionals exploring their next move meet startups and teams that are growing."],
   ["2027-08","AI Pitch Night","The AI Creator Economy"],
-  ["2027-08","Beyond Connections","Build Your Personal Brand"],
+  ["2027-08","Beyond Connections","From Ideas to Partnerships","2027-08-build-your-personal-brand",
+   "Bring an idea or a need and leave with people who can help move it forward."],
   ["2027-09","AI Pitch Night","Money Meets AI"],
-  ["2027-09","Beyond Connections","Founders Meet Investors"],
+  ["2027-09","Beyond Connections","The Entrepreneur Exchange","2027-09-founders-meet-investors",
+   "Founders and operators trade experience, contacts and practical advice."],
   ["2027-10","AI Pitch Night","Can We Trust AI?"],
-  ["2027-10","Beyond Connections","Building Trusted Networks"],
+  ["2027-10","Beyond Connections","AI Builders & Business Leaders","2027-10-building-trusted-networks",
+   "People building with AI meet the leaders who want to put it to work."],
   ["2027-11","AI Pitch Night","The Future of Work"],
-  ["2027-11","Beyond Connections","Your Next Career Opportunity"],
+  ["2027-11","Beyond Connections","Growth, Sales & Strategy","2027-11-your-next-career-opportunity",
+   "Founders and professionals focused on customers, revenue and the next stage of growth."],
   ["2027-12","AI Pitch Night","The Annual AI Gathering"],
-  ["2027-12","Beyond Connections","VIP Appreciation Night"]
+  ["2027-12","Beyond Connections","Connections for 2028","2027-12-vip-appreciation-night",
+   "Close the year by meeting the people you want to work with in 2028."]
 ];
 export const slugify = s => s.toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-export const FALLBACK_EVENTS = RAW.map(([m,type,theme],i)=>({
-  id:`fallback-${i}`, slug:`${m}-${slugify(theme)}`,
-  planned_month:`${m}-01`, event_type:type, theme, city_name:"Boston, Massachusetts",
+const founding = m => m < "2027-04";
+export const FALLBACK_EVENTS = RAW.map(([m,type,theme,slug,description],i)=>({
+  id:`fallback-${i}`, slug: slug || `${m}-${slugify(theme)}`,
+  planned_month:`${m}-01`, event_type:type, theme, description: description || null, city_name:"Boston, Massachusetts",
   starts_at:null, venue_name:null, time_label:null, logistics_published:false,
   status: i===0 ? "coming_soon" : "planned", registration_status:"waitlist",
   expected_attendance: type==="AI Pitch Night" ? 40 : null,
   startup_slots: type==="AI Pitch Night" ? "4–5" : null,
+  // Preview prices mirror the database (admins change the real ones in Admin → Events). Founding Season has no VIP price:
+  // VIP discounts never combine with Founding Season pricing.
   ticket_types: type==="AI Pitch Night"
-    ? [{name:"General Admission",price_cents:2900,planned_standard_cents:4900},
-       {name:"Startup Presenter",price_cents:5900,planned_standard_cents:9900}]
-    : []
+    ? (founding(m)
+      ? [{name:"General Admission",kind:"general",price_cents:2900,vip_price_cents:null,planned_standard_cents:4900},
+         {name:"Startup Presenter",kind:"presenter",price_cents:5900,vip_price_cents:null,planned_standard_cents:9900}]
+      : [{name:"General Admission",kind:"general",price_cents:4900,vip_price_cents:3900},
+         {name:"Startup Presenter",kind:"presenter",price_cents:9900,vip_price_cents:null}])
+    : [{name:"General Admission",kind:"general",price_cents:2900,vip_price_cents:1900}]
 }));
 
 // "What to Expect" when an event has none yet (preview mode, or before an admin writes one). No times, durations or
@@ -91,7 +107,8 @@ export const DEFAULT_WHAT_TO_EXPECT = {
     "environment designed to encourage meaningful conversations, collaboration, and new opportunities.\n\n" +
     "- Live startup presentations\n- Interactive Q&A with founders\n- AI innovation and emerging technologies\n" +
     "- Professional networking\n- Entrepreneurial connections\n- Collaboration and knowledge sharing",
-  "Beyond Connections": "Meet entrepreneurs, professionals and technology enthusiasts in an environment designed for meaningful " +
-    "conversations, collaboration, knowledge sharing and new business opportunities.\n\n" +
-    "- Professional networking\n- Meaningful conversations\n- Collaboration and knowledge sharing\n- New business opportunities"
+  "Beyond Connections": "Meet with purpose. Connect with value.\n\n" +
+    "Beyond Connections brings together founders, investors, entrepreneurs and professionals through facilitated networking, " +
+    "targeted introductions and collaborative conversations. Find people who need what you offer — and offer what you need.\n\n" +
+    "- Connection circles\n- Targeted professional introductions\n- Collaboration opportunities\n- Opportunity spotlights\n- Open networking"
 };

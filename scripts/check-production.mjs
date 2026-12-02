@@ -26,6 +26,19 @@ const json = async r => { try { return await r.json(); } catch { return null; } 
                 : out("PASS", "database", "every event is in waitlist mode (no ticket sales open)");
   const prices = (ev || []).flatMap(e => e.ticket_types || []).filter(t => t.kind === "general").map(t => t.price_cents);
   prices.includes(2900) ? out("PASS", "database", "Founding Season price $29 present") : out("FAIL", "database", "no $29 general admission price found");
+  // VIP event prices (migration 27): regular Pitch Nights $49/$39, Beyond Connections $29/$19, none in Founding Season.
+  const ga = e => (e.ticket_types || []).find(t => t.kind === "general");
+  if (!(ev || []).some(e => ga(e) && "vip_price_cents" in ga(e)))
+    out("WARN", "pricing", "VIP event pricing migration (27) not deployed yet", "Merge the pull request into main");
+  else {
+    const wrong = (ev || []).filter(e => ga(e)).filter(e => {
+      const t = ga(e), founding = e.slug < "2027-04";
+      if (founding) return t.vip_price_cents != null;           // never combined with Founding Season
+      return t.vip_price_cents == null || t.vip_price_cents >= t.price_cents;
+    });
+    wrong.length ? out("WARN", "pricing", `unexpected VIP prices for: ${wrong.map(e => e.slug).join(", ")}`, "Check Admin → Manage event → Ticket prices")
+                 : out("PASS", "pricing", "VIP prices below standard from April; none in Founding Season");
+  }
   (ev || []).every(e => e.expected_attendance == null || e.expected_attendance === 40)
     ? out("PASS", "database", "expected attendance 40 (shown as 40+)") : out("WARN", "database", "expected attendance differs from 40");
 }

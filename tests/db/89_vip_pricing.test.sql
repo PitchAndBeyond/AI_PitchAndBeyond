@@ -121,6 +121,7 @@ do $$ begin assert (select vip_price_cents from ticket_types where id = (select 
 select pg_temp.as_user('00000000-0000-0000-0000-000000000012', 'aal2'); set role authenticated;
 do $$ begin
   begin perform admin_update_ticket_prices((select ga from bc), 2900, 3500); raise exception 'P5e VIP above standard'; exception when invalid_parameter_value then null; end;
+  begin perform admin_update_ticket_prices((select ga from bc), 2900, 10); raise exception 'P5e2 VIP below the Stripe minimum'; exception when invalid_parameter_value then null; end;
   perform admin_update_ticket_prices((select ga from bc), 3500, 2500);
   perform admin_update_ticket_prices((select ga from bc), 2900, 1900);
   begin perform admin_set_event_theme((select ev from bc), 'x'); raise exception 'P5f short theme'; exception when invalid_parameter_value then null; end;

@@ -45,6 +45,9 @@ If the spec conflicts with these conventions, these conventions win; ask the own
 - Media page videos: `latest-video` Edge Function (YouTube's public long-form uploads feed, no API key) caches the three
   newest full-length videos into `platform_settings.media_latest_video.videos`; admins set mode/fallback via `admin_update_media_video()` (Admin → Media).
 - VIP price: one source, `platform_settings.vip_offer.monthly_price_cents` (499). `SITE.vip` is only the preview fallback.
+- VIP EVENT prices: `ticket_types.vip_price_cents` (NULL = no discount; Founding Season has none so it never combines).
+  Only `create-checkout` → `apply_vip_price()` (service role, event lock, caller from their own token) may apply it;
+  never from the browser, a body field or a promo code. One VIP ticket per member per event, pinned to their email.
 - VIP: access is COMPUTED (`vip_access_at()`: promotional date from `platform_settings.vip_offer`, Stripe-verified
   subscription, suspension, email verification) — never stored as a status a job must update. Members never read
   other members' rows: the directory goes through `directory_search()`/`directory_suggestions()` (access check,

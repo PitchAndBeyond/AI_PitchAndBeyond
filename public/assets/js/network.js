@@ -2,7 +2,7 @@
 // and visibility in the database, return public networking fields, page results (max 24) and rate-limit requests.
 import { getClient, isConfigured } from "./supabase.js";
 import { esc } from "./util.js";
-import { checkedValues, guidelinesBox, hydratePhotos, isGuidelinesError, loadCategories, memberCard, tagPicker, wireGuidelines, wireReports } from "./vip-common.js";
+import { checkedValues, guidelinesBox, hydratePhotos, isGuidelinesError, loadCategories, memberCard, suggestionWhy, tagPicker, wireGuidelines, wireReports } from "./vip-common.js";
 
 const $ = id => document.getElementById(id);
 const status = $("net-status");
@@ -64,9 +64,7 @@ async function main(c){
     const { data: sug } = await c.rpc("directory_suggestions", { p_limit: 3 });
     if (sug?.length) {
       $("sug-section").hidden = false;
-      $("suggestions").innerHTML = sug.map(m => memberCard(m, cats, `<p class="member__why">${[
-        m.they_offer?.length ? `Can help with ${m.they_offer.map(k => esc(cats.label("offering", k))).join(", ")}` : "",
-        m.they_want?.length ? `Looking for ${m.they_want.map(k => esc(cats.label("offering", k))).join(", ")}, which you offer` : ""].filter(Boolean).join(" · ")}</p>`)).join("");
+      $("suggestions").innerHTML = sug.map(m => memberCard(m, cats, suggestionWhy(m, cats))).join("");
       hydratePhotos(c, $("suggestions"));
     }
   }

@@ -124,6 +124,50 @@ for (const [state, expectBtn, expectText] of [["sold_out", "Join the waitlist", 
   await ctx.close();
 }
 
+// ---------- VIP event price: shown by viewer; the checkout request never carries a price or membership claim ----------
+const BCEV = { ...EV, id: "e2", slug: "2027-04-find-your-next-collaborator", planned_month: "2027-04-01", event_type: "Beyond Connections", theme: "Find Your Next Co-Founder",
+  ticket_types: [{ id: "tt-bc", name: "General Admission", kind: "general", price_cents: 2900, vip_price_cents: 1900, state: "on_sale" }] };
+const BC_URL = "event.html?e=2027-04-find-your-next-collaborator";
+const VERIFIED = { user: { id: "u1", email: "vip@test.dev", email_confirmed_at: "2026-12-01T00:00:00Z" } };
+{
+  const { page, ctx, errors, calls } = await open(BC_URL, { tables: { public_events: [BCEV], public_settings: [] }, session: VERIFIED,
+    rpc: { my_vip: { access: "complimentary" } }, fn: { "create-checkout": { ok: true, url: "https://checkout.stripe.com/c/pay/cs_test_v", vip: { applied: true } } } });
+  const stub = await page.locator(".ticket__stub").innerText();
+  ok(/\$29/.test(stub) && /Standard price/.test(stub) && /\$19/.test(stub) && /Your VIP price/.test(stub) && /Applied automatically at checkout/.test(stub), "vip-price", `VIP viewer stub: ${stub}`);
+  ok(await page.locator(".vip-price-line--yours").count() === 1, "vip-price", "VIP price highlighted");
+  ok(JSON.stringify(await page.locator("form.buy input").evaluateAll(els => els.map(e => e.name))) === JSON.stringify(["event_slug", "ticket_type_id", "website"]),
+    "vip-price", "the buy form carries no price or membership field");
+  // A visitor can still edit the page and add fields; the request goes out, and create-checkout ignores everything but
+  // the event and ticket type (tests/functions/payments.test.ts: forged token / body tricks → standard price).
+  await page.evaluate(() => { const f = document.querySelector("form.buy");
+    f.insertAdjacentHTML("beforeend", '<input type="hidden" name="price_cents" value="1"><input type="hidden" name="vip" value="true">');
+    document.querySelector(".price").textContent = "$1"; });
+  await Promise.all([page.waitForURL(/checkout\.stripe\.com/), page.click("form.buy button")]);
+  const fn = (await calls()).find(c => c[0] === "fn")?.[2] || {};
+  ok(fn.event_slug === BCEV.slug && fn.ticket_type_id === "tt-bc", "vip-price", `checkout payload ${JSON.stringify(fn)}`);
+  ok(errors.length === 0, "vip-price", errors.join(" | "));
+  await ctx.close();
+}
+for (const [label, state, expectText, link] of [
+  ["signed-out", { session: null }, /VIP member price/, "login.html?next=event.html%3Fe%3D2027-04-find-your-next-collaborator"],
+  ["member", { session: VERIFIED, rpc: { my_vip: { access: "none" } } }, /Join the VIP Club to unlock it/, "vip.html#join"],
+  ["expired", { session: VERIFIED, rpc: { my_vip: { access: "expired" } } }, /Join the VIP Club/, "vip.html#join"],
+  ["suspended", { session: VERIFIED, rpc: { my_vip: { access: "suspended" } } }, /Join the VIP Club/, "vip.html#join"],
+  ["unverified", { session: { user: { id: "u2", email: "u@test.dev", email_confirmed_at: null } }, rpc: { my_vip: { access: "complimentary" } } }, /Verify your email/, "dashboard.html"]]) {
+  const { page, ctx, errors } = await open(BC_URL, { tables: { public_events: [BCEV], public_settings: [] }, ...state });
+  const stub = await page.locator(".ticket__stub").innerText();
+  ok(expectText.test(stub) && /\$19/.test(stub) && !/Your VIP price/.test(stub), `vip-price-${label}`, `stub: ${stub}`);
+  ok(await page.locator(`.ticket__stub a[href="${link}"]`).count() === 1, `vip-price-${label}`, `link ${link}`);
+  ok(errors.length === 0, `vip-price-${label}`, errors.join(" | "));
+  await ctx.close();
+}
+{ // the sign-in link returns to the selected event
+  const { page, ctx } = await open(BC_URL, { tables: { public_events: [BCEV], public_settings: [] }, session: null });
+  await page.click('.ticket__stub a[href^="login.html"]'); await page.waitForURL(/login\.html/);
+  ok(new URL(page.url()).searchParams.get("next") === "event.html?e=2027-04-find-your-next-collaborator", "vip-price", "next param");
+  await ctx.close();
+}
+
 // ---------- ticket page ----------
 {
   const t = { attendee_name: "Ana <b>Attendee</b>", ticket_kind: "General admission", status: "valid", checked_in: false, event_status: "registration_open",
@@ -233,6 +277,30 @@ const ADMIN = { session: {}, aal: "aal2", tables: { events: [{ ...EV, venue_comm
   await ctx.close();
 }
 
+{ // theme and ticket prices: dollars in the form, cents to the audited admin functions; invalid input never sent
+  const { page, ctx, errors, calls } = await open(`admin/event.html?e=${EV.slug}`, { ...ADMIN,
+    tables: { events: [{ ...EV, venue_commercial_ok: true, capacity: null }], public_settings: [],
+      ticket_types: [{ id: "tt-ga", name: "General Admission", kind: "general", price_cents: 4900, vip_price_cents: 3900 },
+                     { id: "tt-pr", name: "Startup Presenter", kind: "presenter", price_cents: 9900, vip_price_cents: null }] },
+    rpc: { is_admin: true, admin_event_overview: { ...OVERVIEW, capacity: null, missing: [] }, admin_event_attendees: [], admin_list_event_staff: [] } });
+  const row = page.locator('tr[data-type="tt-ga"]');
+  ok(await row.locator('[name="price"]').inputValue() === "49" && await row.locator('[name="vip"]').inputValue() === "39", "admin-prices", "prices shown in dollars");
+  ok(await page.locator('tr[data-type="tt-pr"] [name="vip"]').inputValue() === "", "admin-prices", "no VIP price → blank");
+  await row.locator('[name="price"]').fill("45.50"); await row.locator('[name="vip"]').fill("35");
+  await row.locator("[data-save-price]").click(); await page.waitForTimeout(150);
+  const pr = (await calls()).filter(c => c[1] === "admin_update_ticket_prices");
+  ok(JSON.stringify(pr[0]?.[2]) === JSON.stringify({ p_type: "tt-ga", p_price_cents: 4550, p_vip_price_cents: 3500 }), "admin-prices", `payload ${JSON.stringify(pr[0])}`);
+  ok(/Saved General Admission prices/.test(await page.locator("#prices-msg").innerText()), "admin-prices", "saved message");
+  await row.locator('[name="vip"]').fill("60"); await row.locator("[data-save-price]").click(); await page.waitForTimeout(100);
+  ok((await calls()).filter(c => c[1] === "admin_update_ticket_prices").length === 1 && /at least \$0\.50 and no higher/.test(await page.locator("#prices-msg").innerText()), "admin-prices", "VIP above standard rejected in the page");
+  await row.locator('[name="vip"]').fill(""); await row.locator("[data-save-price]").click(); await page.waitForTimeout(150);
+  ok((await calls()).filter(c => c[1] === "admin_update_ticket_prices")[1]?.[2].p_vip_price_cents === null, "admin-prices", "blank VIP price → null");
+  ok(await page.locator("#th-theme").inputValue() === EV.theme, "admin-theme", "theme prefilled");
+  await page.fill("#th-theme", "AI Meets Business"); await page.click("#theme-form button[type=submit]"); await page.waitForTimeout(150);
+  ok(JSON.stringify((await calls()).find(c => c[1] === "admin_set_event_theme")?.[2]) === JSON.stringify({ p_event: "e1", p_theme: "AI Meets Business" }), "admin-theme", "theme payload");
+  ok(errors.length === 0, "admin-prices", errors.join(" | "));
+  await ctx.close();
+}
 { // no capacity set: "X sold", "No limit", details saved with capacity null
   const { page, ctx, calls } = await open(`admin/event.html?e=${EV.slug}`, { ...ADMIN, tables: { events: [{ ...EV, venue_commercial_ok: true, capacity: null }], public_settings: [] },
     rpc: { is_admin: true, admin_event_overview: { ...OVERVIEW, capacity: null, missing: [] }, admin_event_attendees: [], admin_list_event_staff: [],

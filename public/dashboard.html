@@ -31,9 +31,15 @@
       <div class="dash-grid">
         <section aria-labelledby="sug-h" id="sug-section" hidden>
           <h2 id="sug-h" class="dash-h">Suggested connections</h2>
-          <p class="muted">Members who offer what you're looking for, or are looking for what you offer.</p>
+          <p class="muted">Members who offer what you're looking for, or are looking for what you offer. With Smart Connections on, people going to the same Beyond Connections event come first.</p>
           <div class="members" id="suggestions"></div>
           <div class="actions"><a class="btn btn--ghost" href="network.html">Browse the Beyond Network</a></div>
+        </section>
+        <section aria-labelledby="match-h" id="match-section" hidden>
+          <h2 id="match-h" class="dash-h">Smart Connections</h2>
+          <label class="check"><input type="checkbox" id="match-on"> Suggest members going to the same Beyond Connections events first</label>
+          <p class="form-note">Off by default. When on, members who also turned it on and are registered for the same upcoming Beyond Connections event appear first in your suggestions, and you in theirs. Only the event name is shown, never your ticket.</p>
+          <p class="form-msg" id="match-msg" role="status" aria-live="polite" hidden></p>
         </section>
         <section aria-labelledby="prefs-h" id="prefs-section" hidden>
           <h2 id="prefs-h" class="dash-h">Networking profile</h2>

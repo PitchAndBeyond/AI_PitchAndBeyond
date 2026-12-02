@@ -431,3 +431,29 @@ Choosing *Always the fallback video* in Admin → Media shows just that one vide
   Cloudflare Turnstile site key (DEPLOYMENT.md, Step 12), the VIP
   sign-up form shows it too; to have Supabase check it, turn on **Authentication → Attack Protection → Enable CAPTCHA
   protection** (provider Turnstile, with the Turnstile secret key).
+
+## 12. Ticket prices, VIP event prices and Smart Connections
+
+- **Prices** (migration 27 sets them once; change them any time in **Admin → Events and tickets → Manage → Ticket
+  prices**, every change is in the audit log):
+
+  | Event | Standard | VIP member |
+  |---|---|---|
+  | AI Pitch Night, January–March 2027 (Founding Season) | $29 | $29 (no VIP discount: it never combines with Founding Season pricing) |
+  | AI Pitch Night, April onwards | $49 | $39 |
+  | Beyond Connections | $29 | $19 |
+  | Startup presenter | $59 (January–March), $99 after | same |
+
+  Leave the VIP price blank for no VIP discount. A VIP price must be at least $0.50 (Stripe's minimum) and no higher
+  than the standard price.
+- **How the VIP price is applied.** Nothing to set up and no promo codes. When a signed-in member starts checkout,
+  `create-checkout` reads who they are from their own sign-in token and the database (`apply_vip_price()`) decides:
+  VIP access (complimentary, active, cancelling or past-due) **and** a verified email → VIP price. Non-members, expired
+  and suspended members pay the standard price. One VIP-priced ticket per member per event, issued to the member's own
+  email; Stripe promotion codes are switched off for VIP checkouts. The price paid and the discount are stored on the
+  payment and the ticket. Payments stay in Stripe **test mode**.
+- **Theme.** **Admin → Manage → Theme** renames an event (3–80 characters). The page address doesn't change.
+- **Smart Connections.** Suggestions (up to 3 on My account) match what a member is looking for with what others can
+  help with. Members who turn on *Smart Connections* in My account and are registered for the same upcoming Beyond
+  Connections event are shown first, labelled "Also going to <theme>". It's off by default, uses only database data,
+  and contact still happens on LinkedIn (no messaging, no paid AI).
