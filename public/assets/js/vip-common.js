@@ -63,11 +63,30 @@ export async function fillOfferText(root = document){
 
 // LinkedIn photos come only from the database (the member's LinkedIn identity); this check is a second guard.
 export const safePhoto = u => typeof u === "string" && /^https:\/\/media\.licdn\.com\/[^\s"'<>]+$/.test(u) ? u : "";
-export function avatar(name, photoUrl){
+// Uploaded photos live in a PRIVATE bucket: cards render initials with data-photo-path, then hydratePhotos() swaps in
+// short-lived signed URLs (Storage checks that the viewer may browse the directory).
+export const PHOTO_PATH = /^[0-9a-f-]{36}\/[a-z0-9-]{1,60}\.(jpg|png|webp)$/;
+export function avatar(name, photoUrl, photoPath){
   const ini = initials(name), src = safePhoto(photoUrl);
-  return src
-    ? `<img class="avatar avatar--photo" src="${esc(src)}" alt="" width="48" height="48" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-initials="${esc(ini)}">`
-    : `<span class="avatar" aria-hidden="true">${esc(ini)}</span>`;
+  if (src) return `<img class="avatar avatar--photo" src="${esc(src)}" alt="" width="48" height="48" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-initials="${esc(ini)}">`;
+  return `<span class="avatar" aria-hidden="true"${PHOTO_PATH.test(photoPath || "") ? ` data-photo-path="${esc(photoPath)}"` : ""}>${esc(ini)}</span>`;
+}
+export async function hydratePhotos(c, root = document){
+  const spans = [...root.querySelectorAll(".avatar[data-photo-path]")];
+  if (!c || !spans.length) return;
+  const paths = [...new Set(spans.map(el => el.dataset.photoPath))];
+  const { data } = await c.storage.from("member-photos").createSignedUrls(paths, 3600).catch(() => ({ data: null }));
+  const url = Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
+  const base = `${SITE.supabase.url}/storage/v1/object/sign/member-photos/`;
+  for (const el of spans) {
+    const u = url[el.dataset.photoPath];
+    if (!u || !u.startsWith(base)) continue;   // initials stay
+    const img = document.createElement("img");
+    img.className = "avatar avatar--photo"; img.alt = ""; img.width = 48; img.height = 48; img.loading = "lazy";
+    img.dataset.initials = el.textContent; img.src = u;
+    if (el.id) img.id = el.id;   // keep hooks (e.g. the dashboard preview)
+    el.replaceWith(img);
+  }
 }
 // LinkedIn photo links can expire or be blocked: fall back to initials (one listener for every page using cards).
 document.addEventListener("error", e => {
@@ -79,18 +98,93 @@ document.addEventListener("error", e => {
 }, true);
 
 // One member card. Only public networking fields; LinkedIn opens in a new tab. Headline sits directly under the name.
+// One member card: photo or initials, name, headline, looking for, can help with, Connect on LinkedIn, and a discreet
+// "…" menu with Report member (not on your own card).
 export function memberCard(m, cats, extra = ""){
   const tags = (kind, keys) => (keys || []).map(k => `<li>${esc(cats.label(kind, k))}</li>`).join("");
+  const menu = m.is_me || !m.id ? "" : `<details class="member__menu">
+      <summary aria-label="More options for ${esc(m.full_name)}"><span aria-hidden="true">⋯</span></summary>
+      <div class="member__menu-panel"><button type="button" class="linklike" data-report="${esc(m.id)}" data-name="${esc(m.full_name)}">Report member</button></div>
+    </details>`;
   return `<article class="member" aria-label="${esc(m.full_name)}">
-    <div class="member__head">${avatar(m.full_name, m.photo_url)}
-      <div><h3 class="member__name">${esc(m.full_name)}${m.is_me ? ' <span class="status">You</span>' : ""}</h3>
-      ${m.headline ? `<p class="member__headline">${esc(m.headline)}</p>` : ""}</div></div>
+    <div class="member__head">${avatar(m.full_name, m.photo_url, m.photo_path)}
+      <div class="member__who"><h3 class="member__name">${esc(m.full_name)}${m.is_me ? ' <span class="status">You</span>' : ""}</h3>
+      ${m.headline ? `<p class="member__headline">${esc(m.headline)}</p>` : ""}</div>${menu}</div>
     ${extra}
     <div class="member__tags"><p class="member__label">Looking for</p><ul class="taglist">${tags("seeking", m.seeking)}</ul></div>
     <div class="member__tags"><p class="member__label">Can help with</p><ul class="taglist taglist--gold">${tags("offering", m.offering)}</ul></div>
-    ${m.note ? `<p class="member__note">${esc(m.note)}</p>` : ""}
     <a class="btn btn--ghost member__cta" href="${esc(m.linkedin_url)}" target="_blank" rel="noopener noreferrer nofollow">Connect on LinkedIn<span class="sr-only"> with ${esc(m.full_name)} (opens in a new tab)</span></a>
   </article>`;
+}
+
+// ---------- Report member (confidential; reviewed by administrators) ----------
+export const REPORT_REASONS = [["spam", "Spam or unsolicited sales messages"], ["harassment", "Harassment or inappropriate behavior"],
+  ["fake", "Fake profile or scam"], ["other", "Other"]];
+let reportDialog = null;
+function dialog(){
+  if (reportDialog) return reportDialog;
+  reportDialog = document.createElement("dialog");
+  reportDialog.className = "report-dialog"; reportDialog.setAttribute("aria-labelledby", "report-h");
+  reportDialog.innerHTML = `<form class="form" method="dialog" novalidate>
+      <h2 id="report-h" class="dash-h">Report <span data-who></span></h2>
+      <p class="muted">Reports are confidential. Only our administrators see them, and the member isn't told who reported them.</p>
+      <fieldset><legend>Reason</legend>${REPORT_REASONS.map(([k, l], i) =>
+        `<label class="check"><input type="radio" name="reason" value="${k}"${i === 0 ? " required" : ""}> ${esc(l)}</label>`).join("")}</fieldset>
+      <div class="field"><label for="report-details">What happened? <span class="hint">(optional, up to 500 characters)</span></label><textarea id="report-details" name="details" maxlength="500" rows="3"></textarea></div>
+      <div class="actions"><button class="btn btn--primary" type="submit" value="send">Send report</button><button class="btn btn--ghost" type="button" data-cancel>Cancel</button></div>
+      <p class="form-msg" role="status" aria-live="polite" hidden></p>
+    </form>`;
+  document.body.append(reportDialog);
+  return reportDialog;
+}
+export function wireReports(c, root = document){
+  root.addEventListener("click", e => {
+    const b = e.target.closest("button[data-report]"); if (!b) return;
+    b.closest("details")?.removeAttribute("open");
+    const d = dialog(), f = d.querySelector("form"), msg = f.querySelector(".form-msg");
+    f.reset(); msg.hidden = true; f.querySelector("[data-who]").textContent = b.dataset.name;
+    f.querySelector("button[type=submit]").disabled = false;
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const reason = f.reason.value;
+      const say = (k, t) => { msg.dataset.kind = k; msg.textContent = t; msg.hidden = false; };
+      if (!reason) return say("error", "Choose a reason.");
+      f.querySelector("button[type=submit]").disabled = true;
+      const { data, error } = await c.rpc("report_member", { p_member: b.dataset.report, p_reason: reason, p_details: f.details.value.trim() || null });
+      if (error) { f.querySelector("button[type=submit]").disabled = false; return say("error", error.message); }
+      say("ok", data?.duplicate ? "You've already reported this member. We'll review it." : "Thanks. Our team will review this report.");
+      setTimeout(() => d.close(), 1800);
+    };
+    f.querySelector("[data-cancel]").onclick = () => d.close();
+    d.showModal();
+  });
+}
+
+// ---------- Community guidelines (required before browsing the directory) ----------
+export const GUIDELINES = "Beyond Network is built on trust, collaboration and meaningful professional connections. Members must respect " +
+  "professional boundaries and must not engage in spam, unsolicited mass messaging, aggressive sales tactics, harassment, fraud " +
+  "or unauthorized collection of member information. Violations may result in membership suspension or termination.";
+export const isGuidelinesError = err => /community guidelines/i.test(err?.message || "");
+export function guidelinesBox(){
+  return `<div class="guidelines-box" role="region" aria-labelledby="gl-h">
+    <h2 id="gl-h" class="dash-h">Community guidelines</h2>
+    <p>${esc(GUIDELINES)}</p>
+    <p class="muted"><a href="community-guidelines.html">Read the full community guidelines</a></p>
+    <label class="check"><input type="checkbox" id="gl-agree"> I agree to the community guidelines.</label>
+    <div class="actions"><button class="btn btn--primary" type="button" id="gl-accept" disabled>Accept and continue</button></div>
+    <p class="form-msg" role="status" aria-live="polite" hidden></p>
+  </div>`;
+}
+export function wireGuidelines(c, root, onAccepted){
+  const box = root.querySelector(".guidelines-box"); if (!box) return;
+  const cb = box.querySelector("#gl-agree"), btn = box.querySelector("#gl-accept"), msg = box.querySelector(".form-msg");
+  cb.addEventListener("change", () => { btn.disabled = !cb.checked; });
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    const { error } = await c.rpc("vip_accept_guidelines");
+    if (error) { msg.dataset.kind = "error"; msg.textContent = error.message; msg.hidden = false; btn.disabled = false; return; }
+    onAccepted();
+  });
 }
 
 // ---------- "Continue with LinkedIn" (Supabase Auth, LinkedIn OpenID Connect provider) ----------

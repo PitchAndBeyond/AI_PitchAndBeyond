@@ -251,7 +251,10 @@ Deno.test("Templates: every template renders, payload is escaped, text has no HT
 
 Deno.test("Templates match the database CHECK list", async () => {
   // The latest migration that rewrites the template CHECK list must contain every template, and vice versa.
-  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000015_vip_beyond_network.sql", import.meta.url));
+  const dir = new URL("../../supabase/migrations/", import.meta.url);
+  const files = [...Deno.readDirSync(dir)].map(e => e.name).filter(n => n.endsWith(".sql")).sort();
+  let sql = "";
+  for (const f of files) { const t = Deno.readTextFileSync(new URL(f, dir)); if (t.includes("add constraint email_outbox_template_check")) sql = t; }
   const check = sql.slice(sql.indexOf("add constraint email_outbox_template_check"));
   const listed = [...check.slice(0, check.indexOf(";")).matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort();
   assertEquals(listed, [...TEMPLATE_NAMES].sort());

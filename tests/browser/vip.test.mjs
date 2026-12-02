@@ -43,6 +43,11 @@ window.supabase = { createClient(){ return {
     const e = (S.rpcError || {})[name]; if (e) return { data: null, error: e };
     return { data: next(S.rpc, name) ?? null, error: null }; },
   from: t => query(t),
+  storage: { from: b => ({
+    upload: async (path, file, o) => { S.calls.push(["upload", b, path, o]); return { data: { path }, error: null }; },
+    remove: async (paths) => { S.calls.push(["remove", b, paths]); return { data: [], error: null }; },
+    createSignedUrls: async (paths, ttl) => { S.calls.push(["sign", b, paths, ttl]);
+      return { data: paths.map(p => ({ path: p, signedUrl: "https://fake.supabase.co/storage/v1/object/sign/" + b + "/" + p + "?token=t" })), error: null }; } }) },
   functions: { invoke: async (name, { body }) => { S.calls.push(["fn", name, body]);
     const e = (S.fnError || {})[name]; if (e) return { error: { message: "x", context: { json: async () => ({ error: e }) } } };
     return { data: next(S.fn, name) ?? { ok: true } }; } },
@@ -62,6 +67,8 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
     body: JSON.stringify({ external: { email: true, linkedin_oidc: Boolean(state?.linkedin) } }) }));
   // "next" saved by login.html before the LinkedIn round trip (set once, before the page's scripts run).
   if (state?.sessionNext) await ctx.addInitScript(n => { if (!sessionStorage.getItem("__t")) { sessionStorage.setItem("__t", "1"); sessionStorage.setItem("aipb_next", n); } }, state.sessionNext);
+  // Signed URLs for uploaded member photos (private bucket) → a real image.
+  if (state?.storageImg) await ctx.route("https://fake.supabase.co/storage/**", r => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   // LinkedIn's image host (directory photos): a real image or a broken/expired link, per test.
   if (state?.licdn) await ctx.route("https://media.licdn.com/**", r => state.licdn === 200
     ? r.fulfill({ status: 200, contentType: "image/png", body: PNG }) : r.fulfill({ status: 404, body: "" }));
@@ -94,7 +101,7 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
     ok(await page.locator(`#join-form [name*="${forbidden}"]`).count() === 0, "vip", `form asks for ${forbidden}`);
   // validation: nothing submitted without tags / with a company page
   await page.fill("#vj-name", "Ann Able"); await page.fill("#vj-email", "ann@example.org"); await page.fill("#vj-pass", "long-enough-password");
-  await page.fill("#vj-li", "https://www.linkedin.com/in/ann-able"); await page.check('#join-form [name="consent"]');
+  await page.fill("#vj-li", "https://www.linkedin.com/in/ann-able"); await page.check('#join-form [name="consent"]'); await page.check('#join-form [name="guidelines"]');
   await page.click("#join-form button[type=submit]");
   ok(!calls().some(c => c[0] === "signUp"), "vip", "submitted without any tags");
   await page.check('#vj-seeking input[value="investors"]', { force: true }); await page.check('#vj-offering input[value="mentorship"]', { force: true });
@@ -106,7 +113,7 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
   await page.click("#join-form button[type=submit]"); await page.waitForTimeout(200);
   const su = calls().find(c => c[0] === "signUp")?.[1];
   ok(su?.email === "ann@example.org" && su?.options?.emailRedirectTo?.endsWith("/dashboard.html"), "vip", `sign-up call: ${JSON.stringify(su)}`);
-  ok(JSON.stringify(su?.options?.data?.vip) === JSON.stringify({ full_name: "Ann Able", linkedin_url: "linkedin.com/in/ann-able", seeking: ["investors"], offering: ["mentorship"], note: "", headline: "Founder, AI health startup", consent: true }), "vip", "answers stored on the account");
+  ok(JSON.stringify(su?.options?.data?.vip) === JSON.stringify({ full_name: "Ann Able", linkedin_url: "linkedin.com/in/ann-able", seeking: ["investors"], offering: ["mentorship"], note: "", headline: "Founder, AI health startup", consent: true, guidelines: true }), "vip", "answers stored on the account");
   ok(/confirmation link/.test(await page.locator("#join-status").textContent()), "vip", "check-your-email message");
   ok(errors.length === 0, "vip", errors.join(" | "));
   await ctx.close();
@@ -117,7 +124,7 @@ const mem = m => ({ id: m.id || "p1", full_name: "Ann Able", linkedin_url: "http
   ok(await page.locator("#vj-email").isHidden() && await page.locator("#vj-pass").isHidden(), "vip-existing", "asks again for email/password");
   ok(await page.inputValue("#vj-name") === "Eve Existing" && await page.inputValue("#vj-li") === "https://www.linkedin.com/in/eve/", "vip-existing", "not prefilled");
   await page.check('#vj-seeking input[value="cofounders"]', { force: true }); await page.check('#vj-offering input[value="investment"]', { force: true });
-  await page.check('#join-form [name="consent"]');
+  await page.check('#join-form [name="consent"]'); await page.check('#join-form [name="guidelines"]');
   await Promise.all([page.waitForURL(/dashboard\.html/).catch(() => {}), page.click("#join-form button[type=submit]")]);
   const j = rpc("vip_join")[0]?.[2];
   ok(j?.p_full_name === "Eve Existing" && JSON.stringify(j?.p_seeking) === '["cofounders"]' && j?.p_consent === true, "vip-existing", `vip_join: ${JSON.stringify(j)}`);
@@ -132,7 +139,7 @@ const base = { complimentary_until: UNTIL, price_cents: 499, listed: true, profi
   seeking: ["investors"], offering: ["mentorship"], note: null, directory_consent: true, email_reminders: true }, prefill: {} };
 {
   const { page, ctx, errors, calls } = await open("dashboard.html", { session: SESSION,
-    rpc: { my_vip: { ...base, access: "complimentary" }, directory_suggestions: [mem({ full_name: "Cy Payer", they_offer: ["investment"], they_want: [] })], my_tickets: [] },
+    rpc: { my_vip: { ...base, access: "complimentary" }, my_vip_extras: { guidelines_accepted: true, public_id: "11111111-1111-1111-1111-111111111111" }, directory_suggestions: [mem({ full_name: "Cy Payer", they_offer: ["investment"], they_want: [] })], my_tickets: [] },
     fn: { "vip-checkout": { ok: true, url: "https://checkout.stripe.com/c/pay/cs_vip" } } });
   const card = await page.locator("#membership").innerText();
   ok(card.includes("Your VIP membership is complimentary until June 1, 2027."), "dashboard", `promo sentence: ${card}`);
@@ -236,7 +243,7 @@ const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: 
   ok(await page.inputValue("#vj-li") === "" && await page.locator("#vj-li").getAttribute("required") !== null, "linkedin-return", "profile link still required");
   await page.fill("#vj-li", "https://www.linkedin.com/in/lia-lambert"); await page.fill("#vj-headline", "Founder & CEO, Genomics AI");
   await page.check('#vj-seeking input[value="investors"]', { force: true }); await page.check('#vj-offering input[value="ai_technical"]', { force: true });
-  await page.check('#join-form [name="consent"]');
+  await page.check('#join-form [name="consent"]'); await page.check('#join-form [name="guidelines"]');
   ok(await page.locator("#vj-headline").getAttribute("maxlength") === "160", "linkedin-return", "headline limit");
   await Promise.all([page.waitForURL(/dashboard\.html/).catch(() => {}), page.click("#join-form button[type=submit]")]);
   const j = rpc("vip_join")[0]?.[2];
@@ -352,6 +359,89 @@ const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: 
   await adm.ctx.close();
 }
 
+// ---------- Member cards: photo / initials, headline, report menu; guidelines; uploaded photo; moderation ----------
+const PUB = "11111111-1111-1111-1111-111111111111";
+{
+  const members = { total: 4, page: 1, page_size: 12, members: [
+    mem({ id: "a1", full_name: "Lia LinkedIn", headline: "Founder & CEO, Genomics AI", photo_url: "https://media.licdn.com/dms/image/lia", note: "SECRET NOTE" }),
+    mem({ id: "b2", full_name: "Ula Upload", headline: "Angel investor", photo_path: PUB + "/photo-1.webp" }),
+    mem({ id: "c3", full_name: "Ira Initials", headline: null }),
+    mem({ id: "d4", full_name: "Me Myself", is_me: true })] };
+  const { page, ctx, errors, rpc, calls } = await open("network.html", { session: SESSION, licdn: 200, storageImg: true, rpc: { directory_search: members, directory_suggestions: [], report_member: { ok: true } } }, { width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  const cards = page.locator("#members .member");
+  ok(await cards.nth(0).locator("img.avatar--photo").getAttribute("src") === "https://media.licdn.com/dms/image/lia", "cards", "LinkedIn photo");
+  ok((await cards.nth(1).locator("img.avatar--photo").getAttribute("src") || "").startsWith("https://fake.supabase.co/storage/v1/object/sign/member-photos/" + PUB), "cards", "uploaded photo (signed URL)");
+  ok(calls().some(c => c[0] === "sign" && c[1] === "member-photos" && c[3] === 3600), "cards", "signed URLs requested");
+  ok(await cards.nth(2).locator("img").count() === 0 && await cards.nth(2).locator(".avatar").innerText() === "II", "cards", "initials fallback");
+  ok(await cards.nth(0).locator(".member__name + .member__headline").innerText() === "Founder & CEO, Genomics AI", "cards", "headline under the name");
+  ok(!/SECRET NOTE/.test(await page.locator("#members").innerText()), "cards", "note shown on the simplified card");
+  ok(await cards.nth(3).locator(".member__menu").count() === 0 && await cards.nth(0).locator(".member__menu").count() === 1, "cards", "report menu (not on own card)");
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "cards", "horizontal scroll on a phone");
+  // report flow
+  await cards.nth(1).locator(".member__menu summary").click();
+  await cards.nth(1).locator("button[data-report]").click();
+  ok(await page.locator("dialog.report-dialog").isVisible() && /Ula Upload/.test(await page.locator("#report-h").innerText()), "report", "dialog");
+  const reasons = await page.locator('dialog [name="reason"]').evaluateAll(rs => rs.map(r => r.parentElement.textContent.trim()));
+  ok(JSON.stringify(reasons) === JSON.stringify(["Spam or unsolicited sales messages", "Harassment or inappropriate behavior", "Fake profile or scam", "Other"]), "report", `reasons ${reasons}`);
+  await page.click('dialog button[type="submit"]');
+  ok(/Choose a reason/.test(await page.locator("dialog .form-msg").innerText()) && rpc("report_member").length === 0, "report", "reason required");
+  await page.check('dialog [name="reason"][value="spam"]'); await page.fill("#report-details", "Mass sales DMs");
+  await page.click('dialog button[type="submit"]'); await page.waitForTimeout(150);
+  ok(JSON.stringify(rpc("report_member")[0]?.[2]) === JSON.stringify({ p_member: "b2", p_reason: "spam", p_details: "Mass sales DMs" }), "report", `call ${JSON.stringify(rpc("report_member")[0]?.[2])}`);
+  ok(/review this report/.test(await page.locator("dialog .form-msg").innerText()), "report", "confirmation");
+  ok(errors.length === 0, "cards", errors.join(" | "));
+  await ctx.close();
+}
+{ // existing member must accept the community guidelines before browsing
+  const { page, ctx, rpc } = await open("network.html", { session: SESSION,
+    rpcError: { directory_search: { code: "P0001", message: "Accept the community guidelines to continue." } }, rpc: { vip_accept_guidelines: { ok: true } } });
+  const box = page.locator(".guidelines-box");
+  ok(await box.isVisible() && (await box.innerText()).includes("Beyond Network is built on trust, collaboration and meaningful professional connections."), "guidelines", "box + wording");
+  ok(await page.locator("#net").isHidden() && await page.locator("#gl-accept").isDisabled(), "guidelines", "directory hidden; button disabled until agreed");
+  await page.check("#gl-agree");
+  await Promise.all([page.waitForEvent("load").catch(() => {}), page.click("#gl-accept")]);
+  ok(rpc("vip_accept_guidelines").length === 1, "guidelines", "accepted");
+  await ctx.close();
+}
+{ // registration: guidelines agreement required
+  const { page, ctx, calls } = await open("vip.html", { tables: { public_settings: OFFER, network_categories: [] } });
+  const txt = await page.locator(".guidelines-agree").innerText();
+  ok(txt.includes("Members must respect professional boundaries and must not engage in spam, unsolicited mass messaging, aggressive sales tactics, harassment, fraud or unauthorized collection of member information. Violations may result in membership suspension or termination."), "vip-guidelines", "exact wording");
+  await page.fill("#vj-name", "Ann Able"); await page.fill("#vj-email", "ann@example.org"); await page.fill("#vj-pass", "correct-horse-battery");
+  await page.fill("#vj-li", "linkedin.com/in/ann-able");
+  await page.check('#vj-seeking input[value="investors"]', { force: true }); await page.check('#vj-offering input[value="mentorship"]', { force: true });
+  await page.check('#join-form [name="consent"]');
+  await page.click("#join-form button[type=submit]"); await page.waitForTimeout(150);
+  ok(!calls().some(c => c[0] === "signUp"), "vip-guidelines", "registered without agreeing");
+  await ctx.close();
+}
+{ // dashboard: warning notice, guidelines prompt, photo upload / replace / remove
+  const pr = { ...base.profile, full_name: "Ann Able" };
+  const { page, ctx, rpc, calls, errors } = await open("dashboard.html", { session: SESSION, storageImg: true,
+    rpc: { my_vip: { ...base, profile: pr, access: "complimentary", linkedin: { connected: false } }, my_tickets: [],
+           my_vip_extras: { guidelines_accepted: false, warning_note: "Please stop <b>mass</b> messaging.", public_id: PUB, photo_path: PUB + "/photo-old.webp" },
+           vip_set_photo: { ok: true, previous: PUB + "/photo-old.webp" } } }, { width: 390, height: 844 });
+  const notes = await page.locator("#member-notices").innerText();
+  ok(/A note from the Beyond Network team/.test(notes) && notes.includes("Please stop <b>mass</b> messaging."), "dash-moderation", "warning shown, escaped");
+  ok(await page.locator("#member-notices .guidelines-box").isVisible(), "dash-moderation", "guidelines prompt");
+  ok(await page.locator("#sug-section").isHidden(), "dash-moderation", "suggestions before accepting");
+  ok((await page.locator("#pf-photo-field img.avatar--photo").getAttribute("src") || "").includes("photo-old.webp") && await page.locator("#pf-photo-remove").isVisible(), "dash-photo", "current photo");
+  await page.setInputFiles("#pf-photo", { name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(1048577) });
+  ok(/up to 1 MB/.test(await page.locator("#pf-photo-msg").innerText()) && !calls().some(c => c[0] === "upload"), "dash-photo", "size limit");
+  await page.setInputFiles("#pf-photo", { name: "me.webp", mimeType: "image/webp", buffer: PNG });
+  await page.waitForTimeout(250);
+  const up = calls().find(c => c[0] === "upload");
+  ok(up?.[1] === "member-photos" && new RegExp(`^${PUB}/photo-[a-z0-9]+\\.webp$`).test(up?.[2]) && up?.[3]?.upsert === false, "dash-photo", `upload ${JSON.stringify(up)}`);
+  ok(rpc("vip_set_photo")[0]?.[2]?.p_path === up?.[2] && calls().some(c => c[0] === "remove" && c[2]?.[0] === PUB + "/photo-old.webp"), "dash-photo", "set + old file removed");
+  ok(/Photo saved/.test(await page.locator("#pf-photo-msg").innerText()), "dash-photo", "saved message");
+  await page.click("#pf-photo-remove"); await page.waitForTimeout(150);
+  ok(rpc("vip_set_photo")[1]?.[2]?.p_path === null && await page.locator("#pf-photo-field img").count() === 0, "dash-photo", "removed → initials");
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "dash-photo", "horizontal scroll on a phone");
+  ok(errors.length === 0, "dash-moderation", errors.join(" | "));
+  await ctx.close();
+}
+
 // ---------- admin VIP page ----------
 {
   const members = [{ user_id: "u2", full_name: "Bob Builder", email: "bob@example.org", linkedin_url: "https://www.linkedin.com/in/bob/", access: "complimentary", listed: true,
@@ -377,6 +467,27 @@ const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: 
   await page.click("#t-stats");
   ok(/\$4\.99/.test(await page.locator("#s-revenue").innerText()), "admin-vip", "collected revenue");
   ok(errors.length === 0, "admin-vip", errors.join(" | "));
+  await ctx.close();
+}
+{ // admin: reports tab (no automatic action; each decision is an explicit RPC)
+  const reports = [{ id: "r1", created_at: "2026-12-02T12:00:00Z", reason: "spam", details: "Mass <i>sales</i> DMs", status: "open", admin_note: null,
+    reported_id: "u9", reported_name: "Sam Spammer", reported_email: "sam@example.org", reported_linkedin: "https://www.linkedin.com/in/sam/", reported_access: "complimentary",
+    reported_open_reports: 2, reporter_name: "Rita Reporter", reporter_email: "rita@example.org" }];
+  const { page, ctx, rpc, errors } = await open("admin/vip.html", { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_vip_members: [],
+    admin_vip_stats: { by_access: {}, listed: 0, growth: [], revenue: { collected_cents: 0, paid_invoices: 0, failed_invoices: 0 }, offer: { complimentary_until: "2027-06-01", monthly_price_cents: 499 } },
+    admin_member_reports: reports, admin_handle_report: { ok: true, status: "warned" } }, tables: { public_settings: [], network_categories: [] } });
+  ok(await page.locator("#r-count").innerText() === "1", "admin-reports", "open count badge");
+  await page.click("#t-reports");
+  const t = await page.locator("#r-table").innerText();
+  ok(/Sam Spammer/.test(t) && /Rita Reporter/.test(t) && /Spam or unsolicited sales/.test(t) && /2 open reports/.test(t), "admin-reports", t.slice(0, 200));
+  ok(await page.locator('#r-table button[data-act]').count() === 5, "admin-reports", "five actions");
+  page.once("dialog", d => d.accept("Please stop sending sales messages."));
+  await page.click('#r-table button[data-act="warn"]'); await page.waitForTimeout(150);
+  ok(JSON.stringify(rpc("admin_handle_report")[0]?.[2]) === JSON.stringify({ p_report: "r1", p_action: "warn", p_note: "Please stop sending sales messages." }), "admin-reports", "warn call");
+  page.once("dialog", d => d.dismiss());
+  await page.click('#r-table button[data-act="suspend"]'); await page.waitForTimeout(100);
+  ok(rpc("admin_handle_report").length === 1, "admin-reports", "cancelled prompt still acted");
+  ok(errors.length === 0, "admin-reports", errors.join(" | "));
   await ctx.close();
 }
 

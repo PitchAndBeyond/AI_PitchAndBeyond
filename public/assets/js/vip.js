@@ -5,6 +5,7 @@
 // "Continue with LinkedIn" (when switched on in Supabase): LinkedIn signs the visitor in (Supabase links it to an existing
 // account with the same verified email instead of creating a second one), then they finish the same short form.
 import { getClient, isConfigured } from "./supabase.js";
+import { addTurnstile } from "./forms.js";
 import { checkedValues, continueWithLinkedIn, fillOfferText, linkedinEnabled, linkedinErrorText, linkedinReturnError, loadCategories, tagPicker, validLinkedIn } from "./vip-common.js";
 
 const form = document.getElementById("join-form");
@@ -31,6 +32,7 @@ if (c && !session && await linkedinEnabled()) {
     catch (err) { e.currentTarget.disabled = false; say(status, "error", linkedinErrorText(err)); }
   });
 }
+if (!session) addTurnstile(form);   // existing bot protection, only when a Turnstile site key is configured
 if (session) {
   const viaLinkedIn = (session.user.identities || []).some(i => i.provider === "linkedin_oidc") || session.user.app_metadata?.provider === "linkedin_oidc";
   form.querySelectorAll("[data-new-account]").forEach(el => { el.hidden = true; el.querySelector("input").required = false; });
@@ -71,18 +73,20 @@ form.addEventListener("submit", async e => {
   btn.disabled = true; btn.textContent = "Joining…";
   const answers = { full_name: form.full_name.value.trim(), linkedin_url: form.linkedin_url.value.trim(),
     seeking: checkedValues(form, "seeking"), offering: checkedValues(form, "offering"), note: form.note.value.trim(),
-    headline: form.headline.value.trim(), consent: true };
+    headline: form.headline.value.trim(), consent: true, guidelines: true };
   try {
     if (session) {
       const { error } = await c.rpc("vip_join", { p_full_name: answers.full_name, p_linkedin: answers.linkedin_url,
         p_seeking: answers.seeking, p_offering: answers.offering, p_note: answers.note || null, p_consent: true,
         p_headline: answers.headline || null });
       if (error) throw error;
+      await c.rpc("vip_accept_guidelines");   // the required checkbox above
       location.href = "dashboard.html?welcome=1";
       return;
     }
+    const captchaToken = form.querySelector('[name="cf-turnstile-response"]')?.value || undefined;   // when Turnstile is configured
     const { data, error } = await c.auth.signUp({ email: form.email.value.trim(), password: form.password.value,
-      options: { emailRedirectTo: `${location.origin}/dashboard.html`, data: { first_name: answers.full_name.split(" ")[0], vip: answers } } });
+      options: { emailRedirectTo: `${location.origin}/dashboard.html`, data: { first_name: answers.full_name.split(" ")[0], vip: answers }, captchaToken } });
     if (error) throw error;
     if (data.session) { location.href = "dashboard.html?welcome=1"; return; }   // projects without email confirmation
     // An existing confirmed email gets the same neutral answer (Supabase doesn't reveal whether it exists).

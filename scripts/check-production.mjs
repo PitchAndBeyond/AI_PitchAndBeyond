@@ -99,6 +99,14 @@ out("PASS", "security", "15 private tables return nothing to anonymous visitors"
   }
 }
 
+// ---------- Beyond Network moderation (migration 25) ----------
+{
+  const r = await get("/rest/v1/member_reports?select=id&limit=1"); const j = await json(r);
+  r.status === 404 || (j && j.code === "PGRST205") ? out("WARN", "vip", "moderation migration (25: photos, guidelines, reports) not deployed yet", "Merge the pull request into main")
+    : (r.ok && Array.isArray(j) && j.length === 0) || r.status === 401 ? out("PASS", "security", "member reports are private (visitors read nothing)")
+    : out("FAIL", "security", `member_reports answered ${r.status} to an anonymous visitor`);
+}
+
 // ---------- Media page: featured video (migration 22 + latest-video function) ----------
 {
   const ms = await json(await get("/rest/v1/public_settings?select=key,value"));

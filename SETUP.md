@@ -395,3 +395,23 @@ Choosing *Always the fallback video* in Admin → Media shows just that one vide
   interview on 1 December 2026, set by migration 23) is shown if nothing has been found yet.
 - To pin a specific video: **Admin → Media** → *Always the fallback video below* → paste the YouTube link → **Save**.
   To go back to automatic: choose *Newest full-length video from the channel* → **Save**.
+
+## 11. Beyond Network: photos, guidelines and moderation
+
+- **Profile pictures.** Members who connect LinkedIn (§8) show their LinkedIn photo. Anyone can instead upload a photo
+  in **My account → Networking profile → Upload photo** (JPG, PNG or WebP, up to 1 MB). Uploaded photos are stored in
+  the private Storage bucket `member-photos` (created by migration 25) and are visible only to members who can browse
+  the directory. Without a photo, members see initials.
+- **Headline.** LinkedIn's sign-in doesn't share the headline (§8.1), so members paste it (160 characters) on the VIP
+  form or in My account. It appears under the name and is searchable.
+- **Community guidelines.** New members agree on the VIP form. Existing members are asked once before they can browse
+  the directory.
+- **One membership per LinkedIn profile.** A second account can't use the same LinkedIn link.
+- **Reports.** Members use the "…" menu on a member card → *Report member*. Only administrators see reports:
+  **Admin → VIP Club → Reports**. For each report choose *Warn* (your note appears on the member's dashboard and is
+  emailed), *Suspend membership*, *Reinstate*, *Resolve* or *Dismiss*. Nothing happens automatically; every action is
+  in the audit log.
+- **Bot protection.** Directory browsing is limited per member (120 requests an hour, 400 a day). If you set a
+  Cloudflare Turnstile site key (DEPLOYMENT.md, Step 12), the VIP
+  sign-up form shows it too; to have Supabase check it, turn on **Authentication → Attack Protection → Enable CAPTCHA
+  protection** (provider Turnstile, with the Turnstile secret key).

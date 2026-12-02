@@ -4,6 +4,7 @@ import { callFunction, getClient, isConfigured } from "./supabase.js";
 import { listEvents } from "./data.js";
 import { esc, monthLabel } from "./util.js";
 import { SITE } from "../../config/site.config.js";
+import { guidelinesBox, hydratePhotos, initials, wireGuidelines, wireReports } from "./vip-common.js";
 import { checkedValues, connectLinkedIn, linkedinEnabled, linkedinErrorText, linkedinReturnError, loadCategories, memberCard, priceLabel, tagPicker, validLinkedIn } from "./vip-common.js";
 
 const $ = id => document.getElementById(id);
@@ -33,15 +34,21 @@ async function main(c, session){
     const { error: jErr } = await c.rpc("vip_join", { p_full_name: pending.full_name, p_linkedin: pending.linkedin_url,
       p_seeking: pending.seeking, p_offering: pending.offering, p_note: pending.note || null, p_consent: !!pending.consent,
       p_headline: pending.headline || null });
-    if (!jErr) { await c.auth.updateUser({ data: { vip: null } }); ({ data: me } = await c.rpc("my_vip")); params.set("welcome", "1"); }
+    if (!jErr) {
+      if (pending.guidelines) await c.rpc("vip_accept_guidelines");   // agreed on the registration form
+      await c.auth.updateUser({ data: { vip: null } }); ({ data: me } = await c.rpc("my_vip")); params.set("welcome", "1");
+    }
     else say(status, "error", `We couldn't finish your VIP registration: ${jErr.message}. Complete your networking profile below.`);
   }
   if (status.dataset.kind !== "error") status.hidden = true;
   $("dash").hidden = false;
   $("acct-email").textContent = `Signed in as ${session.user.email}`;
   renderMembership(c, me);
+  const { data: extras } = await c.rpc("my_vip_extras");
+  renderNotices(c, me, extras || {});
   if (me.profile || me.access !== "none") renderPrefs(c, me, cats);
-  if (me.listed) renderSuggestions(c, cats);
+  if (me.profile) renderPhoto(c, me, extras || {});
+  if (me.listed && extras?.guidelines_accepted) renderSuggestions(c, cats);
   renderEvents(me);
   renderTickets(c);
   wireAccount(c);
@@ -153,6 +160,55 @@ async function renderLinkedIn(c, me){
   });
 }
 
+// Moderation warning (from an administrator) and the one-time community guidelines agreement.
+function renderNotices(c, me, x){
+  const box = $("member-notices");
+  const warn = x.warning_note ? `<div class="notice notice--warning" role="note"><p><strong>A note from the Beyond Network team</strong></p>
+      <p>${esc(x.warning_note)}</p><p class="muted">Please follow the <a href="community-guidelines.html">community guidelines</a>. Further violations may result in suspension.</p></div>` : "";
+  const gl = me.profile && !x.guidelines_accepted ? guidelinesBox() : "";
+  box.innerHTML = warn + gl;
+  if (gl) wireGuidelines(c, box, () => location.reload());
+}
+
+// Optional uploaded photo (for members without LinkedIn). Private storage; members see it instead of initials.
+const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+function renderPhoto(c, me, x){
+  const prev = $("pf-photo-preview"), input = $("pf-photo"), rm = $("pf-photo-remove"), msg = $("pf-photo-msg");
+  const note = (k, t) => { msg.dataset.kind = k; msg.textContent = t; msg.hidden = false; };
+  let current = x.photo_path || null;
+  const show = async () => {
+    const fresh = document.createElement("span");
+    fresh.className = "avatar"; fresh.id = "pf-photo-preview"; fresh.setAttribute("aria-hidden", "true");
+    fresh.textContent = initials(me.profile.full_name);
+    if (current) fresh.dataset.photoPath = current;
+    $("pf-photo-preview").replaceWith(fresh);
+    rm.hidden = !current;
+    await hydratePhotos(c, $("pf-photo-field"));
+  };
+  show();
+  input.addEventListener("change", async () => {
+    const f = input.files[0]; input.value = "";
+    if (!f) return;
+    if (!PHOTO_TYPES[f.type]) return note("error", "Choose a JPG, PNG or WebP image.");
+    if (f.size > 1048576) return note("error", "Choose an image up to 1 MB.");
+    if (!x.public_id) return note("error", "Save your networking profile first.");
+    note("ok", "Uploading…");
+    const path = `${x.public_id}/photo-${Date.now().toString(36)}.${PHOTO_TYPES[f.type]}`;
+    const up = await c.storage.from("member-photos").upload(path, f, { contentType: f.type, upsert: false });
+    if (up.error) return note("error", `Upload failed: ${up.error.message}`);
+    const { data, error } = await c.rpc("vip_set_photo", { p_path: path });
+    if (error) { await c.storage.from("member-photos").remove([path]); return note("error", error.message); }
+    if (data?.previous) await c.storage.from("member-photos").remove([data.previous]);
+    current = path; await show(); note("ok", "Photo saved. Members see it instead of your initials.");
+  });
+  rm.addEventListener("click", async () => {
+    const { data, error } = await c.rpc("vip_set_photo", { p_path: null });
+    if (error) return note("error", error.message);
+    if (data?.previous) await c.storage.from("member-photos").remove([data.previous]);
+    current = null; await show(); note("ok", me.linkedin?.connected ? "Photo removed. Your LinkedIn photo (if allowed) or initials are shown." : "Photo removed. Your initials are shown.");
+  });
+}
+
 async function renderSuggestions(c, cats){
   const { data, error } = await c.rpc("directory_suggestions", { p_limit: 3 });
   if (error || !data?.length) return;
@@ -160,6 +216,8 @@ async function renderSuggestions(c, cats){
   $("suggestions").innerHTML = data.map(m => memberCard(m, cats, `<p class="member__why">${[
     m.they_offer?.length ? `Can help with ${m.they_offer.map(k => esc(cats.label("offering", k))).join(", ")}` : "",
     m.they_want?.length ? `Looking for ${m.they_want.map(k => esc(cats.label("offering", k))).join(", ")}, which you offer` : ""].filter(Boolean).join(" · ")}</p>`)).join("");
+  hydratePhotos(c, $("suggestions"));
+  wireReports(c, $("suggestions"));
 }
 
 async function renderEvents(me){
