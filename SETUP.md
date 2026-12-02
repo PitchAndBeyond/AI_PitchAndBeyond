@@ -358,6 +358,18 @@ Use your own LinkedIn account and a separate test email.
 Then run `node scripts/check-production.mjs`: "LinkedIn (OpenID Connect) sign-in enabled" shows PASS.
 If a step fails, **Authentication → Logs** in Supabase shows the reason (usually a redirect URL that isn't listed).
 
+### 8.6 Check the whole data flow (photo and headline on member cards)
+1. **Supabase → Authentication → Users** → open a member who connected LinkedIn → *Identities*: a `linkedin_oidc`
+   identity should be listed. Its data contains the photo link (`picture` or `avatar_url`, starting with
+   `https://media.licdn.com/`). If LinkedIn isn't listed, the member hasn't connected LinkedIn yet.
+2. **Admin → VIP Club → Growth and revenue → Profile completeness**: *LinkedIn connected*, *LinkedIn photo* and
+   *With headline* count the real members in the database. *Card shows a photo* counts cards with a LinkedIn or
+   uploaded photo; everyone else shows initials.
+3. Sign in as that member → **My account**: *How members see you* shows the card exactly as other members see it.
+4. Existing members: **My account → Account settings → LinkedIn account → Connect LinkedIn Account** (or
+   **Sync LinkedIn profile** after changing their LinkedIn photo). Headlines are typed in *Networking profile*:
+   LinkedIn's sign-in doesn't share them.
+
 ## 9. Event dates, times and venues (publishing logistics)
 
 Event pages show only what's confirmed: title, theme, month and city, description, "What to Expect", ticket prices and

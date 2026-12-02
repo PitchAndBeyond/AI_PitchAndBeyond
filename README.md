@@ -234,6 +234,14 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | One membership per normalised LinkedIn URL; directory limits 120/hour + 400/day; Turnstile on sign-up when configured | Completed, tested (DB) |
 | Confidential member reports; Admin → VIP Club → Reports: warn (dashboard + email), suspend, reinstate, resolve, dismiss (audited, no automatic suspension) — migration 25 | Completed, tested (DB + browser) |
 
+### LinkedIn photos + headlines: data flow ✅ (built and tested locally; LinkedIn not configured in production)
+| Item | Status |
+|---|---|
+| Root cause: Supabase's LinkedIn (OIDC) provider is off in production, so no member has LinkedIn data; the dashboard hid the LinkedIn option while it was off; headlines are member-entered | Verified read-only on production (`/auth/v1/settings`: `linkedin_oidc: false`) |
+| LinkedIn photo read from `picture` or `avatar_url` in the LinkedIn identity (migration 26) | Completed, tested (DB data-flow test, incl. a check that fails without the fix) |
+| My account: always-visible LinkedIn account section (Connect LinkedIn Account / Sync LinkedIn profile / Disconnect), "How members see you" card preview with tips | Completed, tested (browser) — **real LinkedIn requires SETUP.md §8** |
+| Admin → VIP Club → Profile completeness (headlines, LinkedIn connected, LinkedIn/uploaded photos) | Completed, tested (DB + browser) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -243,9 +251,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (20 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (21 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (54 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (427) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn and moderation (142) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page (125) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page (427) + connected-mode checks (47) + payments & check-in (63, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn and moderation (154) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page (125) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 
