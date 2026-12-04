@@ -13,7 +13,8 @@ end $$;
 -- E2 anon and standard users: cannot read the outbox or call any outbox function
 set role anon;
 do $$ begin
-  assert (select count(*) from email_outbox)=0, 'E2a anon reads outbox';
+  begin perform count(*) from email_outbox; raise exception 'E2a anon reads outbox';   -- no table access at all (migration 31)
+        exception when insufficient_privilege then null; end;
   begin perform enqueue_email('spam:1','x@x.dev','waitlist_confirmation'); raise exception 'E2b anon enqueue';
         exception when insufficient_privilege then null; end;
   begin perform claim_emails(10); raise exception 'E2c anon claim'; exception when insufficient_privilege then null; end;

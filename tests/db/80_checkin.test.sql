@@ -67,11 +67,14 @@ do $$ declare r jsonb; begin
   assert r->>'result' = 'invalid' and r->>'reason' = 'wrong_event' and r->>'other_event' like 'AI Pitch Night: AI Agents%', 'S3f wrong event ' || r::text;
   r := check_in_ticket((select jan from c), 'garbage');
   assert r->>'result' = 'invalid' and r->>'reason' = 'not_found', 'S3g not found';
-  assert (select count(*) from staff_search((select jan from c), 'val@test')) = 1, 'S3h search by email';
+  -- name only since migration 31: an email (or part of one) never matches, so staff can't probe addresses
+  assert (select count(*) from staff_search((select jan from c), 'val@test')) = 0, 'S3h search must not match emails';
+  assert (select count(*) from staff_search((select jan from c), '@')) = 0, 'S3h2 email fragment';
+  assert (select count(*) from staff_search((select jan from c), '%%')) = 0, 'S3h3 LIKE wildcard is literal';
   assert (select count(*) from staff_search((select jan from c), 'refunded')) = 1, 'S3i search by name';
   assert (select count(*) from staff_search((select jan from c), 'fay')) = 0, 'S3j search is event-scoped';
-  r := (select to_jsonb(s) from staff_search((select jan from c), 'val@test') s);
-  assert not (r ? 'email') and position('val@test.dev' in r::text) = 0, 'S3k search leaks email';
+  r := (select to_jsonb(s) from staff_search((select jan from c), 'refunded') s limit 1);
+  assert not (r ? 'email') and position('@' in r::text) = 0, 'S3k search leaks email';
   assert staff_counts((select jan from c))->>'checked_in' = '1', 'S3l count';
   -- manual check-in by ticket id works the same way
   r := check_in_ticket((select jan from c), null, (select ticket_id from staff_search((select jan from c), 'refunded')));
