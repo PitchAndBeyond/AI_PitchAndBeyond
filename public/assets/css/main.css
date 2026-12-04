@@ -446,18 +446,30 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .rm-svg{display:block;width:100%;height:auto;overflow:visible}
 .rm-nation{fill:var(--bg-2);stroke:#3a3a3a;stroke-width:1.2;vector-effect:non-scaling-stroke}
 .rm-states{fill:none;stroke:var(--border);stroke-width:.8;vector-effect:non-scaling-stroke}
-.rm-line{fill:none;stroke:var(--gold);stroke-opacity:.38;stroke-width:1.2;stroke-dasharray:1;stroke-dashoffset:0;vector-effect:non-scaling-stroke}
-.rm-pin{cursor:pointer;outline:none}
+.rm-line,.rm-flow{fill:none;stroke:var(--gold);stroke-width:1.2;stroke-linecap:round;vector-effect:non-scaling-stroke;transition:opacity .25s}
+.rm-line{stroke-opacity:.3}
+.rm-flow{stroke-opacity:0}
+.rm-pin{cursor:pointer;outline:none;transition:opacity .25s}
 .rm-pin__hit{fill:transparent}
-.rm-pin__dot{fill:var(--bg);stroke:var(--gold);stroke-width:2.2;transition:fill .15s}
-.rm-pin--founding .rm-pin__dot,.rm-pin--active .rm-pin__dot{fill:var(--gold)}
-.rm-pin--launching_soon .rm-pin__dot{fill:var(--gold-2);fill-opacity:.55}
-.rm-pin:hover .rm-pin__dot,.rm-pin.is-active .rm-pin__dot{fill:var(--gold)}
+/* Marker statuses: Planned = muted gray, Launching soon = pulsing gold, Active = solid gold; Boston (founding) = solid gold + halo */
+.rm-pin__dot{fill:#2c2c2c;stroke:#7a7a7a;stroke-width:2;transition:fill .15s,stroke .15s}
+.rm-pin--launching_soon .rm-pin__dot{fill:rgba(212,175,55,.35);stroke:var(--gold)}
+.rm-pin--founding .rm-pin__dot,.rm-pin--active .rm-pin__dot{fill:var(--gold);stroke:var(--gold)}
+.rm-halo{fill:none;stroke:var(--gold);stroke-opacity:.45;stroke-width:1.5;pointer-events:none}
+.rm-pin:hover .rm-pin__dot,.rm-pin.is-active .rm-pin__dot{stroke:#fff}
 .rm-pin:focus-visible .rm-pin__dot{stroke:#fff;stroke-width:3}
 .rm-pin__label{fill:var(--text-2);font:600 15px/1 var(--sans);pointer-events:none}
+.rm-pin--planned .rm-pin__label{fill:#8f8f8f}
 .rm-pin--founding .rm-pin__label{fill:var(--gold)}
 .rm-pulse{fill:none;stroke:var(--gold);stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center;pointer-events:none}
-.rm-tip{position:absolute;z-index:2;transform:translate(-50%,calc(-100% - 14px));min-width:10rem;max-width:15rem;background:var(--card);border:1px solid var(--gold-2);border-radius:var(--r-sm);padding:.55rem .75rem;font-size:.88rem;line-height:1.35;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.rm-pin.is-dim,.rm-line.is-dim,.rm-flow.is-dim{opacity:.15}
+.rm-filter{display:flex;flex-wrap:wrap;gap:var(--s1);justify-content:center;margin:var(--s3) 0 0}
+.rm-filter .chip{min-width:3.25rem}
+.rm-tip{position:absolute;z-index:2;transform:translate(-50%,calc(-100% - 14px));min-width:10rem;max-width:15rem;background:var(--card);border:1px solid var(--gold-2);border-radius:var(--r-sm);padding:.55rem .75rem;font-size:.88rem;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.rm-tip:not(.is-open){pointer-events:none}
+.rm-tip__link{display:inline-flex;align-items:center;min-height:36px;margin-top:.45rem;padding:.3rem .7rem;border:1px solid var(--gold);border-radius:var(--r-sm);color:var(--gold);text-decoration:none;font-weight:600;font-size:.85rem}
+.rm-tip__link:hover{background:var(--gold);color:#0A0A0A}
+.rm-tip__link--events{background:var(--gold);color:#0A0A0A}
 .rm-tip strong,.rm-tip span{display:block}
 .rm-tip strong{color:var(--gold)}
 .rm-tip__status{color:var(--text-2)}
@@ -468,11 +480,17 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .rm-tip--right.rm-tip--below{transform:translate(-1.5rem,14px)}
 .rm-legend{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;list-style:none;padding:0;margin:var(--s2) 0 0;color:var(--text-2);font-size:.85rem;justify-content:center}
 .rm-legend li{display:flex;align-items:center;gap:.4rem}
-.rm-dot{display:inline-block;flex:none;width:.7rem;height:.7rem;border-radius:50%;border:2px solid var(--gold);background:transparent}
-.rm-dot--founding,.rm-dot--active{background:var(--gold)}
-.rm-dot--launching_soon{background:rgba(185,154,84,.55)}
+.rm-dot{display:inline-block;flex:none;width:.7rem;height:.7rem;border-radius:50%;border:2px solid #7a7a7a;background:#2c2c2c}
+.rm-dot--founding,.rm-dot--active{background:var(--gold);border-color:var(--gold)}
+.rm-dot--launching_soon{background:rgba(212,175,55,.35);border-color:var(--gold)}
 .rm-quarters{list-style:none;padding:0;margin:var(--s4) 0 var(--s3);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2)}
-.rm-q{background:var(--card);border:1px solid var(--border);border-top:2px solid var(--gold-2);border-radius:var(--r-md);padding:var(--s2);min-width:0}
+.rm-q{background:var(--card);border:1px solid var(--border);border-top:2px solid var(--gold-2);border-radius:var(--r-md);padding:var(--s2);min-width:0;display:flex;flex-direction:column;transition:opacity .25s,border-color .25s}
+.rm-q.is-selected{border-color:var(--gold)}
+.rm-q.is-dim{opacity:.45}
+.rm-q__total{margin:auto 0 0;padding-top:.75rem;color:var(--text-2);font-size:.8rem}
+.rm-bar{display:block;width:100%;height:4px;margin-bottom:.35rem}
+.rm-bar__track{fill:var(--border)}
+.rm-bar__fill{fill:var(--gold)}
 .rm-q__when{margin:0;color:var(--gold);font-weight:600;font-size:.9rem}
 .rm-q__title{margin:.15rem 0 .6rem;font-size:1.1rem}
 .rm-q__cities{list-style:none;padding:0;margin:0}
@@ -493,11 +511,15 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 @media (max-width:420px){.roadmap__goals{gap:var(--s1)}.roadmap__goals div{padding-left:var(--s1)}.roadmap__goals dt{font-size:.8rem}.rm-q{padding:.85rem}}
 @media (max-width:340px){.rm-quarters{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:no-preference){
-  .roadmap:not(.is-in) .rm-line{stroke-dashoffset:1}
+  /* connections: fade in once, then a slow gold flow outward from Boston */
+  .roadmap:not(.is-in) .rm-line{stroke-opacity:0}
   .roadmap:not(.is-in) .rm-pin:not(.rm-pin--founding){opacity:0}
-  .rm-line{transition:stroke-dashoffset 1.4s cubic-bezier(.3,.6,.2,1) .2s}
-  .rm-pin{transition:opacity .5s ease .9s}
-  .roadmap.is-in .rm-pulse{animation:rm-pulse 2.8s ease-out 1.6s infinite}
+  .roadmap.is-in .rm-line{animation:rm-in 1s ease .2s backwards}
+  .roadmap.is-in .rm-pin:not(.rm-pin--founding){animation:rm-in .5s ease .6s backwards}
+  .roadmap.is-in .rm-flow{stroke-opacity:.85;stroke-width:1.6;stroke-dasharray:6 34;animation:rm-flow 4s linear 1.2s infinite}
+  @keyframes rm-in{from{opacity:0}}
+  .roadmap.is-in .rm-pulse{animation:rm-pulse 2.4s ease-out 1s infinite}
+  @keyframes rm-flow{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
   @keyframes rm-pulse{0%{opacity:.7;transform:scale(1)}80%,100%{opacity:0;transform:scale(3.2)}}
 }
 
@@ -517,3 +539,7 @@ table.data tr.is-current td{background:rgba(212,175,55,.08)}
 .cp-notes{list-style:none;padding:0;margin:0 0 var(--s2)}
 .cp-notes li{padding:.5rem 0;border-bottom:1px solid var(--border);white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:640px){.cp-fields{grid-template-columns:1fr}.cp-fields dd{margin-bottom:.5rem}}
+.cal-city{margin:0 0 var(--s2);color:var(--text-2)}
+.link-btn{background:none;border:0;padding:0;color:var(--gold);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.rm-actions{white-space:nowrap}
+.rm-actions .btn{margin:0 .2rem .25rem 0}
