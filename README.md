@@ -34,6 +34,8 @@ The site is in **waitlist mode**; payments are **test mode only**.
 | VIP members (suspend/restore, hide profiles, CSV), networking categories, growth and membership revenue | Admin → VIP Club | Admin UI (audited) |
 | VIP-only networking events | Admin → Events and tickets → Manage → VIP networking event | Admin UI (audited) |
 | Confirmed partners and sponsors (name, category, logo, website, description, order, confirmed) | Admin → Partners | Admin UI (audited); only confirmed partners appear on the Partners page |
+| City Partner applications (counts per city, search, filters, details, private notes, statuses); approval sends no email and grants no access | Admin → Partners → City Partner applications | Admin UI (audited, migration 29) |
+| 2027 expansion roadmap: show/hide, target completion, cities (quarter, public status, order, launch date, coordinates), team notification address | Admin → Partners → 2027 expansion roadmap | Admin UI (audited, migration 29) |
 | Media page featured video (automatic newest full-length video, or a chosen fallback video) | Admin → Media | Admin UI (audited) |
 | Contact email, social links, hold minutes, presenter deadline days | Supabase → Table Editor → `platform_settings` | No admin screen yet |
 | Page text (homepage, about, legal pages) | GitHub files in `public/` | Needs a code change (content editor not built) |
@@ -269,6 +271,14 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 |---|---|
 | "Follow on LinkedIn" on the Media page and the LinkedIn icon in the footer, `https://www.linkedin.com/company/ai-pitch-beyond/`, new tab with `noopener noreferrer`; URL in `site.config.js` (`SITE.social.linkedin`) and, because the database setting overrides the file, filled into `platform_settings.social` by migration 28 only where it was still empty | Completed, tested (DB + browser at 320–1280 px and emulated iPhone 13) |
 
+### 2027 expansion roadmap + City Partner recruitment ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| Homepage roadmap (last section, below events, VIP and the waitlist): static US map from public-domain Census data (us-atlas, ISC), 10 markers placed by latitude/longitude, gold lines from Boston, restrained Boston pulse, keyboard/hover/tap tooltips, 4 quarter cards, goals, disclaimer, outlined "Become a City Partner" button; reduced motion respected; admins can hide it | Completed, tested (browser at 320–1280 px, marker positions within 0.5 px of d3-geo) |
+| Roadmap data in `cities` (quarter, public status, order, launch date, coordinates, shown) + `platform_settings.roadmap`; 9 target cities added inactive; *Active* needs explicit confirmation; never creates events or opens sales (migration 29) | Completed, tested (DB + browser) |
+| City Partner form on partners.html → existing `submit-partner-inquiry` function; server-side city check, duplicate open applications refused, applicant email + optional team email (`partner_notify_email`) | Completed, tested (functions + DB + browser) — **emails require Resend in production** |
+| Admin → Partners: applications with counts per city, filters, search, details, private notes, statuses (*New … Declined*); approval grants no role (`city_manager` needs a city); applications and notes admin-only | Completed, tested (DB + browser) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -278,9 +288,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (23 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
-| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (57 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (93, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page incl. LinkedIn link, footer and phone layout (141) |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (24 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (62 tests) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (93, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 roadmap map, City Partner form and admin (147) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 

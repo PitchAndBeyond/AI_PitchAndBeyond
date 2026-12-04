@@ -27,7 +27,7 @@ const BASE = `http://localhost:${server.address().port}/`;
 const FAKE = `
 const S = window.__fake; S.calls = { push: c => window.__record(JSON.parse(JSON.stringify(c))) };
 const next = (m, k) => { const v = m[k]; return Array.isArray(v) && v[0] === "__seq" ? (v.length > 2 ? v.splice(1, 1)[0] : v[1]) : v; };
-function query(t){ const q = { select(){return q}, order(){return q}, eq(){return q}, limit(){return q},
+function query(t){ const q = { select(){return q}, order(){return q}, eq(){return q}, neq(){return q}, limit(){return q},
   maybeSingle(){ return Promise.resolve({ data: (S.tables[t] || [])[0] ?? null, error: null }); },
   then(ok, bad){ return Promise.resolve({ data: S.tables[t] || [], error: null }).then(ok, bad); } }; return q; }
 window.supabase = { createClient(){ return {
@@ -79,7 +79,9 @@ const P = (o) => ({ name: "Acme Robotics", category: "event_sponsor", website_ur
   const main = await page.locator("main").innerText();
   ok(main.includes("We're looking for sponsors and strategic partners who share our vision of supporting AI innovation, empowering founders, and building a thriving entrepreneurial community."), "partners", "new lede");
   ok(!/venue partner|founding venue|venue space|host our .* events in your space/i.test(main), "partners", "venue seeking still mentioned");
-  ok(!/Boston/.test(main), "partners", "partnership messaging tied to Boston");
+  // (Boston legitimately appears as a choice in the City Partner form's city list, so option text is ignored.)
+  const prose = await page.evaluate(() => { const m = document.querySelector("main").cloneNode(true); m.querySelectorAll("select").forEach(x => x.remove()); return m.textContent; });
+  ok(!/Boston/.test(prose), "partners", "partnership messaging tied to Boston");
   ok(!/Boston|venue/i.test(await page.getAttribute('meta[name="description"]', "content")), "partners", "meta description");
   ok(await page.locator('#pt-int option[value="founding_venue"]').count() === 0 && await page.locator('input[name="contributions"][value="venue"]').count() === 0, "partners", "venue options in the form");
   ok(await page.inputValue("#pt-city") === "", "partners", "city prefilled with Boston");

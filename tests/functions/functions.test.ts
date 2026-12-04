@@ -24,6 +24,14 @@ class FakeDb {
   rateAllowed = true;
   duplicateTables = new Set<string>();
   rpcResults: Record<string, unknown> = {};
+  // other tables read with .eq(<key column>, value).maybeSingle(), keyed by that first value
+  tables: Record<string, Record<string, Row>> = {
+    cities: {
+      "new-york": { id: "city-nyc", name: "New York", slug: "new-york", show_on_roadmap: true },
+      "denver": { id: "city-den", name: "Denver", slug: "denver", show_on_roadmap: false },
+    },
+    platform_settings: {},
+  };
   events: Record<string, Row> = {
     "2027-02-ai-agents": { id: "ev-2", city_id: "city-boston", theme: "AI Agents", planned_month: "2027-02-01",
       event_type: "AI Pitch Night", status: "planned", is_published: true },
@@ -41,8 +49,9 @@ class FakeDb {
     let slug = "";
     return {
       select() { return this; },
-      eq(_c: string, v: string) { slug = v; return this; },
-      maybeSingle: () => Promise.resolve({ data: db.events[slug] ?? null, error: null }),
+      eq(_c: string, v: string) { if (!slug) slug = v; return this; },
+      maybeSingle: () => Promise.resolve({
+        data: (table === "events" ? db.events[slug] : db.tables[table]?.[slug]) ?? null, error: null }),
       insert(row: Row | Row[]) {
         db.inserts.push([table, row]);
         const dup = db.duplicateTables.has(table);
@@ -191,6 +200,88 @@ Deno.test("Partner inquiry: saved and confirmation queued", async () => {
   assertEquals((await run(partner, { name: "P", company: "C", email: "p@p.dev", partnership_interest: "owner" })).status, 400);
 });
 
+const goodCityPartner = {
+  partnership_interest: "city_partner", name: "Nia Park", email: "NIA@Example.com",
+  linkedin_url: "https://www.linkedin.com/in/nia", preferred_city: "new-york", professional_role: "Community lead",
+  experience: "", events_experience: "Ran 12 meetups", community_experience: "", marketing_experience: "",
+  motivation: "Build the NYC founder scene.", weekly_availability: "5_10", message: "", website: "",
+};
+
+Deno.test("City Partner: saved with the server-resolved city; applicant email; no admin email when unset", async () => {
+  const r = await run(partner, { ...goodCityPartner, status: "approved", preferred_city_id: "city-evil", role: "city_manager",
+    company: "Ignored", city_id: "c-evil" });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  const [row] = r.db.inserted("partner_inquiries") as Row[];
+  assertEquals(row.partnership_interest, "city_partner");
+  assertEquals(row.preferred_city_id, "city-nyc");      // looked up from the slug, never from the browser
+  assertEquals(row.email, "nia@example.com");
+  assertEquals(row.company, null);
+  assertEquals(row.experience, null);                   // optional, blank → null
+  for (const k of ["status", "role", "city_id", "kind", "city_slug", "preferred_city"]) assertFalse(k in row, k);
+  const mails = r.db.emails();
+  assertEquals(mails.length, 1);
+  assertEquals(mails[0].p_template, "city_partner_application_received");
+  assertEquals(mails[0].p_dedupe_key, "city_partner:partner_inquiries-id");
+  assertEquals((mails[0].p_payload as Row).city, "New York");
+});
+
+Deno.test("City Partner: admin notification goes only to the configured address", async () => {
+  const db = new FakeDb();
+  db.tables.platform_settings.partner_notify_email = { value: "team@aipitch.test" };
+  const r = await run(partner, { ...goodCityPartner, preferred_city: "other", other_city: "Denver, CO" }, { db });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  const row = r.db.inserted("partner_inquiries")[0] as Row;
+  assertEquals(row.preferred_city_id, null);
+  assertEquals(row.other_city, "Denver, CO");
+  const [mine, admin] = r.db.emails();
+  assertEquals(mine.p_to, "nia@example.com");
+  assertEquals(admin.p_to, "team@aipitch.test");
+  assertEquals(admin.p_template, "city_partner_application_admin");
+  assertEquals(admin.p_dedupe_key, "city_partner_admin:partner_inquiries-id");
+  assertEquals((admin.p_payload as Row).availability, "5–10 hours a week");
+  assertFalse("email" in (admin.p_payload as Row));     // contact details stay in the dashboard
+});
+
+Deno.test("City Partner: duplicate open application reports success without new emails", async () => {
+  const db = new FakeDb(); db.duplicateTables.add("partner_inquiries");
+  const r = await run(partner, goodCityPartner, { db });
+  assertEquals(r.status, 200);
+  assertEquals(r.db.emails().length, 0);
+});
+
+Deno.test("City Partner: validation", async () => {
+  const cases: [Row, RegExp][] = [
+    [{ linkedin_url: "" }, /LinkedIn/],
+    [{ linkedin_url: "https://evil.test/in/nia" }, /LinkedIn/],
+    [{ preferred_city: "" }, /city/],
+    [{ preferred_city: "denver" }, /from the list/],         // exists but not on the roadmap
+    [{ preferred_city: "atlantis" }, /from the list/],
+    [{ preferred_city: "../x" }, /from the list/],
+    [{ preferred_city: "other", other_city: "" }, /name of your city/],
+    [{ professional_role: "" }, /current role/],
+    [{ motivation: "" }, /why you want/],
+    [{ motivation: "x".repeat(2001) }, /under 2000/],
+    [{ weekly_availability: "full_time" }, /availability/],
+    [{ name: "" }, /full name/],
+    [{ email: "nope" }, /email/],
+  ];
+  for (const [patch, re] of cases) {
+    const r = await run(partner, { ...goodCityPartner, ...patch });
+    assertEquals(r.status, 400, JSON.stringify(patch));
+    assertMatch(String((r.body as Row).error), re);
+    assertEquals(r.db.inserts.length, 0);
+  }
+});
+
+Deno.test("City Partner emails never promise acceptance, pay or equity", () => {
+  const a = renderEmail("city_partner_application_received", { name: "Nia", city: "New York" }, "https://aipitch.test");
+  assertStringIncludes(a.text, "doesn't make you a City Partner");
+  for (const bad of [/accepted/i, /congratulations/i, /equity/i, /salary/i, /commission/i, /%/]) assertFalse(bad.test(a.text), String(bad));
+  const b = renderEmail("city_partner_application_admin", { name: "<b>Nia</b>", city: "New York", role: "Lead", availability: "5–10" }, "https://aipitch.test");
+  assertFalse(b.html.includes("<b>Nia</b>"));
+  assertStringIncludes(b.text, "/admin/partners.html");
+});
+
 Deno.test("Contact: saved, no email; message required", async () => {
   const r = await run(contact, { name: "Cal", email: "cal@x.dev", topic: "accessibility", message: "Is the venue step-free?" });
   assertEquals(r.status, 200);
@@ -314,9 +405,11 @@ Deno.test("Allowed values match the migration CHECKs and the HTML forms", async 
   const O = await import("../../supabase/functions/_shared/options.ts");
   const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000002_launch_forms.sql", import.meta.url));
   const core = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000001_core.sql", import.meta.url));
+  const m29 = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000029_expansion_roadmap_city_partners.sql", import.meta.url));
   const quoted = (list: readonly string[]) => list.map(v => `'${v}'`).join(",");
+  assertStringIncludes(m29, quoted([...O.PARTNER_INTERESTS, "city_partner"]), "city_partner partnership_interest CHECK");
   for (const [name, list] of Object.entries(O)) {
-    const src = name === "WAITLIST_CATEGORIES" ? core : sql;
+    const src = name === "WAITLIST_CATEGORIES" ? core : name === "WEEKLY_AVAILABILITY" ? m29 : sql;
     assertStringIncludes(src, quoted(list as readonly string[]), `${name} not identical in migration`);
   }
   const html = (f: string) => Deno.readTextFile(new URL(`../../public/${f}`, import.meta.url));
@@ -330,14 +423,17 @@ Deno.test("Allowed values match the migration CHECKs and the HTML forms", async 
     ["pitch.html", "stage", O.STAGES], ["pitch.html", "looking_for", O.LOOKING_FOR],
     ["investors.html", "category", O.INVESTOR_CATEGORIES], ["investors.html", "preferred_stages", O.STAGES],
     ["partners.html", "partnership_interest", O.PARTNER_INTERESTS], ["partners.html", "contributions", O.CONTRIBUTIONS],
-    ["contact.html", "topic", O.CONTACT_TOPICS], ["index.html", "category", O.WAITLIST_CATEGORIES],
+    ["contact.html", "topic", O.CONTACT_TOPICS],
+    ["partners.html", "weekly_availability", O.WEEKLY_AVAILABILITY], ["index.html", "category", O.WAITLIST_CATEGORIES],
   ];
   // Still accepted by the server and the database (older cached pages), deliberately no longer offered on the form:
   // venue partnerships are arranged privately.
   const NOT_ON_FORM: Record<string, string[]> = { partnership_interest: ["founding_venue"], contributions: ["venue"] };
+  // The City Partner form (partners.html#city-partner) sends its type as a hidden field.
+  const HIDDEN: Record<string, string[]> = { partnership_interest: ["city_partner"] };
   for (const [file, field, allowed] of cases) {
     const v = values(await html(file), field);
-    const expected = allowed.filter(x => !(NOT_ON_FORM[field] || []).includes(x));
+    const expected = [...allowed.filter(x => !(NOT_ON_FORM[field] || []).includes(x)), ...(HIDDEN[field] || [])];
     assertEquals([...v].sort(), [...expected].sort(), `${file} ${field}`);
   }
 });

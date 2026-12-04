@@ -32,7 +32,7 @@ const FAKE_SUPABASE = `
 const S = window.__fake;
 S.calls = [];
 const result = t => ({ data: S.rows[t] || [], error: null });
-function query(t){ const q = { select(){return q}, order(){return q}, eq(){return q}, limit(){return q},
+function query(t){ const q = { select(){return q}, order(){return q}, eq(){return q}, neq(){return q}, limit(){return q},
   then(ok, bad){ return Promise.resolve(result(t)).then(ok, bad); } }; return q; }
 export function createClient(){ return {
   auth: {

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../assets/css/main.css">
 <script type="module" src="../assets/js/layout.js"></script>
 <script type="module" src="../assets/js/admin-partners.js"></script>
+<script type="module" src="../assets/js/admin-city-partners.js"></script>
 </head>
 <body>
 <main id="main">
@@ -18,6 +19,8 @@
     <nav class="admin-nav" aria-label="Admin sections"><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="vip.html">VIP Club</a><a href="partners.html" aria-current="page">Partners</a><a href="media.html">Media</a><a href="check-in.html">Check-in</a></nav>
     <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
     <div id="app" hidden>
+      <p class="muted">On this page: <a href="#confirmed">confirmed partners</a> · <a href="#city-partners">City Partner applications</a> · <a href="#roadmap">expansion roadmap</a></p>
+      <h2 class="admin-h" id="confirmed">Confirmed partners</h2>
       <p class="muted">Partners appear on the public Partners page only when <strong>Confirmed</strong> is ticked. Add a partner once the agreement is confirmed; keep anything still in discussion unticked (or don't add it yet).</p>
       <div class="table-wrap" id="p-table"></div>
 
@@ -33,6 +36,63 @@
         <div class="field"><label for="pf-pos">Order <span class="hint">(lower numbers appear first)</span></label><input id="pf-pos" name="position" type="number" value="100" min="0" max="9999"></div>
         <label class="check"><input type="checkbox" name="confirmed"> Confirmed: show on the website</label>
         <div class="actions"><button class="btn btn--primary" type="submit">Save partner</button><button class="btn btn--ghost" type="button" id="pf-cancel" hidden>Cancel editing</button></div>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h" id="city-partners">City Partner applications</h2>
+      <p class="muted">Applications from partners.html. Approving an application records your decision only: it sends no email and gives no access. City manager access is granted separately by a super administrator, for one city. Use "Email applicant" to contact someone yourself.</p>
+      <p class="form-msg" id="cp-status" role="status" aria-live="polite" hidden></p>
+      <div class="table-wrap" id="cp-cities"></div>
+      <div class="admin-bar">
+        <div class="field"><label for="cp-q">Search</label><input id="cp-q" type="search" placeholder="Name or email"></div>
+        <div class="field"><label for="cp-f-city">City</label><select id="cp-f-city"><option value="">All cities</option></select></div>
+        <div class="field"><label for="cp-f-status">Status</label><select id="cp-f-status"><option value="">All statuses</option></select></div>
+        <div class="field"><label for="cp-f-from">Received from</label><input id="cp-f-from" type="date"></div>
+        <div class="field"><label for="cp-f-to">Received to</label><input id="cp-f-to" type="date"></div>
+      </div>
+      <p class="muted" id="cp-summary" aria-live="polite"></p>
+      <div class="table-wrap" id="cp-table"></div>
+      <section class="cp-detail" id="cp-detail" hidden aria-labelledby="cp-d-name" tabindex="-1">
+        <h3 id="cp-d-name"></h3>
+        <dl class="cp-fields" id="cp-d-fields"></dl>
+        <div class="actions">
+          <a class="btn btn--ghost btn--small" id="cp-d-mail" href="#">Email applicant</a>
+          <label class="sr-only" for="cp-d-status">Status</label><select id="cp-d-status" class="cp-status-select"></select>
+          <button class="btn btn--primary btn--small" type="button" id="cp-d-save">Update status</button>
+        </div>
+        <h4>Private notes <span class="hint">(admins only, never shown to the applicant)</span></h4>
+        <ul class="cp-notes" id="cp-d-notes"></ul>
+        <form id="cp-note-form" class="form form--wide" novalidate>
+          <div class="field"><label for="cp-note">Add a note</label><textarea id="cp-note" name="note" required maxlength="2000" rows="3"></textarea></div>
+          <button class="btn btn--ghost btn--small" type="submit">Save note</button>
+        </form>
+        <p class="form-msg" id="cp-d-msg" role="status" aria-live="polite" hidden></p>
+      </section>
+
+      <h2 class="admin-h" id="roadmap">2027 expansion roadmap</h2>
+      <p class="muted">Controls the roadmap on the homepage and the city list on the City Partner form. Every city here is a target: saving never opens events or ticket sales, and "Active" needs your explicit confirmation.</p>
+      <form class="form form--wide" id="rm-settings" novalidate>
+        <label class="check"><input type="checkbox" name="visible"> Show the roadmap section on the homepage</label>
+        <div class="field"><label for="rm-target">Target completion</label><input id="rm-target" name="target" maxlength="40" placeholder="December 2027"></div>
+        <div class="field"><label for="rm-notify">Email new City Partner applications to <span class="hint">(private; leave empty for no notification)</span></label><input id="rm-notify" name="notify" type="email" maxlength="254"></div>
+        <button class="btn btn--primary btn--small" type="submit">Save roadmap settings</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+      <div class="table-wrap" id="rm-table"></div>
+      <h3 class="admin-h" id="rc-title">Add a roadmap city</h3>
+      <form class="form form--wide" id="rm-city-form" novalidate>
+        <input type="hidden" name="id">
+        <div class="field"><label for="rc-name">City</label><input id="rc-name" name="name" required minlength="2" maxlength="80"></div>
+        <div class="field"><label for="rc-state">State <span class="hint">(optional)</span></label><input id="rc-state" name="state" maxlength="80"></div>
+        <div class="field"><label for="rc-q">Target quarter</label><select id="rc-q" name="quarter" required><option value="1">Q1 2027</option><option value="2">Q2 2027</option><option value="3">Q3 2027</option><option value="4">Q4 2027</option></select></div>
+        <div class="field"><label for="rc-status">Public status</label><select id="rc-status" name="status" required><option value="planned">Planned</option><option value="launching_soon">Launching soon</option><option value="founding">Founding city</option><option value="active">Active</option></select></div>
+        <label class="check" id="rc-confirm-wrap" hidden><input type="checkbox" name="confirm_active"> I confirm this city is operating (events run there). Showing "Active" does not open events or ticket sales.</label>
+        <div class="field"><label for="rc-lat">Latitude <span class="hint">(24 to 50)</span></label><input id="rc-lat" name="lat" type="number" step="0.0001" min="24" max="50" required></div>
+        <div class="field"><label for="rc-lon">Longitude <span class="hint">(-125 to -66)</span></label><input id="rc-lon" name="lon" type="number" step="0.0001" min="-125" max="-66" required></div>
+        <div class="field"><label for="rc-date">Confirmed launch date <span class="hint">(optional; shown publicly only when set)</span></label><input id="rc-date" name="launch_date" type="date"></div>
+        <div class="field"><label for="rc-pos">Order <span class="hint">(lower numbers appear first)</span></label><input id="rc-pos" name="position" type="number" value="100" min="0" max="9999"></div>
+        <label class="check"><input type="checkbox" name="show" checked> Show on the roadmap</label>
+        <div class="actions"><button class="btn btn--primary" type="submit">Save city</button><button class="btn btn--ghost" type="button" id="rc-cancel" hidden>Cancel editing</button></div>
         <p class="form-msg" role="status" aria-live="polite" hidden></p>
       </form>
     </div>

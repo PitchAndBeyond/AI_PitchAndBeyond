@@ -25,7 +25,7 @@ const BASE = `http://localhost:${server.address().port}/`;
 const FAKE = `
 const S = window.__fake; S.calls = { push: c => window.__record(JSON.parse(JSON.stringify(c))) };
 const next = (m, k) => { const v = m[k]; return Array.isArray(v) && v[0] === "__seq" ? (v.length > 2 ? v.splice(1, 1)[0] : v[1]) : v; };
-function query(t){ const q = { select(){return q}, order(){return q}, eq(){return q}, limit(){return q},
+function query(t){ const q = { select(){return q}, order(){return q}, eq(){return q}, neq(){return q}, limit(){return q},
   maybeSingle(){ return Promise.resolve({ data: (S.tables[t] || [])[0] ?? null, error: null }); },
   then(ok, bad){ return Promise.resolve({ data: S.tables[t] || [], error: null }).then(ok, bad); } }; return q; }
 window.supabase = { createClient(){ return {

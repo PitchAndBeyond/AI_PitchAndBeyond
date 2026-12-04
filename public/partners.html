@@ -18,6 +18,7 @@
 <script type="module" src="assets/js/layout.js"></script>
 <script type="module" src="assets/js/form-page.js"></script>
 <script type="module" src="assets/js/partners.js"></script>
+<script type="module" src="assets/js/city-partner.js"></script>
 </head>
 <body>
 <main id="main">
@@ -40,6 +41,7 @@
       <div class="card"><h3>Strategic partner</h3><p>A longer-term collaboration built around shared goals.</p></div>
     </div>
     <p class="muted">Contributions can be cash, equipment, refreshments or marketing support.</p>
+    <p>Want to bring AI Pitch &amp; Beyond to your city? <a href="#city-partner">Become a City Partner</a>.</p>
   </div></section>
 
   <section class="section"><div class="wrap split">
@@ -69,6 +71,51 @@
         <div class="field"><label for="pt-msg">Message <span class="hint">(optional)</span></label><textarea id="pt-msg" name="message" maxlength="3000"></textarea></div>
         <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <button class="btn btn--primary" type="submit">Send inquiry</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+    </div>
+  </div></section>
+
+  <section class="section city-partner" id="city-partner" aria-labelledby="cp-h"><div class="wrap split">
+    <div>
+      <h2 id="cp-h">Become a City Partner</h2>
+      <p class="lede">We're looking for people who want to build AI Pitch &amp; Beyond in their own city, as part of our <a href="index.html#roadmap">proposed 2027 expansion roadmap</a>.</p>
+      <h3>What a City Partner does</h3>
+      <ul class="ruled ruled--compact">
+        <li><strong>Local events</strong><span>Organizes and hosts AI Pitch Nights and Beyond Connections in their city.</span></li>
+        <li><strong>Venues and sponsors</strong><span>Builds relationships with local venues and sponsors.</span></li>
+        <li><strong>Founders and investors</strong><span>Reaches out to local startups, founders and investors.</span></li>
+        <li><strong>Community</strong><span>Grows the local community between events.</span></li>
+        <li><strong>Marketing</strong><span>Coordinates local marketing with our team.</span></li>
+        <li><strong>Event content</strong><span>Records pitches and interviews at each event.</span></li>
+        <li><strong>Reporting</strong><span>Shares regular operational updates with headquarters.</span></li>
+      </ul>
+      <h3>What headquarters provides</h3>
+      <p class="muted">Our headquarters team looks after the brand, the platform and ticketing, national marketing strategy, advertising optimization and media editing.</p>
+      <p class="form-note">Applying doesn't create a role, employment or any financial arrangement. Every application is reviewed personally, and any partnership terms are agreed in writing before a city launches.</p>
+    </div>
+    <div>
+      <h2 class="h3">Apply to lead your city</h2>
+      <form class="form form--wide" id="city-partner-form" data-fn="submit-partner-inquiry" novalidate
+        data-success="Thanks. Your application is in and we've emailed you a confirmation. Our team reviews every application and will be in touch by email.">
+        <input type="hidden" name="partnership_interest" value="city_partner">
+        <p class="form-note">Fields marked <span class="req" aria-hidden="true">*</span> are required.</p>
+        <div class="field"><label for="cp-name">Full name <span class="req" aria-hidden="true">*</span></label><input id="cp-name" name="name" autocomplete="name" required maxlength="120"></div>
+        <div class="field"><label for="cp-email">Email <span class="req" aria-hidden="true">*</span></label><input id="cp-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+        <div class="field"><label for="cp-li">LinkedIn profile <span class="req" aria-hidden="true">*</span></label><input id="cp-li" name="linkedin_url" type="url" required maxlength="500" placeholder="https://www.linkedin.com/in/…" pattern="https://([a-z]+\.)?linkedin\.com/.+"></div>
+        <div class="field"><label for="cp-city">City you'd like to lead <span class="req" aria-hidden="true">*</span></label><select id="cp-city" name="preferred_city" required><option value="">Choose a city</option><option value="boston">Boston</option><option value="new-york">New York</option><option value="washington-dc">Washington DC</option><option value="chicago">Chicago</option><option value="miami">Miami</option><option value="austin">Austin</option><option value="dallas">Dallas</option><option value="seattle">Seattle</option><option value="los-angeles">Los Angeles</option><option value="san-francisco">San Francisco</option><option value="other">Other city</option></select></div>
+        <div class="field" id="cp-other-wrap" hidden><label for="cp-other">Your city <span class="req" aria-hidden="true">*</span></label><input id="cp-other" name="other_city" maxlength="120" autocomplete="address-level2" disabled required></div>
+        <div class="field"><label for="cp-role">Current role <span class="req" aria-hidden="true">*</span></label><input id="cp-role" name="professional_role" required maxlength="160" placeholder="For example: Founder, community manager"></div>
+        <div class="field"><label for="cp-avail">Weekly availability <span class="req" aria-hidden="true">*</span></label><select id="cp-avail" name="weekly_availability" required><option value="">Choose one</option><option value="under_5">Under 5 hours a week</option><option value="5_10">5–10 hours a week</option><option value="10_20">10–20 hours a week</option><option value="20_plus">20+ hours a week</option></select></div>
+        <div class="field"><label for="cp-why">Why do you want to lead AI Pitch &amp; Beyond in your city? <span class="req" aria-hidden="true">*</span></label><textarea id="cp-why" name="motivation" required maxlength="2000" rows="4"></textarea></div>
+        <div class="field"><label for="cp-exp">Relevant professional experience <span class="hint">(optional)</span></label><textarea id="cp-exp" name="experience" maxlength="2000" rows="3"></textarea></div>
+        <div class="field"><label for="cp-ev">Event organizing experience <span class="hint">(optional)</span></label><textarea id="cp-ev" name="events_experience" maxlength="2000" rows="3"></textarea></div>
+        <div class="field"><label for="cp-com">Startup community or networking experience <span class="hint">(optional)</span></label><textarea id="cp-com" name="community_experience" maxlength="2000" rows="3"></textarea></div>
+        <div class="field"><label for="cp-mkt">Marketing or social media experience <span class="hint">(optional)</span></label><textarea id="cp-mkt" name="marketing_experience" maxlength="2000" rows="3"></textarea></div>
+        <div class="field"><label for="cp-msg">Anything else we should know? <span class="hint">(optional)</span></label><textarea id="cp-msg" name="message" maxlength="3000" rows="3"></textarea></div>
+        <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <p class="form-note">We use your details only to review your application and contact you about it. See our <a href="privacy.html">privacy policy</a>.</p>
+        <button class="btn btn--primary" type="submit">Submit application</button>
         <p class="form-msg" role="status" aria-live="polite" hidden></p>
       </form>
     </div>

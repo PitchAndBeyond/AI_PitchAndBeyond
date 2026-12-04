@@ -54,6 +54,29 @@ const TEMPLATES: Record<string, (p: P) => Body> = {
       "Someone from our team will reply by email to talk through what you have in mind.",
     ],
   }),
+  // City Partner recruitment: confirms receipt only. Never implies acceptance, a role, pay or equity.
+  city_partner_application_received: p => ({
+    subject: "We received your City Partner application",
+    heading: `Thanks, ${s(p.name, 80)}. Your application is in.`,
+    paragraphs: [
+      `We received your application to help bring AI Pitch & Beyond to ${s(p.city, 120)}.`,
+      "Our team reviews every application personally. If it's a fit for where we are expanding, we'll email you to set up a conversation.",
+      "Submitting an application doesn't make you a City Partner, and city launches depend on local partnerships and operational readiness.",
+    ],
+    cta: { label: "See the 2027 roadmap", path: "/#roadmap" },
+  }),
+  city_partner_application_admin: p => ({
+    subject: `New City Partner application: ${s(p.city, 80)}`,
+    heading: "A new City Partner application arrived.",
+    paragraphs: [
+      `Name: ${s(p.name, 120)}`,
+      `City: ${s(p.city, 120)}`,
+      `Current role: ${s(p.role, 160)}`,
+      `Weekly availability: ${s(p.availability, 60)}`,
+      "Review the full application, add notes and set its status in Admin → Partners. Contact details stay in the dashboard.",
+    ],
+    cta: { label: "Open Admin → Partners", path: "/admin/partners.html#city-partners" },
+  }),
 };
 
 // ---------- Payments & check-in stage ----------
