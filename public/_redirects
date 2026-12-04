@@ -1,0 +1,3 @@
+# Cloudflare Pages redirects. The About page was merged into the homepage (#about).
+/about       /#about  301
+/about.html  /#about  301
