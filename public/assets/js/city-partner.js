@@ -10,6 +10,8 @@ if (form) {
   const sync = () => { const on = select.value === "other"; wrap.hidden = !on; other.disabled = !on; };
   select.addEventListener("change", sync);
   form.addEventListener("reset", () => setTimeout(sync));
+  // ?city=<slug> (from the homepage roadmap) preselects that city; anything not on the roadmap is ignored.
+  const wanted = new URLSearchParams(location.search).get("city");
   const { cities } = await loadRoadmap();
   if (cities.length) {
     const keep = select.value;
@@ -17,5 +19,6 @@ if (form) {
       `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join("")}<option value="other">Other city</option>`;
     if ([...select.options].some(o => o.value === keep)) select.value = keep;
   }
+  if (wanted && wanted !== "other" && !select.value && [...select.options].some(o => o.value === wanted)) select.value = wanted;
   sync();
 }

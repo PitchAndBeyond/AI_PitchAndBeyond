@@ -468,16 +468,28 @@ Choosing *Always the fallback video* in Admin → Media shows just that one vide
   cartographic boundaries (public domain). No map library, tiles or API key. Markers are placed from each city's
   latitude and longitude with the same Albers projection, so new cities land in the right place.
   `scripts/map/gen-us-map.mjs` regenerates the outline (development only).
+- **Timeline (migration 30):** Q1 Foundation: Boston, New York City (2 cities) · Q2 Regional Expansion: Washington DC,
+  Chicago (4) · Q3 National Growth: Miami, Austin, Dallas (7) · Q4 Coast to Coast: Seattle, Los Angeles, San Francisco
+  (10). The page shows target quarters and cumulative progress, never months or event dates (a confirmed launch date
+  appears only once an admin sets one).
+- **Markers:** *Planned* = muted gray, *Launching soon* = pulsing gold, *Active* = solid gold, Boston (*Founding city*)
+  = solid gold with a halo. Gold connections flow slowly from Boston (static with reduced motion). Visitors can pick a
+  quarter (All, Q1–Q4) to highlight its cities. Hovering or focusing a city previews it; clicking, tapping or pressing
+  Enter opens its next step:
+  - *Founding* or *Active* city with published upcoming events → "See upcoming events" (`events.html?city=<slug>`,
+    which shows that city's events, where registration or the waitlist lives);
+  - *Planned* or *Launching soon* → "Become a City Partner" (`partners.html?city=<slug>#city-partner`, city preselected).
 - **Managing the roadmap: Admin → Partners → 2027 expansion roadmap** (admin + MFA, every change audited):
   show or hide the whole section, the target completion text, and per city: name, quarter, public status
   (*Founding city*, *Planned*, *Launching soon*, *Active*), order, confirmed launch date (shown only when set),
-  coordinates and whether it is shown. *Active* needs an extra confirmation tick. Saving a city **never** creates
+  coordinates and whether it is shown; ↑/↓ reorder, "Remove from roadmap" hides a city (its applications stay in the
+  list, marked "not on the roadmap") and "Show on roadmap" brings it back. *Active* needs an extra confirmation tick. Saving a city **never** creates
   events, publishes anything or opens ticket sales, and doesn't change which cities operate (`cities.is_active`).
 - **Applications.** The form at `partners.html#city-partner` goes to the existing `submit-partner-inquiry` Edge Function
   (same CORS allow-list, honeypot, rate limit of 5 an hour per visitor, optional Turnstile) and is saved in
   `partner_inquiries` with `partnership_interest = 'city_partner'`. The city is checked against the roadmap on the
   server. One open application per email and city; reapplying after a decision is allowed.
-- **Reviewing: Admin → Partners → City Partner applications.** Counts per city (with "No partner selected" for target
+- **Reviewing: Admin → Partners → City Partner applications.** Counts per city (click a city to list its applications) (with "No partner selected" for target
   cities without an approved applicant), search by name or email, filters by city, status and date, full details,
   private notes (admins only; city managers can't read applications or notes) and statuses *New, Under review,
   Interview, Approved, Declined* (audited). Changing a status **sends no email and grants no access**: use

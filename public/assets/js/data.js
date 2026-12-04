@@ -3,7 +3,10 @@ import { getClient, isConfigured } from "./supabase.js";
 import { FALLBACK_EVENTS, SITE } from "../../config/site.config.js";
 import { isRealEmail } from "./util.js";
 
-export async function listEvents(){
+// One read per page load: the homepage event card and the roadmap share it.
+let eventsOnce = null;
+export function listEvents(){ return eventsOnce ||= loadEvents(); }
+async function loadEvents(){
   if (!isConfigured()) return FALLBACK_EVENTS;
   const c = await getClient();
   const { data, error } = await c.from("public_events").select("*").order("planned_month").order("starts_at",{nullsFirst:false});

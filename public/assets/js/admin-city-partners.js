@@ -33,20 +33,22 @@ async function loadApps(){
   if (error) { note($("cp-status"), "error", `Couldn't load applications: ${error.message}`); return; }
   apps = data;
   const sel = $("cp-f-city"), keep = sel.value;
-  sel.innerHTML = `<option value="">All cities</option>${cities.filter(x => x.show_on_roadmap).map(x =>
+  sel.innerHTML = `<option value="">All cities</option>${cities.filter(x => x.show_on_roadmap || apps.some(a => a.preferred_city_id === x.id)).map(x =>
     `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}<option value="other">Other cities</option>`;
   sel.value = keep;
   renderCityCounts(); renderApps();
 }
 
 function renderCityCounts(){
-  const rows = cities.filter(x => x.show_on_roadmap).map(x => ({ name: x.name, founding: x.public_status === "founding",
+  // Roadmap cities, plus any removed city that still has applications (they are never lost from view).
+  const rows = cities.filter(x => x.show_on_roadmap || apps.some(a => a.preferred_city_id === x.id)).map(x => ({ id: x.id,
+    name: x.show_on_roadmap ? x.name : `${x.name} (not on the roadmap)`, founding: x.public_status === "founding",
     list: apps.filter(a => a.preferred_city_id === x.id) }));
-  rows.push({ name: "Other cities", other: true, list: apps.filter(a => !a.preferred_city_id) });
+  rows.push({ id: "other", name: "Other cities", other: true, list: apps.filter(a => !a.preferred_city_id) });
   $("cp-cities").innerHTML = `<table class="data"><caption class="sr-only">Applications by city</caption>
     <thead><tr><th scope="col">City</th><th scope="col">Applications</th><th scope="col">Open</th><th scope="col">Approved</th><th scope="col">City Partner</th></tr></thead>
     <tbody>${rows.map(r => { const approved = r.list.filter(a => a.status === "approved").length;
-      return `<tr><td>${esc(r.name)}</td><td>${r.list.length}</td><td>${r.list.filter(a => OPEN.includes(a.status)).length}</td><td>${approved}</td>
+      return `<tr><td>${r.list.length ? `<button class="link-btn" type="button" data-city-apps="${esc(r.id)}">${esc(r.name)}<span class="sr-only">: show applications</span></button>` : esc(r.name)}</td><td>${r.list.length}</td><td>${r.list.filter(a => OPEN.includes(a.status)).length}</td><td>${approved}</td>
       <td>${r.other ? "—" : r.founding ? "Headquarters" : approved ? "Selected" : `<span class="cp-flag">No partner selected</span>`}</td></tr>`; }).join("")}</tbody></table>`;
 }
 
@@ -70,6 +72,14 @@ function renderApps(){
       <td><button class="btn btn--ghost btn--small" type="button" data-open="${esc(a.id)}">Open<span class="sr-only"> ${esc(a.name)}</span></button></td></tr>`).join("")}</tbody></table>`
     : `<p class="admin-empty">${apps.length ? "No applications match these filters." : "No City Partner applications yet."}</p>`;
 }
+
+// "View by location": a city in the counts table filters the list to it.
+$("cp-cities").addEventListener("click", e => {
+  const id = e.target.closest("[data-city-apps]")?.dataset.cityApps;
+  if (!id) return;
+  $("cp-f-city").value = id; $("cp-f-status").value = ""; $("cp-q").value = ""; $("cp-f-from").value = ""; $("cp-f-to").value = "";
+  renderApps(); $("cp-f-city").focus();
+});
 
 $("cp-table").addEventListener("click", e => {
   const id = e.target.closest("[data-open]")?.dataset.open;
@@ -132,10 +142,13 @@ async function loadCities(){
   const rm = data.filter(x => x.roadmap_quarter);
   $("rm-table").innerHTML = rm.length ? `<table class="data"><caption class="sr-only">Roadmap cities</caption>
     <thead><tr><th scope="col">Order</th><th scope="col">City</th><th scope="col">Quarter</th><th scope="col">Public status</th><th scope="col">Launch date</th><th scope="col">On the roadmap</th><th scope="col">Operating city</th><th scope="col">Actions</th></tr></thead>
-    <tbody>${rm.map(x => `<tr><td>${esc(x.roadmap_position)}</td><td>${esc(x.name)}</td><td>Q${esc(x.roadmap_quarter)} · ${esc(QUARTERS[x.roadmap_quarter] || "")}</td>
+    <tbody>${rm.map((x, i) => `<tr><td>${esc(x.roadmap_position)}</td><td>${esc(x.name)}</td><td>Q${esc(x.roadmap_quarter)} · ${esc(QUARTERS[x.roadmap_quarter] || "")}</td>
       <td>${esc(STATUS_LABEL[x.public_status] || "")}</td><td>${esc(x.launch_date || "—")}</td><td>${x.show_on_roadmap ? "Shown" : "Hidden"}</td>
       <td>${x.is_active ? "Yes" : "No"}</td>
-      <td><button class="btn btn--ghost btn--small" type="button" data-city="${esc(x.id)}">Edit<span class="sr-only"> ${esc(x.name)}</span></button></td></tr>`).join("")}</tbody></table>`
+      <td class="rm-actions"><button class="btn btn--ghost btn--small" type="button" data-city="${esc(x.id)}">Edit<span class="sr-only"> ${esc(x.name)}</span></button>
+        <button class="btn btn--ghost btn--small" type="button" data-move="-1" data-id="${esc(x.id)}"${i === 0 ? " disabled" : ""} aria-label="Move ${esc(x.name)} up">↑</button>
+        <button class="btn btn--ghost btn--small" type="button" data-move="1" data-id="${esc(x.id)}"${i === rm.length - 1 ? " disabled" : ""} aria-label="Move ${esc(x.name)} down">↓</button>
+        <button class="btn btn--ghost btn--small" type="button" data-toggle="${esc(x.id)}">${x.show_on_roadmap ? "Remove from roadmap" : "Show on roadmap"}<span class="sr-only"> ${esc(x.name)}</span></button></td></tr>`).join("")}</tbody></table>`
     : `<p class="admin-empty">No roadmap cities yet.</p>`;
 }
 
@@ -177,9 +190,40 @@ function editCity(x){
   syncConfirm();
   if (x) cf.name.focus();
 }
-$("rm-table").addEventListener("click", e => {
-  const id = e.target.closest("[data-city]")?.dataset.city;
-  if (id) editCity(cities.find(x => x.id === id));
+// Saves one roadmap city with changes, keeping every other field as stored (never confirms Active by itself).
+const saveCity = (x, patch) => c.rpc("admin_save_roadmap_city", { p_id: x.id, p_name: x.name, p_state: x.state || "",
+  p_latitude: Number(x.latitude), p_longitude: Number(x.longitude), p_quarter: x.roadmap_quarter, p_status: x.public_status,
+  p_position: x.roadmap_position, p_launch_date: x.launch_date, p_show: x.show_on_roadmap, p_confirm_active: false, ...patch });
+const rmMsg = text => note($("rm-city-form").querySelector(".form-msg"), text.startsWith("Couldn't") ? "error" : "ok", text);
+
+$("rm-table").addEventListener("click", async e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.city) return editCity(cities.find(x => x.id === t.dataset.city));
+  const rm = cities.filter(x => x.roadmap_quarter);
+  if (t.dataset.toggle) {
+    const x = rm.find(y => y.id === t.dataset.toggle);
+    if (x.show_on_roadmap && !confirm(`Remove ${x.name} from the public roadmap? You can show it again later; applications are kept.`)) return;
+    t.disabled = true;
+    const { error } = await saveCity(x, { p_show: !x.show_on_roadmap });
+    if (error) { t.disabled = false; return rmMsg(`Couldn't update ${x.name}: ${error.message}`); }
+    await loadCities(); await loadApps();
+    return rmMsg(`${x.name} ${x.show_on_roadmap ? "removed from" : "added back to"} the roadmap.`);
+  }
+  if (t.dataset.move) {
+    // Renumber the whole list 10, 20, 30… in the new order; only changed positions are saved.
+    const i = rm.findIndex(y => y.id === t.dataset.id), j = i + Number(t.dataset.move);
+    if (j < 0 || j >= rm.length) return;
+    const order = rm.slice(); [order[i], order[j]] = [order[j], order[i]];
+    t.disabled = true;
+    for (const [k, x] of order.entries()) {
+      if (x.roadmap_position === (k + 1) * 10) continue;
+      const { error } = await saveCity(x, { p_position: (k + 1) * 10 });
+      if (error) { await loadCities(); return rmMsg(`Couldn't reorder: ${error.message}`); }
+    }
+    await loadCities();
+    $("rm-table").querySelector(`[data-move="${t.dataset.move}"][data-id="${t.dataset.id}"]:not([disabled])`)?.focus();
+    rmMsg("Order saved.");
+  }
 });
 $("rc-cancel").addEventListener("click", () => editCity(null));
 
