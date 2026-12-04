@@ -279,6 +279,13 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | City Partner form on partners.html → existing `submit-partner-inquiry` function; server-side city check, duplicate open applications refused, applicant email + optional team email (`partner_notify_email`) | Completed, tested (functions + DB + browser) — **emails require Resend in production** |
 | Admin → Partners: applications with counts per city, filters, search, details, private notes, statuses (*New … Declined*); approval grants no role (`city_manager` needs a city); applications and notes admin-only | Completed, tested (DB + browser) |
 
+### Roadmap revision: new timeline, quarter selector, city links ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| Revised timeline (migration 30, admin edits kept): Q1 Boston + New York City, Q2 Washington DC + Chicago, Q3 Miami + Austin + Dallas, Q4 Seattle + Los Angeles + San Francisco; cumulative 2/4/7/10 shown on the quarter cards | Completed, tested (DB + browser) |
+| Markers by status (Planned gray, Launching soon pulsing gold, Active solid gold, Boston halo), flowing gold connections, quarter selector, open-on-click tooltips with "See upcoming events" (`events.html?city=`) or "Become a City Partner" (`partners.html?city=` preselects the city) | Completed, tested (browser, desktop + phone + keyboard + reduced motion) |
+| Admin → Partners: ↑/↓ reorder, remove from / show on the roadmap, applications by location | Completed, tested (browser; the database functions are the ones from migration 29) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -288,9 +295,9 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (24 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (25 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (62 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (93, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 roadmap map, City Partner form and admin (147) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (93, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 roadmap map, quarter selector, city links, City Partner form and admin (190) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 

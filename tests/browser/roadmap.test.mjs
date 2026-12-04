@@ -92,7 +92,7 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
   if (w === 1280) {
     const text = await sec.innerText();
     for (const t of ["Our 2027 vision", "Born in Boston. Built for America.", "Connecting America's innovation hubs. One city at a time.",
-      "Target completion: December 2027", "Proposed expansion roadmap. City launches are subject to local partnerships and operational readiness.",
+      "Target completion: December 2027", "Proposed expansion roadmap. Targets are subject to local partnerships and operational readiness.",
       "Your city. Your community.", "Help shape the next chapter of AI Pitch & Beyond.", "Foundation", "Regional Expansion", "National Growth", "Coast to Coast"])
       ok(text.includes(t), name, `missing "${t}"`);
     const goals = await page.locator(".roadmap__goals div").allInnerTexts();
@@ -102,15 +102,22 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     ok(pos.length === 10, name, `${pos.length} markers`);
     pos.forEach((p, i) => ok(Math.hypot(p[0] - EXPECTED[ORDER[i]][0], p[1] - EXPECTED[ORDER[i]][1]) < 0.5, name, `${ORDER[i]} at ${p}`));
     ok(await page.locator(".rm-pin--founding").count() === 1 && /Boston/.test(await page.getAttribute(".rm-pin--founding", "aria-label")), name, "Boston not the founding hub");
-    ok(await page.locator(".rm-pin--founding .rm-pulse").count() === 1 && await page.locator(".rm-pulse").count() === 1, name, "pulse only on Boston");
+    ok(await page.locator(".rm-pin--founding .rm-halo").count() === 1 && await page.locator(".rm-halo").count() === 1, name, "Boston not highlighted");
+    ok(await page.locator(".rm-pulse").count() === 0, name, "pulse without a Launching soon city");
     ok(await page.locator(".rm-pin--active, .rm-pin--launching_soon").count() === 0, name, "unconfirmed city shown as operating");
-    ok(await page.locator(".rm-line").count() === 9, name, "lines from Boston");
+    // status colours: planned = muted gray, founding = solid gold
+    ok(await page.locator(".rm-pin--planned .rm-pin__dot").first().evaluate(d => getComputedStyle(d).fill) === "rgb(44, 44, 44)", name, "planned not gray");
+    ok(await page.locator(".rm-pin--founding .rm-pin__dot").evaluate(d => getComputedStyle(d).fill) === "rgb(212, 175, 55)", name, "founding not gold");
+    ok(await page.locator(".rm-line").count() === 9 && await page.locator(".rm-flow").count() === 9, name, "connections from Boston");
     // quarter cards
     const cards = await page.locator(".rm-q").allInnerTexts();
     ok(cards.length === 4, name, "4 quarter cards");
     const has = (i, list) => list.every(c => cards[i].includes(c));
-    ok(has(0, ["Q1 2027", "Boston", "Founding city"]) && has(1, ["Q2 2027", "New York", "Washington DC"]) && has(2, ["Q3 2027", "Chicago", "Miami", "Austin"])
-      && has(3, ["Q4 2027", "Dallas", "Seattle", "Los Angeles", "San Francisco"]), name, "cities per quarter");
+    ok(has(0, ["Q1 2027", "Boston", "Founding city", "New York City", "2 of 10 cities"]) && has(1, ["Q2 2027", "Washington DC", "Chicago", "4 of 10 cities"])
+      && has(2, ["Q3 2027", "Miami", "Austin", "Dallas", "7 of 10 cities"]) && has(3, ["Q4 2027", "Seattle", "Los Angeles", "San Francisco", "10 of 10 cities"]),
+      name, `cities per quarter ${cards.join(" | ")}`);
+    ok(JSON.stringify(await page.$$eval(".rm-bar__fill", r => r.map(x => x.getAttribute("width")))) === '["20","40","70","100"]', name, "progress bars");
+    ok(!/January|February|March|April|May|June|July|August|September|October|November/.test(await sec.innerText()), name, "a month is promised");
     const tops = await page.locator(".rm-q").evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)));
     ok(new Set(tops).size === 1, name, "quarter cards not in one row on desktop");
     // CTA: secondary (outlined) button to the City Partner form; event CTAs stay primary
@@ -126,11 +133,34 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     // mouse: tooltip with name, quarter and status
     await page.locator(".rm-pin__hit").nth(3).hover();
     const tip = page.locator("#rm-tip");
-    ok(await tip.isVisible() && /Chicago/.test(await tip.innerText()) && /Q3 2027/.test(await tip.innerText()) && /Planned/.test(await tip.innerText()), name, "hover tooltip");
-    await page.mouse.move(5, 5);
+    ok(await tip.isVisible() && /Chicago/.test(await tip.innerText()) && /Q2 2027/.test(await tip.innerText()) && /Planned/.test(await tip.innerText()), name, "hover tooltip");
+    ok(await tip.locator("a").count() === 0 && await tip.evaluate(t => getComputedStyle(t).pointerEvents) === "none", name, "hover preview blocks nearby markers");
+    await page.mouse.move(5, 5); await page.waitForTimeout(200);
     ok(await tip.isHidden(), name, "tooltip stays after hover");
+    // click a planned city: its City Partner link, with the city preselected
+    await page.locator(".rm-pin__hit").nth(3).click();
+    const plink = tip.locator("a");
+    ok(await plink.innerText() === "Become a City Partner" && await plink.getAttribute("href") === "partners.html?city=chicago#city-partner", name, "planned city CTA");
+    ok(!/rm-tip__link--events/.test(await plink.getAttribute("class")), name, "partner CTA styled as primary");
+    await page.mouse.move(5, 5); await page.waitForTimeout(200);
+    ok(await tip.isVisible(), name, "opened tooltip closed by moving the mouse");
+    await page.locator(".roadmap__note").click();
+    ok(await tip.isHidden(), name, "click outside");
+    // quarter selector
+    const qb = page.locator(".rm-filter button");
+    ok(JSON.stringify(await qb.allInnerTexts()) === '["All","Q1","Q2","Q3","Q4"]', name, "quarter buttons");
+    await qb.nth(2).click();
+    const dimmed = await page.$$eval(".rm-pin", ps => ps.map(p => p.classList.contains("is-dim")));
+    ok(JSON.stringify(dimmed) === JSON.stringify(ORDER.map(k => !["washington-dc", "chicago"].includes(k))), name, `Q2 highlight ${dimmed}`);
+    ok(await page.locator(".rm-q.is-selected").count() === 1 && /Q2 2027/.test(await page.locator(".rm-q.is-selected").innerText()), name, "Q2 card");
+    ok(/Q2 2027, Regional Expansion: Washington DC, Chicago\. 4 of 10 cities/.test(await page.locator("#rm-focus").textContent()), name, "Q2 announced");
+    ok(await qb.nth(2).getAttribute("aria-pressed") === "true" && await qb.nth(0).getAttribute("aria-pressed") === "false", name, "pressed state");
+    await qb.nth(2).click();
+    ok(await page.locator(".rm-pin.is-dim, .rm-q.is-dim").count() === 0 && await qb.nth(0).getAttribute("aria-pressed") === "true", name, "second click clears");
+    await qb.nth(4).click(); await qb.nth(0).click();
+    ok(await page.locator(".rm-pin.is-dim").count() === 0, name, "All clears");
     // keyboard: Tab reaches markers in order; focus shows the tooltip; Escape hides it
-    await page.locator(".roadmap__goals").click();
+    await qb.last().focus();
     await page.keyboard.press("Tab");
     const focused = await page.evaluate(() => document.activeElement.getAttribute("aria-label"));
     ok(/^Boston: Q1 2027, Founding city$/.test(focused || ""), name, `first focus ${focused}`);
@@ -138,12 +168,18 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     ok(await page.evaluate(() => document.activeElement.getAttribute("aria-describedby")) === "rm-tip", name, "tooltip not described");
     await page.keyboard.press("Escape");
     ok(await tip.isHidden(), name, "Escape");
-    await page.keyboard.press("Tab");
-    ok(/New York/.test(await page.evaluate(() => document.activeElement.getAttribute("aria-label"))), name, "next marker by Tab");
-    // reveal ran once, lines drawn
+    // Enter opens Boston: its published events (registration / waitlist) are one Tab-free step away
+    await page.keyboard.press("Enter");
+    const act = await page.evaluate(() => [document.activeElement.textContent, document.activeElement.getAttribute("href")]);
+    ok(JSON.stringify(act) === '["See upcoming events","events.html?city=boston#calendar-section"]', name, `Boston action ${act}`);
+    await page.keyboard.press("Escape");
+    ok(/^Boston/.test(await page.evaluate(() => document.activeElement.getAttribute("aria-label"))) && await tip.isHidden(), name, "Escape returns to the marker");
+    await page.keyboard.press("Enter"); await page.keyboard.press("Tab");
+    ok(/^New York City: Q1 2027, Planned$/.test(await page.evaluate(() => document.activeElement.getAttribute("aria-label"))), name, "Tab from the link to the next marker");
+    // reveal ran once; connections flow
     ok(await sec.evaluate(s => s.classList.contains("is-in")), name, "reveal");
-    await page.waitForTimeout(1800);
-    ok(await page.locator(".rm-line").first().evaluate(l => getComputedStyle(l).strokeDashoffset) === "0px", name, "lines not drawn");
+    await page.waitForTimeout(1500);
+    ok(await page.locator(".rm-flow").first().evaluate(l => getComputedStyle(l).animationName) === "rm-flow", name, "connections not animated");
     await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/home-desktop.png` : "/dev/null" }).catch(() => {});
   }
   if (w <= 390) {
@@ -153,7 +189,7 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     ok(box.width >= 6, name, `marker too small (${box.width})`);
     await page.locator(".rm-pin__hit").nth(1).click();
     const tip = page.locator("#rm-tip");
-    ok(await tip.isVisible() && /New York/.test(await tip.innerText()), name, "tap tooltip");
+    ok(await tip.isVisible() && /New York City/.test(await tip.innerText()) && await tip.locator('a[href="partners.html?city=new-york#city-partner"]').count() === 1, name, "tap tooltip + CTA");
     const tb = await tip.boundingBox(), vw = w;
     ok(tb.x >= 0 && tb.x + tb.width <= vw + 1, name, `tooltip off screen ${JSON.stringify(tb)}`);
     ok(tb.y > (await page.locator(".roadmap__goals").boundingBox()).y + 40, name, "tooltip covers the goals");
@@ -169,18 +205,18 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
 {
   const { page, ctx } = await open("index.html", { preview: true, reducedMotion: "reduce" });
   await page.locator("#roadmap").scrollIntoViewIfNeeded();
-  ok(await page.locator(".rm-pulse").evaluate(p => getComputedStyle(p).animationName) === "none", "reduced-motion", "pulse animates");
-  ok(await page.locator(".rm-line").first().evaluate(l => getComputedStyle(l).strokeDashoffset) === "0px", "reduced-motion", "lines hidden");
+  ok(await page.locator(".rm-flow").first().evaluate(p => getComputedStyle(p).animationName) === "none", "reduced-motion", "connections animate");
+  ok(await page.locator(".rm-line").first().evaluate(l => getComputedStyle(l).strokeOpacity) === "0.3", "reduced-motion", "lines hidden");
   ok(await page.locator(".rm-pin").nth(5).evaluate(p => getComputedStyle(p).opacity) === "1", "reduced-motion", "markers hidden");
   await ctx.close();
 }
 
 // ---------- database data: admin statuses, launch dates, order; hidden when switched off; fallback on error ----------
 const CITY = (o) => ({ slug: "x", name: "X", roadmap_quarter: 2, public_status: "planned", launch_date: null, latitude: 40.7128, longitude: -74.006, show_on_roadmap: true, ...o });
-const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_quarter: 1, public_status: "founding", latitude: 42.3601, longitude: -71.0589, is_active: true }),
-  CITY({ id: "c-nyc", slug: "new-york", name: "New York", public_status: "launching_soon", launch_date: "2027-04-15" }),
-  CITY({ id: "c-den", slug: "denver", name: "Denver<script>", roadmap_quarter: 3, latitude: 39.7392, longitude: -104.9903 }),
-  CITY({ id: "c-hid", slug: "hidden", name: "Hidden City", show_on_roadmap: false })];
+const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_quarter: 1, public_status: "founding", latitude: 42.3601, longitude: -71.0589, is_active: true, roadmap_position: 10 }),
+  CITY({ id: "c-nyc", slug: "new-york", name: "New York", public_status: "launching_soon", launch_date: "2027-04-15", roadmap_position: 20 }),
+  CITY({ id: "c-den", slug: "denver", name: "Denver<script>", roadmap_quarter: 3, latitude: 39.7392, longitude: -104.9903, roadmap_position: 30 }),
+  CITY({ id: "c-hid", slug: "hidden", name: "Hidden City", show_on_roadmap: false, roadmap_position: 40 })];
 {
   const { page, ctx, errors, calls } = await open("index.html", { state: { tables: { public_events: [], cities: DB_CITIES,
     public_settings: [{ key: "roadmap", value: { visible: true, target: "Q4 2027" } }] } } });
@@ -202,6 +238,43 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
   ok(await page.locator("#roadmap").isHidden(), "home-hidden", "visible although switched off");
   ok(await page.locator("#upcoming").isVisible() && await page.locator("#waitlist").isVisible(), "home-hidden", "events or waitlist affected");
   await ctx.close();
+}
+{ // city actions by status: operating city with published events → its events; operating without events → nothing;
+  // Launching soon → pulsing gold + City Partner link; Active → solid gold
+  const EV = (slug, city, status = "planned") => ({ slug, city_slug: city, city_short: city, status, planned_month: "2027-05-01", event_type: "AI Pitch Night",
+    theme: "T", ticket_types: [], registration_status: "waitlist", logistics_published: false });
+  const cities = [CITY({ slug: "boston", name: "Boston", roadmap_quarter: 1, public_status: "founding", latitude: 42.3601, longitude: -71.0589 }),
+    CITY({ slug: "chicago", name: "Chicago", roadmap_quarter: 2, public_status: "active", latitude: 41.8781, longitude: -87.6298 }),
+    CITY({ slug: "miami", name: "Miami", roadmap_quarter: 3, public_status: "active", latitude: 25.7617, longitude: -80.1918 }),
+    CITY({ slug: "austin", name: "Austin", roadmap_quarter: 3, public_status: "launching_soon", latitude: 30.2672, longitude: -97.7431 })];
+  const { page, ctx, errors } = await open("index.html", { state: { tables: { cities, public_settings: [],
+    public_events: [EV("b1", "boston"), EV("c1", "chicago"), EV("m-old", "miami", "completed")] } } });
+  await page.locator("#roadmap").scrollIntoViewIfNeeded(); await page.waitForTimeout(1500);
+  const tip = page.locator("#rm-tip");
+  const open1 = async i => { await page.locator(".roadmap__note").click(); await page.locator(".rm-pin__hit").nth(i).click(); return tip.locator("a"); };
+  let a = await open1(1);
+  ok(await a.innerText() === "See upcoming events" && await a.getAttribute("href") === "events.html?city=chicago#calendar-section"
+     && /rm-tip__link--events/.test(await a.getAttribute("class")), "home-status", "active city with events");
+  a = await open1(2);
+  ok(await a.count() === 0 && /Active/.test(await tip.innerText()), "home-status", "active city without upcoming events offers a link");
+  a = await open1(3);
+  ok(await a.getAttribute("href") === "partners.html?city=austin#city-partner", "home-status", "launching soon CTA");
+  ok(await page.locator(".rm-pin--launching_soon .rm-pulse").count() === 1 && await page.locator(".rm-pulse").count() === 1, "home-status", "pulse only on Launching soon");
+  ok(await page.locator(".rm-pulse").evaluate(p => getComputedStyle(p).animationName) === "rm-pulse", "home-status", "Launching soon not pulsing");
+  ok(await page.locator(".rm-pin--active .rm-pin__dot").first().evaluate(d => getComputedStyle(d).fill) === "rgb(212, 175, 55)", "home-status", "Active not solid gold");
+  ok(JSON.stringify(await page.$$eval("#rm-legend li", l => l.map(x => x.textContent))) === '["Founding city","Launching soon","Active"]', "home-status", "legend");
+  ok(errors.length === 0, "home-status", errors.join(" | "));
+  await ctx.close();
+}
+{ // events.html?city=…: one city's events; unknown city → every event, no note
+  const { page, ctx, errors } = await open("events.html?city=boston", { preview: true });
+  ok(/Showing events in Boston/.test(await page.locator("#cal-city").innerText()) && await page.locator("#calendar .cal-item").count() > 5, "events-city", "Boston filter");
+  ok(await page.getAttribute("#cal-city a", "href") === "events.html#calendar-section", "events-city", "show all link");
+  ok(errors.length === 0, "events-city", errors.join(" | "));
+  await ctx.close();
+  const b = await open("events.html?city=seattle", { preview: true });
+  ok(await b.page.locator("#cal-city").isHidden() && await b.page.locator("#calendar .cal-item").count() > 5, "events-city", "city without events hides the calendar");
+  await b.ctx.close();
 }
 { // roadmap migration not deployed yet (column missing): built-in roadmap, no error shown
   const { page, ctx } = await open("index.html", { state: { tableError: { cities: { message: "column cities.roadmap_quarter does not exist" } } } });
@@ -245,6 +318,17 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
   ok(await page.locator('form[data-fn="submit-partner-inquiry"]').count() === 2 && await page.locator("#pt-company").count() === 1, "cp-form", "sponsor form changed");
   ok(errors.length === 0, "cp-form", errors.join(" | "));
   await ctx.close();
+}
+{ // ?city= from the roadmap preselects the city; unknown values are ignored
+  const { page, ctx } = await open("partners.html?city=dallas#city-partner", { preview: true });
+  ok(await page.inputValue("#cp-city") === "dallas", "cp-preselect", "Dallas not preselected");
+  ok(await page.evaluate(() => { const r = document.getElementById("city-partner").getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), "cp-preselect", "form not in view");
+  await ctx.close();
+  for (const bad of ["atlantis", "other", "%3Cscript%3E"]) {
+    const b = await open(`partners.html?city=${bad}#city-partner`, { preview: true });
+    ok(await b.page.inputValue("#cp-city") === "" && await b.page.locator("#cp-other-wrap").isHidden(), "cp-preselect", `"${bad}" preselected something`);
+    await b.ctx.close();
+  }
 }
 { // server error message is shown; phone layout
   const { page, ctx } = await open("partners.html#city-partner", { viewport: { width: 375, height: 812 },
@@ -354,6 +438,28 @@ const ADMIN = { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_part
   await page.click("#rm-city-form button[type=submit]"); await page.waitForTimeout(200);
   const add = rpc("admin_save_roadmap_city")[1]?.[2] || {};
   ok(add.p_id === null && add.p_name === "Atlanta" && add.p_status === "planned" && add.p_confirm_active === false && add.p_show === true, "admin-rm", `add ${JSON.stringify(add)}`);
+  // reorder: Boston down → Boston 20, New York 10; everything else as stored, never a silent Active confirmation
+  let n0 = rpc("admin_save_roadmap_city").length;
+  ok(await page.locator('[data-move="-1"][data-id="c-bos"]').isDisabled() && await page.locator('[data-move="1"][data-id="c-hid"]').isDisabled(), "admin-rm", "ends not disabled");
+  await page.click('[data-move="1"][data-id="c-bos"]'); await page.waitForTimeout(250);
+  const mv = rpc("admin_save_roadmap_city").slice(n0).map(c => [c[2].p_id, c[2].p_position, c[2].p_quarter, c[2].p_status, c[2].p_show, c[2].p_confirm_active]);
+  ok(JSON.stringify(mv) === JSON.stringify([["c-nyc", 10, 2, "launching_soon", true, false], ["c-bos", 20, 1, "founding", true, false]]), "admin-rm", `reorder ${JSON.stringify(mv)}`);
+  // remove from / show on the roadmap (asks first; cancelling changes nothing)
+  n0 = rpc("admin_save_roadmap_city").length;
+  page.once("dialog", d => d.dismiss());
+  await page.click('[data-toggle="c-den"]'); await page.waitForTimeout(150);
+  ok(rpc("admin_save_roadmap_city").length === n0, "admin-rm", "removed without confirmation");
+  page.once("dialog", d => d.accept());
+  await page.click('[data-toggle="c-den"]'); await page.waitForTimeout(250);
+  const rmv = rpc("admin_save_roadmap_city").at(-1)?.[2] || {};
+  ok(rmv.p_id === "c-den" && rmv.p_show === false && rmv.p_quarter === 3 && rmv.p_name === "Denver<script>", "admin-rm", `remove ${JSON.stringify(rmv)}`);
+  await page.click('[data-toggle="c-hid"]'); await page.waitForTimeout(250);
+  ok(rpc("admin_save_roadmap_city").at(-1)?.[2].p_show === true && rpc("admin_save_roadmap_city").at(-1)?.[2].p_id === "c-hid", "admin-rm", "show again");
+  // applications by location: a city in the counts table filters the list
+  await page.click('[data-city-apps="c-den"]');
+  ok(await page.inputValue("#cp-f-city") === "c-den" && /1 of 3/.test(await page.locator("#cp-summary").innerText()), "admin-rm", "by-location filter");
+  await page.click('[data-city-apps="other"]');
+  ok(/1 of 3/.test(await page.locator("#cp-summary").innerText()) && /Otto/.test(await page.locator("#cp-table").innerText()), "admin-rm", "other cities by location");
   ok(errors.length === 0, "admin-rm", errors.join(" | "));
   await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/admin-partners.png` : "/dev/null", fullPage: true }).catch(() => {});
   await ctx.close();
