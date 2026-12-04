@@ -457,3 +457,35 @@ Choosing *Always the fallback video* in Admin → Media shows just that one vide
   help with. Members who turn on *Smart Connections* in My account and are registered for the same upcoming Beyond
   Connections event are shown first, labelled "Also going to <theme>". It's off by default, uses only database data,
   and contact still happens on LinkedIn (no messaging, no paid AI).
+
+## 13. 2027 expansion roadmap and City Partner applications
+
+- **What visitors see.** The last section of the homepage, "Born in Boston. Built for America.": a map of the
+  contiguous United States with the target cities, the four quarter cards, the goals (target cities, 20 monthly events,
+  one national network), the disclaimer and an outlined "Become a City Partner" button. Every city except Boston is a
+  **target**; nothing on the page says a city is operating unless an admin sets it to *Active*.
+- **The map** is static SVG generated once from us-atlas 3.0.1 (ISC), which is derived from U.S. Census Bureau
+  cartographic boundaries (public domain). No map library, tiles or API key. Markers are placed from each city's
+  latitude and longitude with the same Albers projection, so new cities land in the right place.
+  `scripts/map/gen-us-map.mjs` regenerates the outline (development only).
+- **Managing the roadmap: Admin → Partners → 2027 expansion roadmap** (admin + MFA, every change audited):
+  show or hide the whole section, the target completion text, and per city: name, quarter, public status
+  (*Founding city*, *Planned*, *Launching soon*, *Active*), order, confirmed launch date (shown only when set),
+  coordinates and whether it is shown. *Active* needs an extra confirmation tick. Saving a city **never** creates
+  events, publishes anything or opens ticket sales, and doesn't change which cities operate (`cities.is_active`).
+- **Applications.** The form at `partners.html#city-partner` goes to the existing `submit-partner-inquiry` Edge Function
+  (same CORS allow-list, honeypot, rate limit of 5 an hour per visitor, optional Turnstile) and is saved in
+  `partner_inquiries` with `partnership_interest = 'city_partner'`. The city is checked against the roadmap on the
+  server. One open application per email and city; reapplying after a decision is allowed.
+- **Reviewing: Admin → Partners → City Partner applications.** Counts per city (with "No partner selected" for target
+  cities without an approved applicant), search by name or email, filters by city, status and date, full details,
+  private notes (admins only; city managers can't read applications or notes) and statuses *New, Under review,
+  Interview, Approved, Declined* (audited). Changing a status **sends no email and grants no access**: use
+  "Email applicant" to write to someone yourself. To make an approved partner a city manager, a super administrator
+  grants the `city_manager` role for that one city separately (DEPLOYMENT.md step 10); the database refuses a
+  `city_manager` role without a city.
+- **Emails** (through `email_outbox` and Resend, so they need Resend and `EMAIL_CRON_SECRET` set up like every other
+  email): the applicant gets "We received your City Partner application", which says it isn't an acceptance. The team
+  notification goes to the address in **Admin → Partners → 2027 expansion roadmap → Email new City Partner
+  applications to** (private, empty by default = no notification). Applications are saved even when email isn't
+  configured.

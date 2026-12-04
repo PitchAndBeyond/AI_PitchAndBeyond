@@ -10,3 +10,4 @@ node tests/browser/vip.test.mjs
 node tests/browser/partners.test.mjs
 node tests/browser/site-fixes.test.mjs
 node tests/browser/media.test.mjs
+node tests/browser/roadmap.test.mjs

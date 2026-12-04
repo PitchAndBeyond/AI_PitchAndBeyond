@@ -47,6 +47,8 @@ const TABS = [
       ["linkedin_url", "LinkedIn", null, link], ["complimentary_admission", "Complimentary admission", r => yesNo(r.complimentary_admission)]] },
   { key: "partner_inquiries", label: "Partner inquiries",
     select: "id,created_at,name,company,email,partnership_interest,city,contributions,proposed_contribution,message,status",
+    // City Partner applications have their own statuses, notes and filters in Admin → Partners.
+    where: q => q.neq("partnership_interest", "city_partner"),
     statuses: ["new", "in_conversation", "confirmed", "declined"],
     show: [["created_at", "Received", r => when(r.created_at)], ["company", "Company"], ["name", "Name"], ["email", "Email"], ["partnership_interest", "Interest"]],
     more: [["city", "City"], ["contributions", "Contributions", r => list(r.contributions)], ["proposed_contribution", "Proposed contribution"], ["message", "Message"]] },
@@ -70,7 +72,9 @@ const rows = {};
 const ctx = { pitchEvents: [], freeInvestorEvents: [] };   // choices for the row actions
 
 async function load(tab){
-  const { data, error } = await c.from(tab.key).select(tab.select).order("created_at", { ascending: false }).limit(5000);
+  let q = c.from(tab.key).select(tab.select);
+  if (tab.where) q = tab.where(q);
+  const { data, error } = await q.order("created_at", { ascending: false }).limit(5000);
   if (error) { say("error", `Couldn't load ${tab.label.toLowerCase()}: ${error.message}`); return []; }
   rows[tab.key] = data;
   document.querySelector(`[data-tab="${tab.key}"] .count`).textContent = data.length;

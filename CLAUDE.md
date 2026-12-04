@@ -57,6 +57,11 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   member's `public_id` (`vip_set_photo()`; members read them through short-lived signed URLs). Directory browsing requires
   accepted community guidelines (`directory_guard()`). Reports (`member_reports`) are admin-only; moderation is always an
   admin decision (`admin_handle_report()`), never automatic.
+- Expansion roadmap: `cities` roadmap columns + `platform_settings.roadmap`, edited only via `admin_save_roadmap_city()` /
+  `admin_set_roadmap_settings()`. Roadmap cities are targets: never touch `is_active`, events or sales from roadmap code;
+  `active` needs `p_confirm_active`. City Partner applications are `partner_inquiries` rows with
+  `partnership_interest = 'city_partner'` (admin-only RLS, notes in `partner_inquiry_notes`); approving never sends
+  email or grants a role.
 - LinkedIn sign-in is Supabase Auth's `linkedin_oidc` provider only (name, email, photo). The headline is member-entered.
   Photos come only from `auth.identities` via `vip_linkedin_picture()` (`media.licdn.com`, never from user metadata
   or the browser). LinkedIn buttons stay hidden unless `/auth/v1/settings` reports the provider on; return pages are
