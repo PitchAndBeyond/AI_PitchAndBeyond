@@ -113,7 +113,7 @@ Legend: **Completed, tested** = built, and automated tests ran and passed **loca
 | Repo structure, `.gitignore`, `.env.example` | Completed (the two files were missing from the Stage 1 upload; added in the launch stage) |
 | Design system (black/gold, a11y focus, reduced motion, mobile-first) | Completed |
 | Shared header/nav and footer | Completed, tested (browser checks) |
-| Simplified navigation: Events, VIP Club, Media, Partners, Pitch Your Startup, Sign in + one gold button ("Join the waitlist" until the next event's `sales_state` is `on_sale`, then "Get tickets"); wordmark links home; no Home/About items | Completed, tested (`tests/browser/navigation.test.mjs`, 320–1280 px, signed-in/admin/staff menus; simulated viewports) |
+| Simplified navigation: Events, VIP Club, Media, Partners, Sign in + one gold button ("Join the waitlist" until the next event's `sales_state` is `on_sale`, then "Get tickets"); wordmark links home; no Home/About items | Completed, tested (`tests/browser/navigation.test.mjs`, 320–1280 px, signed-in/admin/staff menus; simulated viewports) |
 | About content merged into the homepage (`#about`); `/about` and `/about.html` → `/#about` (301 in `public/_redirects`, meta-refresh fallback in `about.html`); removed from sitemap | Completed, tested locally (browser checks). Cloudflare 301: Requires deployed site |
 | Homepage, Events page with 2027 calendar | Completed, tested (browser checks) |
 | Preview mode (works with no backend) | Completed, tested (browser checks) |

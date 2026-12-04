@@ -71,7 +71,7 @@ const SESSION = { user: { id: "u1", email: "member@example.org", user_metadata: 
 const EV = (sales_state) => [{ id: "e1", slug: "2027-01-ai-beyond-the-hype", event_type: "AI Pitch Night", theme: "AI Beyond the Hype",
   planned_month: "2027-01-01", city_name: "Boston, Massachusetts", city_short: "Boston", starts_at: null, logistics_published: false,
   status: "coming_soon", registration_status: sales_state === "on_sale" ? "open" : "waitlist", sales_state, ticket_types: [] }];
-const ITEMS = ["Events", "VIP Club", "Media", "Partners", "Pitch Your Startup", "Sign in", "Join the waitlist"];
+const ITEMS = ["Events", "VIP Club", "Media", "Partners", "Sign in", "Join the waitlist"];
 const items = page => page.$$eval("#site-nav .nav-list > li", lis => lis.map(li => li.innerText.trim()));
 const noHScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -84,6 +84,7 @@ for (const width of [320, 375, 390, 414, 768, 961, 1024, 1280]) {
   ok(JSON.stringify(await items(page)) === JSON.stringify(ITEMS), name, `items: ${JSON.stringify(await items(page))}`);
   const navText = await page.locator("#site-nav").innerText();
   ok(!/\bHome\b|\bAbout\b/.test(navText), name, "Home/About still in the navigation");
+  ok(await page.locator('#site-nav a[href="pitch.html"]').count() === 0 && await page.locator('.site-footer a[href="pitch.html"]').count() === 1, name, "Pitch your startup: footer only");
   ok(await page.locator(".site-header a.wordmark").getAttribute("href") === "index.html", name, "wordmark should link home");
   const cta = page.locator("#nav-cta");
   ok(await cta.isVisible() && await cta.evaluate(a => a.classList.contains("btn--primary")), name, "gold CTA visible");
@@ -141,7 +142,7 @@ for (const path of ["index.html", "partners.html"]) {   // ticket sales open: re
     rpc: { my_vip: { access: "complimentary" }, is_admin: true, has_role: false } }, { width: 1280, height: 800 });
   await page.waitForTimeout(200);
   const t = await items(page);
-  ok(JSON.stringify(t) === JSON.stringify(["Events", "Beyond Network", "Media", "Partners", "Pitch Your Startup", "My account", "Admin", "Sign out", "Join the waitlist"]), "admin", JSON.stringify(t));
+  ok(JSON.stringify(t) === JSON.stringify(["Events", "Beyond Network", "Media", "Partners", "My account", "Admin", "Sign out", "Join the waitlist"]), "admin", JSON.stringify(t));
   ok(await page.locator('#site-nav a[href="admin/index.html"]').isVisible(), "admin", "Admin link");
   const tops = await page.$$eval("#site-nav .nav-list > li", lis => lis.map(li => Math.round(li.getBoundingClientRect().top + li.getBoundingClientRect().height / 2)));
   ok(Math.max(...tops) - Math.min(...tops) <= 4, "admin", `nav wraps at 1280 with admin items: ${tops}`);
@@ -152,7 +153,7 @@ for (const path of ["index.html", "partners.html"]) {   // ticket sales open: re
     rpc: { my_vip: null, is_admin: false, has_role: true } }, { width: 375, height: 800 });
   await page.waitForTimeout(200); await page.click(".nav-toggle");
   const t = await items(page);
-  ok(JSON.stringify(t) === JSON.stringify(["Events", "VIP Club", "Media", "Partners", "Pitch Your Startup", "My account", "Check-in", "Sign out", "Join the waitlist"]), "staff", JSON.stringify(t));
+  ok(JSON.stringify(t) === JSON.stringify(["Events", "VIP Club", "Media", "Partners", "My account", "Check-in", "Sign out", "Join the waitlist"]), "staff", JSON.stringify(t));
   await page.click("#sign-out"); await page.waitForTimeout(150);
   ok(calls().some(c => c[0] === "signOut"), "staff", "sign out works");
   await ctx.close();

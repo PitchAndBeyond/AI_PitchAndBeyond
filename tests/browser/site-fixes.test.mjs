@@ -100,7 +100,7 @@ for (const width of WIDTHS) {
     if (r && r.height > 0) visible++;
     if (r && await a.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)) || document.elementFromPoint(x, y)?.closest("a") === el, [r.x + 4, r.y + r.height / 2])) onTop++;
   }
-  ok(links.length === 7 && visible === links.length && onTop === links.length, `nav-${width}`, `links visible ${visible}/${links.length}, on top ${onTop}`);
+  ok(links.length === 6 && visible === links.length && onTop === links.length, `nav-${width}`, `links visible ${visible}/${links.length}, on top ${onTop}`);
   const texts = await page.locator("#site-nav").innerText();
   ok(/Events/.test(texts) && /VIP Club/.test(texts) && /Sign in/.test(texts) && !/My account|Sign out/.test(texts), `nav-${width}`, "signed-out items");
   ok(await noHScroll(page), `nav-${width}`, "horizontal scroll with menu open");
