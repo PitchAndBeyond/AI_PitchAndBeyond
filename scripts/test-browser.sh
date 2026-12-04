@@ -12,3 +12,4 @@ node tests/browser/site-fixes.test.mjs
 node tests/browser/media.test.mjs
 node tests/browser/roadmap.test.mjs
 node tests/browser/navigation.test.mjs
+node tests/browser/operations.test.mjs

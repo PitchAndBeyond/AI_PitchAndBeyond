@@ -80,11 +80,27 @@ async function renderOverview(){
   act("email-waitlist", () => c.rpc("admin_email_waitlist", { p_event: ev.id }), n => `Emailed ${n} people on the waitlist.`);
 }
 
-function fillDetails(){
+async function fillDetails(){
   const f = $("details-form");
   f.starts.value = localInput(ev.starts_at); f.ends.value = localInput(ev.ends_at);
   f.venue_name.value = ev.venue_name || ""; f.venue_address.value = ev.venue_address || "";
   f.venue_ok.checked = ev.venue_commercial_ok; f.capacity.value = ev.capacity ?? "";
+  // The ticket sales end lives on the general ticket type. Shown here so saving the form keeps it (an empty field clears it).
+  const { data } = await c.from("ticket_types").select("sales_end").eq("event_id", ev.id).eq("kind", "general").maybeSingle();
+  f.sales_end.value = localInput(data?.sales_end);
+}
+
+// Payments still owed back to buyers after a cancellation (until Stripe's refund is recorded by the webhook).
+async function renderRefundsDue(){
+  const box = $("refunds-due");
+  if (!box || ev.status !== "cancelled") return;
+  const { data, error } = await c.rpc("admin_refunds_due", { p_event: ev.id });
+  if (error) { box.innerHTML = `<p class="form-msg" data-kind="error">${esc(error.message)}</p>`; return; }
+  box.innerHTML = data?.length ? `<h3>Refunds still to make</h3>
+    <p class="muted">Refund each one in the Stripe dashboard (Payments → search the payment ID → Refund). A payment leaves this list once Stripe reports the refund.</p>
+    <div class="table-wrap"><table class="data"><caption class="sr-only">Refunds still to make</caption><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Amount due</th><th scope="col">Stripe payment ID</th></tr></thead>
+    <tbody>${data.map(t => `<tr><td>${esc(t.attendee_name || "")}</td><td>${esc(t.email || "")}</td><td>${esc(usd(t.amount_due_cents))}</td><td><code>${esc(t.stripe_payment_intent_id || "")}</code></td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="muted">Every payment for this event has been refunded.</p>`;
 }
 
 // Publication of the confirmed date, time and venue (the public view masks them until this is on).
@@ -150,7 +166,7 @@ async function renderStaff(){
 
 if (c && await loadEvent()) {
   $("admin-status").hidden = true; $("app").hidden = false;
-  fillDetails(); renderLogistics(); loadAgenda();
+  await fillDetails(); renderLogistics(); loadAgenda(); renderRefundsDue();
   $("theme-form").theme.value = ev.theme || "";
   $("theme-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
     busy(f.querySelector("button"), async () => {
