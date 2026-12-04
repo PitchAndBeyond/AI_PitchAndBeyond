@@ -11,7 +11,10 @@ export interface StripeApi {
   // VIP membership
   createCustomer(params: { email: string; name?: string; metadata: Record<string, string> }, idempotencyKey: string): Promise<{ id: string }>;
   createPortalSession(customer: string, returnUrl: string): Promise<{ url: string }>;
+  // Cancelling twice is harmless (Stripe redelivers events; an already cancelled subscription is left alone).
   cancelSubscription(subscriptionId: string): Promise<void>;
+  // Refunds the subscription's latest paid invoice unless it is already refunded; null when there is nothing to refund.
+  refundLatestSubscriptionPayment(subscriptionId: string, idempotencyKey: string): Promise<{ id: string } | null>;
 }
 export interface StripeEvent { id: string; type: string; livemode: boolean; data: { object: Record<string, any> } }
 
@@ -53,7 +56,21 @@ export function realStripe(env: (k: string) => string | undefined = k => Deno.en
       return { url: p.url };
     },
     async cancelSubscription(id) {
+      const sub = await stripe.subscriptions.retrieve(id);
+      if (sub.status === "canceled" || sub.status === "incomplete_expired") return;
       await stripe.subscriptions.cancel(id);
+    },
+    async refundLatestSubscriptionPayment(id, idempotencyKey) {
+      const sub = await stripe.subscriptions.retrieve(id, { expand: ["latest_invoice.payment_intent.latest_charge"] });
+      const inv = sub.latest_invoice as (Stripe.Invoice & { payment_intent?: Stripe.PaymentIntent | string | null }) | null;
+      if (!inv || typeof inv !== "object" || inv.status !== "paid" || !inv.amount_paid) return null;
+      const pi = inv.payment_intent;
+      if (!pi || typeof pi !== "object") return null;
+      const charge = pi.latest_charge as Stripe.Charge | string | null;
+      if (charge && typeof charge === "object" && (charge.refunded || charge.amount_refunded >= charge.amount)) return null;
+      const r = await stripe.refunds.create({ payment_intent: pi.id, reason: "duplicate",
+        metadata: { app: "aipb", reason: "duplicate_subscription", subscription: id } }, { idempotencyKey });
+      return { id: r.id };
     },
     async verifyWebhook(raw, sig) {
       const secret = env("STRIPE_WEBHOOK_SECRET");

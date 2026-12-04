@@ -247,6 +247,36 @@ Object.assign(TEMPLATES, {
   }),
 } satisfies Record<string, (p: P) => Body>);
 
+// ---------- Operations (Phase A) ----------
+// Sent only to the address an administrator set in Admin → Operations. Issue texts are written by ops_health()
+// and contain counts and job names only, never customer details.
+Object.assign(TEMPLATES, {
+  ops_alert: (p: P) => {
+    const issues = (Array.isArray(p.issues) ? p.issues : []) as P[];
+    const critical = issues.filter(i => i.level === "error").length;
+    return {
+      subject: `Operations: ${issues.length} item${issues.length === 1 ? "" : "s"} need${issues.length === 1 ? "s" : ""} attention${critical ? " (action needed)" : ""}`,
+      heading: "The hourly operations check found something to look at.",
+      paragraphs: [
+        ...issues.slice(0, 20).map(i => `${i.level === "error" ? "Action needed" : "Warning"}: ${s(i.text, 300)}`),
+        "You'll get this email at most once a day for the same set of issues. Nothing was changed automatically.",
+      ],
+      cta: { label: "Open Admin → Operations", path: "/admin/operations.html" },
+    };
+  },
+} satisfies Record<string, (p: P) => Body>);
+
+// Why the recipient is getting the email (footer). Forms were the only source when the footer was written.
+export function footerReason(template: string): string {
+  if (template === "ops_alert") return "You're receiving this because this address is set for operations alerts in the admin dashboard.";
+  if (template.startsWith("vip_")) return "You're receiving this because you're a member of the Beyond Network.";
+  if (/^(ticket_|complimentary_|event_reminder|late_payment|presenter_)/.test(template)) {
+    return "You're receiving this because of a ticket or presenter booking made with this email address.";
+  }
+  if (template === "city_partner_application_admin") return "You're receiving this because this address receives City Partner notifications.";
+  return "You're receiving this because you submitted a form on our website.";
+}
+
 export const TEMPLATE_NAMES = Object.keys(TEMPLATES);
 
 export function renderEmail(template: string, payload: P, siteUrl: string): Rendered {
@@ -259,7 +289,7 @@ export function renderEmail(template: string, payload: P, siteUrl: string): Rend
   const text = [
     b.heading, "", ...b.paragraphs.flatMap(p => [p, ""]),
     ...(b.cta ? [`${b.cta.label}: ${ctaUrl}`, ""] : []),
-    "—", "AI Pitch & Beyond", "More than an event. A network of opportunities.", base,
+    "—", "AI Pitch & Beyond", "More than an event. A network of opportunities.", base, footerReason(template),
   ].join("\n");
 
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -278,7 +308,7 @@ ${b.cta ? `<p style="margin:24px 0 8px;"><a href="${esc(ctaUrl)}" style="display
 <tr><td style="padding:20px 32px;border-top:1px solid #292929;font:13px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#B3B3B3;">
 More than an event. A network of opportunities.<br>
 <a href="${esc(base)}" style="color:#D4AF37;">${esc(base.replace(/^https?:\/\//, ""))}</a> · Boston, Massachusetts<br>
-You're receiving this because you submitted a form on our website.</td></tr>
+${esc(footerReason(template))}</td></tr>
 </table></td></tr></table></body></html>`;
 
   return { subject: b.subject, text, html };

@@ -60,15 +60,32 @@ const invoiceIsOurs = (inv: Record<string, any>) =>
   inv.subscription_details?.metadata?.app === "aipb" || inv.parent?.subscription_details?.metadata?.app === "aipb" ||
   (inv.lines?.data ?? []).some((l: any) => l.metadata?.app === "aipb");
 
+// A member who deleted their account: nothing to update, so the event is acknowledged instead of retried for days.
+async function memberDeleted(db: Db, userId: unknown): Promise<boolean> {
+  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) return false;
+  return (await rpc(db, "vip_user_deleted", { p_user: userId })) === true;
+}
+const invoiceUser = (inv: Record<string, any>) =>
+  inv.subscription_details?.metadata?.user_id ?? inv.parent?.subscription_details?.metadata?.user_id ?? null;
+
 async function applySubscription(db: Db, stripe: StripeApi, sub: Record<string, any>, eventCreated: number) {
   const r = await rpc(db, "vip_apply_subscription", {
     p_user: sub.metadata?.user_id ?? null, p_customer: typeof sub.customer === "string" ? sub.customer : sub.customer?.id,
     p_subscription: sub.id, p_status: sub.status, p_period_end: periodEnd(sub),
     p_cancel_at_period_end: !!sub.cancel_at_period_end, p_event_at: new Date(eventCreated * 1000).toISOString(),
   });
-  if (r.result === "unknown_member") throw new Error(`No VIP membership for subscription ${sub.id} yet`);   // retry later
+  if (r.result === "unknown_member") {
+    if (await memberDeleted(db, sub.metadata?.user_id)) {
+      // The account is gone: stop future billing (the member can no longer cancel it themselves).
+      if (!["canceled", "incomplete_expired"].includes(sub.status)) await stripe.cancelSubscription(sub.id);
+      return "deleted_member";
+    }
+    throw new Error(`No VIP membership for subscription ${sub.id} yet`);   // retry later
+  }
   if (r.result === "duplicate") {
-    await stripe.cancelSubscription(sub.id);   // never bill a member twice; the existing subscription is kept
+    // Never bill a member twice: the existing subscription is kept, the duplicate is cancelled and its payment refunded.
+    await stripe.refundLatestSubscriptionPayment(sub.id, `dupsub-refund:${sub.id}`);
+    await stripe.cancelSubscription(sub.id);
     return "duplicate_cancelled";
   }
   return r.result as string;
@@ -89,7 +106,10 @@ export async function handleEvent(event: StripeEvent, db: Db, stripe: StripeApi)
         p_currency: o.currency ?? "usd", p_status: event.type === "invoice.paid" ? "paid" : "failed",
         p_period_start: o.period_start ? new Date(o.period_start * 1000).toISOString() : null,
         p_period_end: o.period_end ? new Date(o.period_end * 1000).toISOString() : null });
-      if (r.result === "unknown_member") throw new Error(`No VIP membership for invoice ${o.id} yet`);
+      if (r.result === "unknown_member") {
+        if (await memberDeleted(db, invoiceUser(o))) return "deleted_member";
+        throw new Error(`No VIP membership for invoice ${o.id} yet`);
+      }
       return r.result;
     }
     case "checkout.session.completed":
@@ -107,8 +127,25 @@ export async function handleEvent(event: StripeEvent, db: Db, stripe: StripeApi)
       return ours(o) ? (await rpc(db, "fail_checkout", { p_session: o.id, p_status: "failed" })).result : "ignored";
     case "checkout.session.expired":
       return ours(o) ? (await rpc(db, "fail_checkout", { p_session: o.id, p_status: "expired" })).result : "ignored";
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.closed": {
+      // Every dispute on the account is recorded (admin-only); it is linked to a ticket payment when one matches.
+      const r = await rpc(db, "record_dispute", { p_dispute: o.id,
+        p_charge: typeof o.charge === "string" ? o.charge : o.charge?.id ?? null,
+        p_payment_intent: typeof o.payment_intent === "string" ? o.payment_intent : o.payment_intent?.id ?? null,
+        p_amount: o.amount ?? 0, p_currency: o.currency ?? "usd", p_reason: o.reason ?? null, p_status: o.status ?? "unknown",
+        p_livemode: event.livemode });
+      return `dispute_${r.result}`;
+    }
     case "charge.refunded": {
-      if (!ours(o)) return "ignored";
+      if (!ours(o)) {
+        // VIP membership payments are invoice charges without our metadata: record refunds made in the Stripe dashboard.
+        const inv = typeof o.invoice === "string" ? o.invoice : o.invoice?.id;
+        if (!inv) return "ignored";
+        const r = await rpc(db, "vip_record_invoice_refund", { p_invoice: inv, p_amount_refunded: o.amount_refunded ?? 0 });
+        return r.result === "recorded" ? "vip_refund_recorded" : "ignored";
+      }
       const r = await rpc(db, "record_refund", { p_payment_intent: o.payment_intent, p_charge: o.id, p_amount_refunded: o.amount_refunded });
       if (r.result === "unknown") throw new Error(`No payment for ${o.payment_intent} yet`);   // retry later
       return r.result;

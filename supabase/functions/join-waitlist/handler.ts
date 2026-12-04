@@ -1,5 +1,5 @@
 // POST { name, email, event_slug, category, interests?, marketing_consent?, website (honeypot), turnstile_token? }
-import { eventLabel, findEvent, type FormSpec, insertOnce, queueEmail } from "../_shared/form.ts";
+import { eventLabel, findEvent, type FormSpec, insertOnce, queueEmail, recordConsent } from "../_shared/form.ts";
 import { email, oneOf, text, yes } from "../_shared/validate.ts";
 
 import { WAITLIST_CATEGORIES as CATEGORIES } from "../_shared/options.ts";
@@ -24,7 +24,7 @@ export const spec: FormSpec<{
       marketing_consent: d.marketing,
     });
     if (!id) return { already: true };
-    await db.from("consent_records").insert({ email: d.email, consent_type: "marketing", granted: d.marketing, source: "waitlist_form" });
+    await recordConsent(db, { email: d.email, consent_type: "marketing", granted: d.marketing, source: "waitlist_form" });
     await queueEmail(db, `waitlist:${id}`, d.email, "waitlist_confirmation", { name: d.name, event_label: eventLabel(ev) });
     return {};
   },

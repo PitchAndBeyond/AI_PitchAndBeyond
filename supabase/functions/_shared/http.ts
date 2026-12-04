@@ -34,8 +34,16 @@ export async function verifyTurnstile(token: string, ip: string): Promise<boolea
   const secret = Deno.env.get("TURNSTILE_SECRET");
   if (!secret) return true;
   if (!token) return false;
-  const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST", body: new URLSearchParams({ secret, response: token, remoteip: ip }),
-  });
-  return (await r.json()).success === true;
+  // Fail closed: if Cloudflare can't be reached, the submission is refused (the visitor can retry).
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST", body: new URLSearchParams({ secret, response: token, remoteip: ip }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return false;
+    return (await r.json()).success === true;
+  } catch (e) {
+    console.error("turnstile verification failed", String(e));
+    return false;
+  }
 }
