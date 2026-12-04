@@ -38,7 +38,7 @@ The site is in **waitlist mode**; payments are **test mode only**.
 | 2027 expansion roadmap: show/hide, target completion, cities (quarter, public status, order, launch date, coordinates), team notification address | Admin → Partners → 2027 expansion roadmap | Admin UI (audited, migration 29) |
 | Media page featured video (automatic newest full-length video, or a chosen fallback video) | Admin → Media | Admin UI (audited) |
 | Contact email, social links, hold minutes, presenter deadline days | Supabase → Table Editor → `platform_settings` | No admin screen yet |
-| Page text (homepage, about, legal pages) | GitHub files in `public/` | Needs a code change (content editor not built) |
+| Page text (homepage incl. About section, legal pages) | GitHub files in `public/` | Needs a code change (content editor not built) |
 
 ## Deploy for the first time (beginner guide)
 
@@ -113,6 +113,8 @@ Legend: **Completed, tested** = built, and automated tests ran and passed **loca
 | Repo structure, `.gitignore`, `.env.example` | Completed (the two files were missing from the Stage 1 upload; added in the launch stage) |
 | Design system (black/gold, a11y focus, reduced motion, mobile-first) | Completed |
 | Shared header/nav and footer | Completed, tested (browser checks) |
+| Simplified navigation: Events, VIP Club, Media, Partners, Sign in + one gold button ("Join the waitlist" until the next event's `sales_state` is `on_sale`, then "Get tickets"); wordmark links home; no Home/About items | Completed, tested (`tests/browser/navigation.test.mjs`, 320–1280 px, signed-in/admin/staff menus; simulated viewports) |
+| About content merged into the homepage (`#about`); `/about` and `/about.html` → `/#about` (301 in `public/_redirects`, meta-refresh fallback in `about.html`); removed from sitemap | Completed, tested locally (browser checks). Cloudflare 301: Requires deployed site |
 | Homepage, Events page with 2027 calendar | Completed, tested (browser checks) |
 | Preview mode (works with no backend) | Completed, tested (browser checks) |
 | Core DB schema, RLS, privilege-escalation guard, city scoping, bootstrap | Completed, tested (Postgres 16) |
@@ -123,7 +125,7 @@ Legend: **Completed, tested** = built, and automated tests ran and passed **loca
 ### Launch stage — waitlist-only public site ✅ (replaces the original Stage 2)
 | Item | Status |
 |---|---|
-| Pages: pitch, investors, vip, media, partners, about, contact, event (`?e=slug` + agenda) | Completed, tested (browser checks: no errors under CSP, one h1, metadata, no broken links, 375px layout) |
+| Pages: pitch, investors, vip, media, partners, contact, event (`?e=slug` + agenda) | Completed, tested (browser checks: no errors under CSP, one h1, metadata, no broken links, 375px layout) |
 | Startup application (spec §16 fields + statuses, no payment, starts `submitted`) | Completed, tested (DB + function + browser) — **requires deployed Supabase** for end-to-end |
 | Investor interest (spec §17, no accreditation claims) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
 | Partnership inquiry (spec §24) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |

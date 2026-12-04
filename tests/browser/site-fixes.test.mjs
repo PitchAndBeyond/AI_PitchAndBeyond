@@ -68,7 +68,7 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
 }
 const SESSION = { user: { id: "u1", email: "member@example.org", user_metadata: {} } };
 const WIDTHS = [320, 375, 390, 414, 768];
-const PAGES = ["index.html", "events.html", "event.html?e=2027-01-ai-beyond-the-hype", "vip.html", "partners.html", "pitch.html", "about.html", "contact.html"];
+const PAGES = ["index.html", "events.html", "event.html?e=2027-01-ai-beyond-the-hype", "vip.html", "partners.html", "pitch.html", "contact.html"];
 const noHScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 const EVENTS = [
   { id: "e1", slug: "2027-01-ai-beyond-the-hype", event_type: "AI Pitch Night", theme: "AI Beyond the Hype", planned_month: "2027-01-01",
@@ -100,7 +100,7 @@ for (const width of WIDTHS) {
     if (r && r.height > 0) visible++;
     if (r && await a.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)) || document.elementFromPoint(x, y)?.closest("a") === el, [r.x + 4, r.y + r.height / 2])) onTop++;
   }
-  ok(links.length >= 9 && visible === links.length && onTop === links.length, `nav-${width}`, `links visible ${visible}/${links.length}, on top ${onTop}`);
+  ok(links.length === 6 && visible === links.length && onTop === links.length, `nav-${width}`, `links visible ${visible}/${links.length}, on top ${onTop}`);
   const texts = await page.locator("#site-nav").innerText();
   ok(/Events/.test(texts) && /VIP Club/.test(texts) && /Sign in/.test(texts) && !/My account|Sign out/.test(texts), `nav-${width}`, "signed-out items");
   ok(await noHScroll(page), `nav-${width}`, "horizontal scroll with menu open");
@@ -113,7 +113,7 @@ for (const width of WIDTHS) {
   await ctx.close();
 }
 { // outside click on page content (menu covers it, so: open on a page, click the backdrop area of the panel)
-  const { page, ctx } = await open("about.html", {}, { width: 390, height: 844 });
+  const { page, ctx } = await open("contact.html", {}, { width: 390, height: 844 });
   await page.click(".nav-toggle");
   const box = await page.locator("#site-nav").boundingBox();
   await page.mouse.click(box.x + box.width - 5, box.y + box.height - 5);   // empty panel area below the links

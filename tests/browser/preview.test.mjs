@@ -55,6 +55,14 @@ for (const p of pages) {
   page.on("requestfailed", r => errors.push(`requestfailed: ${r.url()}`));
   const resp = await page.goto(BASE + p, { waitUntil: "networkidle" });
   await page.waitForTimeout(150);
+  // about.html is only a fallback redirect to the homepage's #about section (Cloudflare answers it with a 301).
+  if (p === "about.html") {
+    const raw = await readFile(join(PUBLIC, p), "utf8");
+    ok(/<meta name="robots" content="noindex">/.test(raw) && /http-equiv="refresh" content="0; url=index\.html#about"/.test(raw), p, "redirect page markup");
+    ok(new URL(page.url()).pathname.endsWith("/index.html") && new URL(page.url()).hash === "#about", p, `did not land on index.html#about (${page.url()})`);
+    ok(errors.length === 0, p, errors.join(" | "));
+    await page.close(); continue;
+  }
   ok(resp.status() === 200, p, `HTTP ${resp.status()}`);
   ok(errors.length === 0, p, errors.join(" | "));
 

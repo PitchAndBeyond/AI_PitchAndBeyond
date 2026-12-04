@@ -1,13 +1,14 @@
 // Shared header + footer, injected on every page.
 import { SITE } from "../../config/site.config.js";
 import { getSession, getClient } from "./supabase.js";
-import { getSettings } from "./data.js";
+import { getSettings, nextEvent } from "./data.js";
 import { esc, isRealEmail } from "./util.js";
 
 const ROOT = document.documentElement.dataset.root || "";   // "../" for /admin pages
+// The wordmark links home, so there is no "Home" item; the About content lives on the homepage (#about).
+// "Pitch your startup" is reached from the footer, event cards and the Events page, not the main menu.
 const NAV = [
-  ["Home","index.html"],["Events","events.html"],["Pitch Your Startup","pitch.html"],
-  ["VIP Club","vip.html"],["Media","media.html"],["Partners","partners.html"],["About","about.html"]
+  ["Events","events.html"],["VIP Club","vip.html"],["Media","media.html"],["Partners","partners.html"]
 ];
 const ICONS = {
   instagram:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c3.2 0 3.6 0 4.8.1 3.3.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 3.9 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2zM12 0C8.7 0 8.3 0 7.1.1 2.7.3.3 2.7.1 7.1 0 8.3 0 8.7 0 12s0 3.7.1 4.9c.2 4.4 2.6 6.8 7 7 1.2.1 1.6.1 4.9.1s3.7 0 4.9-.1c4.4-.2 6.8-2.6 7-7 .1-1.2.1-1.6.1-4.9s0-3.7-.1-4.9c-.2-4.4-2.6-6.8-7-7C15.7 0 15.3 0 12 0zm0 5.8a6.2 6.2 0 100 12.4 6.2 6.2 0 000-12.4zM12 16a4 4 0 110-8 4 4 0 010 8zm6.4-11.8a1.4 1.4 0 100 2.9 1.4 1.4 0 000-2.9z"/></svg>',
@@ -23,6 +24,19 @@ function current(href){
   return page === href.replace(/\.html$/, "");
 }
 
+// The gold button: the waitlist until the next event's tickets are on sale (sales_state is computed by the database
+// from registration status, capacity and the sales window), then registration for that event.
+function waitlistHref(){
+  return !ROOT && (current("index.html") || current("events.html")) ? "#waitlist" : `${ROOT}index.html#waitlist`;
+}
+async function navCta(){
+  const ev = await nextEvent().catch(() => null);
+  const a = document.getElementById("nav-cta");
+  if (!a || ev?.sales_state !== "on_sale" || !ev.slug) return;
+  a.textContent = "Get tickets";
+  a.href = `${ROOT}event.html?e=${encodeURIComponent(ev.slug)}#tickets`;
+}
+
 function header(){
   const links = NAV.map(([t,h]) => `<li><a href="${ROOT}${h}"${current(h)?' aria-current="page"':""}>${t}</a></li>`).join("");
   return `<a class="skip" href="#main">Skip to content</a>
@@ -32,7 +46,7 @@ function header(){
     <nav id="site-nav" class="site-nav" aria-label="Main">
       <ul class="nav-list">${links}
         <li id="nav-account"><a href="${ROOT}login.html">Sign in</a></li>
-        <li><a class="btn btn--primary nav-cta" href="${ROOT}events.html#upcoming">Upcoming event</a></li>
+        <li><a class="btn btn--primary nav-cta" id="nav-cta" href="${waitlistHref()}">Join the waitlist</a></li>
       </ul>
     </nav></div></header>`;
 }
@@ -50,7 +64,7 @@ function footer(settings){
         <li><a href="${ROOT}events.html">Upcoming events</a></li><li><a href="${ROOT}pitch.html">Pitch your startup</a></li>
         <li><a href="${ROOT}vip.html">VIP Club</a></li><li><a href="${ROOT}media.html">Media</a></li>
         <li><a href="${ROOT}investors.html">Investors</a></li><li><a href="${ROOT}partners.html">Partners</a></li>
-        <li><a href="${ROOT}about.html">About</a></li><li><a href="${ROOT}contact.html">Contact</a></li></ul></nav>
+        <li><a href="${ROOT}index.html#about">About</a></li><li><a href="${ROOT}contact.html">Contact</a></li></ul></nav>
       <div><h2>Contact</h2><ul>${isRealEmail(settings.contactEmail)
         ? `<li><a href="mailto:${esc(settings.contactEmail)}">${esc(settings.contactEmail)}</a></li>`
         : `<li><a href="${ROOT}contact.html">Contact form</a></li>`}<li class="muted">Boston, Massachusetts</li></ul></div>
@@ -133,6 +147,7 @@ function wireMenu(){
 export async function mountLayout(){
   document.body.insertAdjacentHTML("afterbegin", header());
   wireMenu();
+  navCta();
   const settings = await getSettings().catch(() => ({ social:SITE.social, contactEmail:"" }));
   document.body.insertAdjacentHTML("beforeend", footer(settings));
   fillContactEmail(settings.contactEmail);
