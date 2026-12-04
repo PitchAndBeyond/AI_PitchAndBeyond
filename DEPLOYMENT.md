@@ -9,7 +9,7 @@ No payments are taken at this stage.
 
 **Time needed:** about 2 hours, plus waiting for DNS (usually minutes, up to 72 hours).
 
-## Production status (checked 1 December 2026)
+## Production status (checked 1 December 2026; CORS re-checked 4 December 2026)
 
 Project: `https://dattdlihrzfntmuqtjgx.supabase.co` · Website: `https://ai-pitchandbeyond.pages.dev`
 
@@ -23,7 +23,7 @@ Run `node scripts/check-production.mjs` at any time to re-check this list (read-
 | ✅ Done | Cloudflare Pages site with security headers (CSP, HSTS, frame/sniff protection, no-referrer ticket page) | Live response headers |
 | ✅ Done | Website connected to the project (URL + publishable key), canonical/sitemap on the pages.dev address, supabase-js served from the site itself | Live site serves the connected config and the vendored library |
 | ✅ Done | Event registration in waitlist mode; payments code test-mode only | Live data: every event `waitlist`; live keys are refused in code |
-| ❌ To do | `ALLOWED_ORIGINS` secret not set: **every form fails in the browser** (blocked by CORS) | Live CORS check + real browser |
+| ✅ Done (4 Dec) | `ALLOWED_ORIGINS` secret set: forms are allowed from the site | Live CORS check (all site-only functions answer with the site's origin) |
 | ❌ To do | `EMAIL_CRON_SECRET` not set (and Resend not configured): no emails can be sent | Live check |
 | ✅ OK | Public sign-ups enabled (needed for VIP registration) | Live Auth settings |
 | ✅ Done | VIP Club + Beyond Network (migrations 15–16, `vip-checkout`, `vip-portal`, `delete-account`) | Live: 26 networking categories, VIP offer (complimentary until 2027-06-01), directory refused to visitors |
@@ -31,6 +31,7 @@ Run `node scripts/check-production.mjs` at any time to re-check this list (read-
 | ⏳ Waiting for merge | LinkedIn sign-in + headline + LinkedIn photo (migration 19, CSP for `media.licdn.com`) | Built and tested locally; not in production until the LinkedIn pull request is merged |
 | ⚠️ Not configured | "Continue with LinkedIn" provider (`linkedin_oidc` is off) | Live Auth settings. Optional: the button stays hidden until you finish SETUP.md §8. **Not tested against real LinkedIn yet** |
 | ⏳ Waiting for merge | VIP price $4.99 (migration 20), private event logistics + What to Expect (migration 21), mobile menu fix | After merging, `node scripts/check-production.mjs` should show PASS for "VIP price is 499 cents" and "no unconfirmed dates, times or venues" |
+| ⏳ Waiting for merge | Phase A operations foundation (migration 31, Admin → Operations, email quota handling, disputes, retention) | Built and tested locally. After merging: run the new part of `supabase/scheduled-jobs.sql` and follow [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md) |
 | ❓ Not verifiable from outside | Auth Site URL / Redirect URLs, MFA (TOTP) setting, first super admin, Stripe and Resend secrets, Stripe Customer Portal, scheduled jobs | Only visible in your dashboards |
 
 The checklist **"What's left for you"** at the end of this section is the short version of the steps below.
@@ -385,11 +386,12 @@ If an email shows `failed`, `last_error` says why (often an unverified domain or
 
 ## Step 14. Payments and check-in (Stripe test mode)
 
-Follow **SETUP.md section 6** for the Stripe account, the test secret key, the webhook endpoint (five events) and
+Follow **SETUP.md section 6** for the Stripe account, the test secret key, the webhook endpoint (thirteen events) and
 its signing secret. Then:
 
 1. Nothing to redeploy: functions read secrets when they run. (By hand, if ever needed: `npx supabase functions deploy --use-api`.)
-2. Install the three scheduled jobs: **SQL Editor** → paste `supabase/scheduled-jobs.sql` → **Run**.
+2. Install the scheduled jobs: **SQL Editor** → paste `supabase/scheduled-jobs.sql` → **Run** (eight jobs; Admin →
+   Operations → Scheduled jobs shows each one and its last run).
 3. Connect Supabase Auth email to Resend (SETUP.md 6.10), so door staff invitations arrive.
 4. Set up the first event in **Admin → Events and tickets → Manage**: fill in **Event details** (start, venue,
    tick the venue-permission box only once the venue has confirmed in writing; capacity is optional, blank means no

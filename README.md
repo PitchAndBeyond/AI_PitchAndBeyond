@@ -13,7 +13,8 @@ The site is in **waitlist mode**; payments are **test mode only**.
 |---|---|---|
 | ✅ **Verified in production** (read-only) | Database data and Row Level Security as seen by visitors; all 15 Edge Functions deployed; VIP Club migrations and settings; Cloudflare security headers; pages loading events, prices, agenda and settings from the live database (real browser on the live origin, with this repository's files) | Checked with `scripts/test-production.sh` (see "Testing") |
 | ✅ **Built and tested locally only** | Form submissions, admin dashboard + MFA sign-in, emails, ticket checkout (Stripe test mode), webhook, tickets + QR, check-in, door staff, complimentary tickets, presenter payments | Code exists and automated tests pass with simulated services. **Not yet exercised in production**: needs the remaining setup below |
-| ❌ **Blocking, needs you** | `ALLOWED_ORIGINS` and `EMAIL_CRON_SECRET` secrets, Auth URLs/sign-ups, first super admin, Resend (needs your own domain), Stripe test keys | Exact steps: **DEPLOYMENT.md → "What's left for you"** |
+| ✅ **Built and tested locally (Phase A operations)** | Admin → Operations (email delivery, quota, scheduled jobs, Stripe webhooks, disputes, refunds owed, free-plan usage, alert email), email quota handling, retention, CI workflow | **Not in production** until the Phase A pull request is merged and docs/OPERATIONS_RUNBOOK.md §1 is done |
+| ❌ **Blocking, needs you** | `EMAIL_CRON_SECRET` secret (`ALLOWED_ORIGINS` is set), Auth URLs/sign-ups, first super admin, Resend (needs your own domain), Stripe test keys | Exact steps: **DEPLOYMENT.md → "What's left for you"** |
 | ✅ **Deployed, partly verified (VIP)** | VIP Club + Beyond Network: one-minute registration, email verification, personal dashboard, private member directory with search/filters/suggestions, complimentary period until June 1, 2027 then $4.99/month (Stripe test mode, Checkout + Customer Portal), membership emails, admin VIP tools, account deletion | Database part verified live (read-only). Sign-up, subscriptions and emails **not yet exercised in production**: needs the setup in DEPLOYMENT.md → "What's left for you" |
 | ✅ **Built and tested locally (LinkedIn)** | Optional "Continue with LinkedIn" (Supabase Auth, LinkedIn OpenID Connect), connect/disconnect LinkedIn on an existing account, professional headline (searchable, under the name), LinkedIn photo with initials fallback | **Not in production** until the LinkedIn pull request is merged. **LinkedIn sign-in is not operational** until the LinkedIn app and Supabase provider are configured (SETUP.md §8) and hand-tested |
 | ❌ **Not built** | Live payments, multi-city admin, editing page text from the admin, internal messaging (by design: members connect on LinkedIn) | See "Later stages" |
@@ -288,18 +289,31 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Markers by status (Planned gray, Launching soon pulsing gold, Active solid gold, Boston halo), flowing gold connections, quarter selector, open-on-click tooltips with "See upcoming events" (`events.html?city=`) or "Become a City Partner" (`partners.html?city=` preselects the city) | Completed, tested (browser, desktop + phone + keyboard + reduced motion) |
 | Admin → Partners: ↑/↓ reorder, remove from / show on the roadmap, applications by location | Completed, tested (browser; the database functions are the ones from migration 29) |
 
+### Q1 2027 Phase A: operational foundation ✅ (built and tested locally; not yet in production)
+Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup and weekly checks: [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md).
+| Item | Status |
+|---|---|
+| Admin → Operations: issues list, email counts and quota meters, email job status, delivery log (filter, search, paging, retry/cancel, no email contents), scheduled jobs with last run and failures, Stripe events and payments, disputes, refunds owed, free-plan usage with 80%/100% warnings, alert address and limits | Completed, tested (DB + browser) — **requires deployed Supabase**; job history needs pg_cron |
+| Email quota (migration 31): claims stop at the daily/monthly limit, ticket/payment emails first, Resend quota and rate-limit replies wait without using a try, paced sends, worker heartbeat, admin retry sends a fresh copy | Completed, tested (DB + functions) — **requires Resend** for real delivery |
+| Hourly operations check emails the configured address once a day per set of problems (`ops_alert` template); daily event completion; daily retention (old rate limits, webhook events, email contents, job history) | Completed, tested (DB + functions) — **requires pg_cron** (`supabase/scheduled-jobs.sql`) |
+| Stripe: disputes recorded (`payment_disputes`, admin-only), VIP invoice refunds from the dashboard recorded (net VIP revenue), deleted members' events acknowledged and their subscription cancelled, duplicate VIP subscription refunded and cancelled | Completed, tested (DB + functions) — **requires Stripe test mode** and the 3 dispute events on the endpoint |
+| Event page: ticket sales end prefilled (saving no longer clears it); refunds still owed after a cancellation | Completed, tested (browser) |
+| Security and privacy: email queue contents hidden from API reads, door-staff search by name only, hidden members' photos no longer readable, records without a city admin-only (no longer filed under Boston), masked email on the checkout page, rate limit and Turnstile fail closed, staff invitations roll back when the grant fails, `default_staff_expiry` private | Completed, tested (DB + functions) |
+| CI: `.github/workflows/tests.yml` runs the database, function and browser suites on pull requests and `main` (no secrets, no deploys) | Written; **runs only once pushed to GitHub** — see the pull request's checks |
+| `scripts/check-production.mjs`: CORS check no longer counts `latest-video` (public by design); new Operations checks | Completed |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
-- **Ops:** multi-city admin, admin-managed media library, user/role management UI, Cookie and Analytics Notice page, CI workflow, ADMIN_GUIDE, SECURITY, COSTS, LAUNCH_CHECKLIST.
+- **Ops:** multi-city admin, admin-managed media library, user/role management UI, Cookie and Analytics Notice page, ADMIN_GUIDE, SECURITY, COSTS, LAUNCH_CHECKLIST.
 
 ## Testing
 
 | Command | What it runs |
 |---|---|
 | `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (25 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
-| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (62 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (93, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 roadmap map, quarter selector, city links, City Partner form and admin (190) |
+| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (69 tests) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 roadmap map, quarter selector, city links, City Partner form and admin (190) + header navigation (102) + Admin → Operations (52) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 
@@ -320,7 +334,8 @@ Supabase project, Cloudflare Pages, domain, Stripe (test mode first), Resend + D
 - Beyond Connections page addresses keep their original 2026 slugs (e.g. `2027-04-find-your-next-collaborator` now shows "Find Your Next Co-Founder") so shared links keep working.
 - Stripe advises against collecting personal data in Checkout custom fields; we collect only the attendee's name there (needed on the ticket). Confirm this with your legal review.
 - Partial refunds keep the ticket valid; only full refunds cancel it.
-- Event cancellation emails everyone, but refunds are issued by hand in Stripe (a list is provided).
+- Event cancellation emails everyone, but refunds are issued by hand in Stripe (the event page keeps a list of refunds still owed until Stripe reports each one).
+- Edge Function call counts aren't visible to the database: Admin → Operations says so and points to Supabase → Project usage.
 - The admin dashboard loads up to 5,000 rows per tab and searches in the browser. That's fine at launch scale; add server-side paging later.
 - Screenshots were reviewed at desktop and phone widths in headless Chromium. Check the live site on a real phone too.
 - No automated accessibility audit (e.g. axe) has been run. Keyboard, focus, headings and labels were checked by tests.
