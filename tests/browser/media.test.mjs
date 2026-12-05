@@ -97,7 +97,7 @@ for (const width of [320, 390, 768, 1280]) {
   ok(JSON.stringify(hrefs.map(h => h[0])) === JSON.stringify(["https://www.youtube.com/@ai.businessmindset", "https://www.instagram.com/ai_businessmindset/reels/",
     "https://www.tiktok.com/@ai.business.minds", "https://www.linkedin.com/company/ai-pitch-beyond/"]), `media-${width}`, `hrefs ${hrefs.map(h => h[0])}`);
   ok(hrefs.every(h => h[1] === "_blank" && /noopener/.test(h[2]) && /noreferrer/.test(h[2]) && h[3]), `media-${width}`, "new tab + rel + icons");
-  ok(hrefs[3][4] === "Follow on LinkedIn (opens in a new tab)", `media-${width}`, `LinkedIn label: ${hrefs[3][4]}`);
+  ok(hrefs[3][4] === "LinkedIn (opens in a new tab)", `media-${width}`, `LinkedIn label: ${hrefs[3][4]}`);
   ok(await page.locator('.follow a[data-social="linkedin"] .follow__icon svg').count() === 1, `media-${width}`, "LinkedIn icon");
   const rects = await links.evaluateAll(as => as.map(a => { const r = a.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right)]; }));
   if (width > 480) ok(new Set(rects.map(r => r[1])).size === 1, `media-${width}`, `links not in one row: ${JSON.stringify(rects)}`);
