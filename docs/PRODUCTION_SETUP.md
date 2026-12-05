@@ -21,9 +21,10 @@ check needs an event that hasn't happened yet. **Owner** = needs the owner's acc
 | 8 | Operations alerts to `contact@aipitchandbeyond.com` | Done, not verified | `platform_settings.ops_alerts` + audit log; the first alert is only sent when the hourly check finds a problem |
 | 9 | DNS moved from Namecheap to Cloudflare (free plan); Namecheap Private Email (`contact@`) kept | Verified | Nameservers `harley`/`princess.ns.cloudflare.com`; MX `mx1`/`mx2.privateemail.com`, autodiscover/autoconfig/SRV, all Resend records resolve; DKIM value identical to Resend's |
 | 10 | `ALLOWED_ORIGINS` = pages.dev + `https://aipitchandbeyond.com` + `https://www.aipitchandbeyond.com` | Verified | CORS preflight answers each of the three origins; other origins get the default |
-| 11 | Custom domain `aipitchandbeyond.com` on Cloudflare Pages | Verified | HTTPS 200, same page as pages.dev, security headers present |
-| 12 | Custom domain `www.aipitchandbeyond.com` | Owner (in progress) | |
-| 13 | Site switched to the custom domain (canonical, Open Graph, sitemap, robots.txt, `SITE.siteUrl`) and `SITE_URL` secret | Open | Prepared on a branch; published only after 11 and 12 are verified |
+| 11 | Custom domain `aipitchandbeyond.com` on Cloudflare Pages (DNS: proxied CNAME `@` → `ai-pitchandbeyond.pages.dev`) | Verified | HTTPS 200, identical page to pages.dev, security headers present; headless browser on 7 pages without site errors |
+| 12 | Custom domain `www.aipitchandbeyond.com` (proxied CNAME `www`) | Verified | Same checks as 11 |
+| 13 | Site switched to the custom domain (canonical, Open Graph, structured data, sitemap, robots.txt, `SITE.siteUrl`), `SITE_URL` secret, `ALLOWED_ORIGINS` with the custom domain first | Verified after merge | `check-production.mjs` against the new domain |
+| 13a | Redirect `www` → `aipitchandbeyond.com`; switch off Cloudflare Web Analytics auto-injection (its beacon is blocked by our CSP) | Owner | Free Cloudflare rules; until then both addresses serve the same site and canonical links point to `aipitchandbeyond.com` |
 | 14 | Supabase Auth: Site URL + Redirect URLs | Owner | The setup token lacks `project_admin_write`, so this is done in the dashboard |
 | 15 | Supabase Auth: custom SMTP through Resend | Owner | Same reason as 14 |
 | 16 | Stripe test mode: secret key, webhook endpoint (13 events), webhook secret, Customer Portal | Owner + Claude | Not started; no Stripe secrets exist yet, so checkout is off |
