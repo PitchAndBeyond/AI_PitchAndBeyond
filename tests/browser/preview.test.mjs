@@ -65,6 +65,11 @@ for (const p of pages) {
   }
   ok(resp.status() === 200, p, `HTTP ${resp.status()}`);
   ok(errors.length === 0, p, errors.join(" | "));
+  // Planned standard prices ($49 general admission, $99 presenter) are never shown publicly (presentation only).
+  if (!p.startsWith("admin")) {
+    const txt = await page.locator("body").innerText();
+    ok(!/\$\s?49\b|\$\s?99\b|planned standard/i.test(txt), p, "shows a planned standard price ($49/$99)");
+  }
 
   const info = await page.evaluate(() => ({
     h1: document.querySelectorAll("h1").length,
@@ -194,10 +199,11 @@ for (const [p, fill] of Object.entries(FORMS)) {
   ok(await pg.locator('.ticket__stub a[href="login.html?next=event.html%3Fe%3D2027-04-find-your-next-collaborator"]').count() === 1, "event.html", "sign-in link keeps the event");
   await pg.goto(BASE + "event.html?e=2027-04-reinventing-education-with-ai", { waitUntil: "networkidle" });
   const rp = await pg.locator(".ticket__stub").innerText();
-  ok(/\$49/.test(rp) && /\$39/.test(rp), "event.html", "regular Pitch Night $49 / VIP $39: " + rp);
+  ok(/Ticket prices to be announced/.test(rp) && !/\$/.test(rp), "event.html", "Pitch Night after the Founding Season: price not announced yet: " + rp);
   await pg.goto(BASE + "event.html?e=2027-01-ai-beyond-the-hype", { waitUntil: "networkidle" });
   const fs = await pg.locator(".ticket__stub").innerText();
   ok(/\$29/.test(fs) && /Founding Season price/.test(fs) && !/VIP/.test(fs), "event.html", "Founding Season has no VIP price: " + fs);
+  ok(!/\$49|planned standard/i.test(fs), "event.html", "Founding Season card shows no planned standard price: " + fs);
   await pg.goto(BASE + "event.html?e=nope", { waitUntil: "networkidle" });
   ok((await pg.locator("h1").textContent()) === "Event not found", "event.html", "unknown slug not handled");
   await pg.close();

@@ -72,11 +72,13 @@ export function ticketCard(ev, { h = 2, buy = false, viewer = "signed_out" } = {
     closed: ev.status === "cancelled" ? "This event has been cancelled." : "Ticket sales for this event have closed.",
   }[state] || "Tickets go on sale once the date and venue are confirmed.";
   const founding = String(ev.planned_month) < "2027-04-01";
-  const vipLabel = ga ? vipLine(ev, ga, viewer) : "";
-  const priceBlock = ga ? `<div><div class="price">${money(ga.price_cents)}</div>
-      <div class="price-note">${founding ? "Founding Season price" : vipLabel ? "Standard price" : "Ticket price"}</div>
-      ${ga.planned_standard_cents ? `<div class="price-note">Planned standard price: ${money(ga.planned_standard_cents)}</div>` : ""}</div>
-      ${vipLabel}` : "";
+  // Presentation only: Pitch Night prices after the Founding Season aren't announced until tickets go on sale. The
+  // price in the database (and what checkout charges) is unchanged; once on sale, the real price is always shown.
+  const announced = founding || state === "on_sale" || ev.event_type !== "AI Pitch Night";
+  const vipLabel = ga && announced ? vipLine(ev, ga, viewer) : "";
+  const priceBlock = !ga ? "" : announced ? `<div><div class="price">${money(ga.price_cents)}</div>
+      <div class="price-note">${founding ? "Founding Season price" : vipLabel ? "Standard price" : "Ticket price"}</div></div>
+      ${vipLabel}` : `<div class="price-note">Ticket prices to be announced</div>`;
   const pill = SALES_PILL[state] || STATUS_LABEL[ev.status] || ev.status;
   return `<article class="ticket" aria-labelledby="ev-title" id="tickets">
     <div class="ticket__main">

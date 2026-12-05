@@ -112,8 +112,8 @@ export const FALLBACK_EVENTS = RAW.map(([m,type,theme,slug,description],i)=>({
   // VIP discounts never combine with Founding Season pricing.
   ticket_types: type==="AI Pitch Night"
     ? (founding(m)
-      ? [{name:"General Admission",kind:"general",price_cents:2900,vip_price_cents:null,planned_standard_cents:4900},
-         {name:"Startup Presenter",kind:"presenter",price_cents:5900,vip_price_cents:null,planned_standard_cents:9900}]
+      ? [{name:"General Admission",kind:"general",price_cents:2900,vip_price_cents:null},
+         {name:"Startup Presenter",kind:"presenter",price_cents:5900,vip_price_cents:null}]
       : [{name:"General Admission",kind:"general",price_cents:4900,vip_price_cents:3900},
          {name:"Startup Presenter",kind:"presenter",price_cents:9900,vip_price_cents:null}])
     : [{name:"General Admission",kind:"general",price_cents:2900,vip_price_cents:1900}]
