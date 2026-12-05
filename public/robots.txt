@@ -10,4 +10,4 @@ Disallow: /network.html
 Disallow: /profile.html
 Disallow: /settings.html
 Disallow: /directory.html
-Sitemap: https://ai-pitchandbeyond.pages.dev/sitemap.xml
+Sitemap: https://aipitchandbeyond.com/sitemap.xml

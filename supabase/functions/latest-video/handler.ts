@@ -23,7 +23,7 @@ export const CHECK_EVERY_MS = 60 * 60 * 1000;
 export const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
 const ID = /^[A-Za-z0-9_-]{11}$/;
 const CHANNEL = /^UC[A-Za-z0-9_-]{22}$/;
-const UA = { "user-agent": "Mozilla/5.0 (compatible; AIPitchAndBeyond/1.0; +https://ai-pitchandbeyond.pages.dev)",
+const UA = { "user-agent": "Mozilla/5.0 (compatible; AIPitchAndBeyond/1.0; +https://aipitchandbeyond.com)",
              "cookie": "SOCS=CAI; CONSENT=YES+1" };
 
 type Row = Record<string, any>;
