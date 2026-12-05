@@ -12,7 +12,7 @@ const { spec: partner } = await import("../../supabase/functions/submit-partner-
 const { spec: contact } = await import("../../supabase/functions/submit-contact/handler.ts");
 const { spec: vip } = await import("../../supabase/functions/join-vip-list/handler.ts");
 const { spec: waitlist } = await import("../../supabase/functions/join-waitlist/handler.ts");
-const { sendEmailsHandler, classify } = await import("../../supabase/functions/send-emails/handler.ts");
+const { sendEmailsHandler, classify, quotaWait, idempotencyKey } = await import("../../supabase/functions/send-emails/handler.ts");
 const { renderEmail, TEMPLATE_NAMES } = await import("../../supabase/functions/_shared/email-templates.ts");
 const V = await import("../../supabase/functions/_shared/validate.ts");
 
@@ -22,6 +22,7 @@ class FakeDb {
   rpcs: [string, Row][] = [];
   inserts: [string, Row | Row[]][] = [];
   rateAllowed = true;
+  rateError: unknown = null;
   duplicateTables = new Set<string>();
   rpcResults: Record<string, unknown> = {};
   // other tables read with .eq(<key column>, value).maybeSingle(), keyed by that first value
@@ -40,7 +41,7 @@ class FakeDb {
   };
   rpc(name: string, args: Row = {}) {
     this.rpcs.push([name, args]);
-    if (name === "rate_limit_hit") return Promise.resolve({ data: this.rateAllowed, error: null });
+    if (name === "rate_limit_hit") return Promise.resolve({ data: this.rateError ? null : this.rateAllowed, error: this.rateError });
     return Promise.resolve({ data: this.rpcResults[name] ?? null, error: null });
   }
   from(table: string) {
@@ -121,6 +122,13 @@ Deno.test("Rate limit: 429 and nothing saved", async () => {
   assertEquals(r.status, 429);
   assertEquals(db.inserts.length, 0);
   assertEquals(db.rpcs[0][1].p_bucket, "contact:1.2.3.4");
+});
+
+Deno.test("Rate limit: a failing check refuses the submission (fails closed)", async () => {
+  const db = new FakeDb(); db.rateError = { message: "db down" };
+  const r = await run(contact, { name: "A", email: "a@a.dev", topic: "general", message: "hi" }, { db });
+  assertEquals(r.status, 503);
+  assertEquals(db.inserts.length, 0);
 });
 
 // ---------- startup applications ----------
@@ -325,7 +333,7 @@ Deno.test("Templates: every template renders, payload is escaped, text has no HT
     const payload: Record<string, unknown> = Object.fromEntries(fields.map(f => [f, X]));
     Object.assign(payload, { ticket_path: "/ticket.html?t=abc", pay_path: "/presenter-pay.html?p=abc", event_path: "/event.html?e=x",
       amount_cents: 2900, price_cents: 5900, currency: "usd", reason: t === "ticket_cancelled" ? "event_cancelled" : undefined, paid: true,
-      days_left: 7, access: "complimentary", ends: "period_end", dashboard_path: "/dashboard.html" });
+      days_left: 7, access: "complimentary", ends: "period_end", dashboard_path: "/dashboard.html", issues: [{ level: "error", text: X }] });
     const r = renderEmail(t, payload, "https://aipitch.test/");
     assert(r.subject.length > 0 && !r.subject.includes("\n"), t);
     assertFalse(r.html.includes("<script>x"), t);
@@ -338,6 +346,19 @@ Deno.test("Templates: every template renders, payload is escaped, text has no HT
   assertStringIncludes(refund.text, "$29.00");
   const tk = renderEmail("ticket_confirmation", { name: "Ann", event_label: "E", ticket_kind: "General admission", ticket_path: "/ticket.html?t=TOK" }, "https://a.test/");
   assertStringIncludes(tk.text, "https://a.test/ticket.html?t=TOK");
+});
+
+Deno.test("ops_alert lists the issues and links to Admin → Operations; footers give the right reason", () => {
+  const r = renderEmail("ops_alert", { issues: [{ code: "email_stalled", level: "error", text: "3 emails <overdue>" },
+    { code: "usage_db", level: "warning", text: "Database at 82%" }] }, "https://a.test");
+  assertMatch(r.subject, /2 items need attention \(action needed\)/);
+  assertStringIncludes(r.text, "Action needed: 3 emails <overdue>");
+  assertStringIncludes(r.html, "3 emails &lt;overdue&gt;");
+  assertStringIncludes(r.text, "https://a.test/admin/operations.html");
+  assertStringIncludes(r.text, "operations alerts");
+  assertStringIncludes(renderEmail("ticket_confirmation", {}, "https://a.test").text, "ticket or presenter booking");
+  assertStringIncludes(renderEmail("vip_welcome", {}, "https://a.test").html, "member of the Beyond Network");
+  assertStringIncludes(renderEmail("waitlist_confirmation", {}, "https://a.test").text, "submitted a form");
 });
 
 Deno.test("Templates match the database CHECK list", async () => {
@@ -353,17 +374,20 @@ Deno.test("Templates match the database CHECK list", async () => {
 
 // ---------- send-emails worker ----------
 const SECRET = "s".repeat(32);
-function worker(responses: (number | Error)[], db = new FakeDb(), env: Row = {}) {
+function worker(responses: (number | Error | [number, Row])[], db = new FakeDb(), env: Row = {}) {
   const sent: { headers: Headers; body: Row }[] = [];
+  const sleeps: number[] = [];
   const fetchFake = (_u: string | URL | Request, init?: RequestInit) => {
     const next = responses.shift()!;
     sent.push({ headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
     if (next instanceof Error) return Promise.reject(next);
-    return Promise.resolve(new Response(JSON.stringify({ id: `re_${next}` }), { status: next }));
+    const [status, body] = Array.isArray(next) ? next : [next, { id: `re_${next}` }];
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
   };
   const allEnv: Row = { EMAIL_CRON_SECRET: SECRET, RESEND_API_KEY: "re_test", EMAIL_FROM: "AI Pitch & Beyond <hi@aipitch.test>", SITE_URL: "https://aipitch.test", ...env };
-  const h = sendEmailsHandler({ db: () => db, fetch: fetchFake as typeof fetch, env: k => allEnv[k] as string | undefined });
-  return { h, db, sent };
+  const h = sendEmailsHandler({ db: () => db, fetch: fetchFake as typeof fetch, env: k => allEnv[k] as string | undefined,
+    sleep: ms => { sleeps.push(ms); return Promise.resolve(); }, now: () => new Date("2027-01-15T18:30:00Z") });
+  return { h, db, sent, sleeps };
 }
 const call = (h: (r: Request) => Promise<Response>, secret = SECRET) =>
   h(new Request("https://fn.test/", { method: "POST", headers: { "x-cron-secret": secret } }));
@@ -380,7 +404,7 @@ Deno.test("send-emails: sent / permanent / retry / network error are recorded co
   db.rpcResults.claim_emails = [mk(1), mk(2), mk(3), mk(4), { ...mk(5), template: "bogus" }];
   const { h, sent } = worker([200, 422, 503, new Error("ECONNRESET")], db);
   const r = await (await call(h)).json();
-  assertEquals(r, { ok: true, sent: 1, retry: 2, failed: 2 });
+  assertEquals(r, { ok: true, sent: 1, retry: 2, failed: 2, deferred: 0 });
   assertEquals(sent[0].headers.get("idempotency-key"), "k1");
   assertEquals(sent[0].body.to, ["p1@x.dev"]);
   assert(typeof sent[0].body.text === "string" && typeof sent[0].body.html === "string");
@@ -393,6 +417,45 @@ Deno.test("send-emails: sent / permanent / retry / network error are recorded co
     ["mark_email_failed", "m5", true],
   ]);
   assertEquals(sent.length, 4); // the unrenderable email never reached Resend
+});
+
+Deno.test("send-emails: Resend daily quota defers this email and the rest of the batch, without using attempts", async () => {
+  const db = new FakeDb();
+  const mk = (n: number) => ({ id: `m${n}`, dedupe_key: `k${n}`, to_email: `p${n}@x.dev`, template: "waitlist_confirmation", payload: { name: "P", event_label: "E" } });
+  db.rpcResults.claim_emails = [mk(1), mk(2), mk(3)];
+  const { h, sent, sleeps } = worker([200, [429, { name: "daily_quota_exceeded", message: "quota" }]], db);
+  assertEquals(await (await call(h)).json(), { ok: true, sent: 1, retry: 0, failed: 0, deferred: 2 });
+  assertEquals(sent.length, 2, "nothing sent after the quota was reached");
+  assertEquals(sleeps, [550], "sends are paced under Resend's rate limit");
+  const deferred = db.rpcs.filter(([n]) => n === "mark_email_deferred");
+  assertEquals(deferred.map(([, a]) => [a.p_id, a.p_until]), [["m2", "2027-01-16T00:05:00.000Z"], ["m3", "2027-01-16T00:05:00.000Z"]]);
+  assertFalse(db.rpcs.some(([n]) => n === "mark_email_failed"));
+  const beat = db.rpcs.find(([n]) => n === "email_worker_heartbeat")![1].p_result as Row;
+  assertEquals([beat.ok, beat.deferred, beat.quota_until], [true, 2, "2027-01-16T00:05:00.000Z"]);
+});
+
+Deno.test("send-emails: rate limit and monthly quota waits; idempotency key per administrator retry", () => {
+  const now = new Date("2027-01-31T23:59:00Z");
+  assertEquals(quotaWait(200, {}, now), null);
+  assertEquals(quotaWait(500, {}, now), null);
+  assertEquals(quotaWait(429, { name: "rate_limit_exceeded" }, now), { until: new Date("2027-02-01T00:00:00Z"), stopBatch: false });
+  assertEquals(quotaWait(429, { name: "monthly_quota_exceeded" }, now)?.until.toISOString(), "2027-02-01T00:05:00.000Z");
+  assertEquals(quotaWait(429, { name: "daily_quota_exceeded" }, new Date("2027-12-31T10:00:00Z"))?.until.toISOString(), "2028-01-01T00:05:00.000Z");
+  assertEquals(idempotencyKey({ dedupe_key: "k" }), "k");
+  assertEquals(idempotencyKey({ dedupe_key: "k", send_generation: 0 }), "k");
+  assertEquals(idempotencyKey({ dedupe_key: "k", send_generation: 2 }), "k:r2");
+});
+
+Deno.test("send-emails: a misconfigured worker records why (after the secret check), and claims nothing", async () => {
+  const db = new FakeDb();
+  const { h, sent } = worker([], db, { RESEND_API_KEY: undefined });
+  assertEquals((await call(h)).status, 500);
+  assertEquals(sent.length, 0);
+  assertEquals(db.rpcs.map(([n]) => n), ["email_worker_heartbeat"]);
+  assertEquals((db.rpcs[0][1].p_result as Row).ok, false);
+  const db2 = new FakeDb();
+  await call(worker([], db2, { RESEND_API_KEY: undefined }).h, "wrong");
+  assertEquals(db2.rpcs.length, 0, "an unauthenticated caller cannot write the heartbeat");
 });
 
 Deno.test("Resend status classification", () => {

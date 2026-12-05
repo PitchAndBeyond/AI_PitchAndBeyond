@@ -56,6 +56,8 @@ class FakeStripe implements StripeApi {
   createCustomer(params: Row, key: string) { this.customers.push({ ...params, key }); return Promise.resolve({ id: "cus_new" }); }
   createPortalSession(customer: string, _url: string) { this.portals.push(customer); return Promise.resolve({ url: "https://billing.stripe.com/p/session_1" }); }
   cancelSubscription(id: string) { this.cancelled.push(id); return Promise.resolve(); }
+  subRefunds: { id: string; key: string }[] = [];
+  refundLatestSubscriptionPayment(id: string, key: string) { this.subRefunds.push({ id, key }); return Promise.resolve({ id: "re_sub" }); }
 }
 const env = (k: string) => ({ SITE_URL: "https://aipitch.test" } as Row)[k];
 
@@ -261,18 +263,21 @@ Deno.test("webhook: charge.refunded recorded; unknown payment → 500 so Stripe 
 });
 
 // ---------- admin-invite-staff ----------
-function invite(body: Row, opts: { auth?: string; isAdmin?: boolean; exists?: boolean; grantError?: string } = {}) {
+function invite(body: Row, opts: { auth?: string; isAdmin?: boolean; exists?: boolean; grantError?: string; grantCode?: string; inviteError?: string } = {}) {
   const svc = new FakeDb() as FakeDb & { auth: any }; const me = new FakeDb();
   svc.results.auth_user_exists = opts.exists ?? false;
-  const invites: Row[] = [];
-  svc.auth = { admin: { inviteUserByEmail: (email: string, o: Row) => { invites.push({ email, ...o }); return Promise.resolve({ error: null }); } } };
+  const invites: Row[] = []; const deleted: string[] = [];
+  svc.auth = { admin: {
+    inviteUserByEmail: (email: string, o: Row) => { invites.push({ email, ...o });
+      return Promise.resolve(opts.inviteError ? { data: null, error: { message: opts.inviteError } } : { data: { user: { id: "new-user" } }, error: null }); },
+    deleteUser: (id: string) => { deleted.push(id); return Promise.resolve({ error: null }); } } };
   me.results.is_admin = opts.isAdmin ?? true;
-  if (opts.grantError) me.errors.admin_grant_event_staff = { message: opts.grantError };
+  if (opts.grantError) me.errors.admin_grant_event_staff = { message: opts.grantError, code: opts.grantCode ?? "22023" };
   else me.results.admin_grant_event_staff = { expires_at: "2027-01-24T05:00:00Z" };
   let usedAuth = "";
   const h = inviteHandler({ db: () => svc, userDb: a => { usedAuth = a; return me; }, env });
   return h(new Request("https://fn.test/", { method: "POST", headers: { origin: "https://aipitch.test", ...(opts.auth === "" ? {} : { authorization: opts.auth ?? "Bearer jwt-of-admin" }) },
-    body: JSON.stringify(body) })).then(async r => ({ status: r.status, body: await r.json(), invites, me, usedAuth }));
+    body: JSON.stringify(body) })).then(async r => ({ status: r.status, body: await r.json(), invites, me, usedAuth, deleted }));
 }
 const EV = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 Deno.test("admin-invite-staff: admin + MFA only; invites new people; grant runs as the admin", async () => {
@@ -291,6 +296,14 @@ Deno.test("admin-invite-staff: admin + MFA only; invites new people; grant runs 
   assertEquals(again.me.named("admin_grant_event_staff")[0].p_expires, "2027-01-25T12:00:00.000Z");
   const refused = await invite({ email: "d@x.dev", event_id: EV }, { exists: true, grantError: "The access expiry must be in the future." });
   assertEquals(refused.status, 400); assertMatch(refused.body.error, /future/);
+  // a new person invited, then the grant fails: the invited account is removed, internal errors aren't shown
+  const rolled = await invite({ email: "new@x.dev", event_id: EV }, { grantError: "permission denied for table event_staff", grantCode: "42501" });
+  assertEquals(rolled.status, 400); assertEquals(rolled.deleted, ["new-user"]);
+  assertFalse(rolled.body.error.includes("permission denied"));
+  const past = await invite({ email: "new@x.dev", event_id: EV, expires_at: "2020-01-01T00:00:00Z" });
+  assertEquals(past.status, 400); assertEquals(past.invites.length, 0, "checked before anyone is invited");
+  const bad = await invite({ email: "new@x.dev", event_id: EV }, { inviteError: "Database error: secret internals" });
+  assertEquals(bad.status, 502); assertFalse(bad.body.error.includes("internals"));
 });
 
 // ======================= VIP membership functions =======================
@@ -375,6 +388,32 @@ Deno.test("delete-account: confirmation, admins refused, subscription cancelled 
   assertEquals(f.status, 502); assertEquals(f.deleted, [], "account kept when the subscription couldn't be cancelled");
 });
 
+Deno.test("webhook: disputes recorded (created/updated/closed), idempotent; failures retried", async () => {
+  const dispute = (type: string, status: string) => ({ id: `evt_${type}`, type, livemode: false, data: { object: {
+    id: "dp_1", charge: "ch_1", payment_intent: "pi_A", amount: 2900, currency: "usd", reason: "fraudulent", status } } });
+  let db = new FakeDb(); db.results.record_dispute = [{ result: "recorded", linked: "payment" }, { result: "updated", linked: "payment" }];
+  let { h } = hook(db);
+  assertEquals((await (await h(await signed(dispute("charge.dispute.created", "needs_response")))).json()).result, "dispute_recorded");
+  assertEquals((await (await h(await signed(dispute("charge.dispute.closed", "lost")))).json()).result, "dispute_updated");
+  assertEquals(db.named("record_dispute")[0], { p_dispute: "dp_1", p_charge: "ch_1", p_payment_intent: "pi_A", p_amount: 2900,
+    p_currency: "usd", p_reason: "fraudulent", p_status: "needs_response", p_livemode: false });
+  db = new FakeDb(); db.errors.record_dispute = { message: "db down" }; ({ h } = hook(db));
+  assertEquals((await h(await signed(dispute("charge.dispute.updated", "under_review")))).status, 500);
+});
+
+Deno.test("webhook: refunds of VIP invoice charges made in the Stripe dashboard are recorded", async () => {
+  const ev = (o: Row) => ({ id: "evt_vr", type: "charge.refunded", livemode: false, data: { object: { id: "ch_9", amount_refunded: 499, ...o } } });
+  let db = new FakeDb(); db.results.vip_record_invoice_refund = { result: "recorded" };
+  let { h } = hook(db);
+  assertEquals((await (await h(await signed(ev({ invoice: "in_1" })))).json()).result, "vip_refund_recorded");
+  assertEquals(db.named("vip_record_invoice_refund")[0], { p_invoice: "in_1", p_amount_refunded: 499 });
+  db = new FakeDb(); db.results.vip_record_invoice_refund = { result: "unknown" }; ({ h } = hook(db));
+  assertEquals((await (await h(await signed(ev({ invoice: "in_other" })))).json()).result, "ignored", "someone else's invoice");
+  db = new FakeDb(); ({ h } = hook(db));
+  assertEquals((await (await h(await signed(ev({})))).json()).result, "ignored");
+  assertEquals(db.named("record_refund").length + db.named("vip_record_invoice_refund").length, 0);
+});
+
 Deno.test("webhook: VIP subscription events (both Stripe API shapes), duplicates, invoices, foreign events", async () => {
   const sub = (extra: Row = {}) => ({ id: "evt_s", type: "customer.subscription.updated", livemode: false, created: 1800000000, data: { object: {
     id: "sub_1", customer: "cus_1", status: "active", cancel_at_period_end: true, metadata: { app: "aipb", kind: "vip", user_id: UID },
@@ -390,8 +429,20 @@ Deno.test("webhook: VIP subscription events (both Stripe API shapes), duplicates
   db = new FakeDb(); db.results.vip_apply_subscription = { result: "duplicate", keep: "sub_0" }; ({ h, fake } = hook(db));
   assertEquals((await (await h(await signed(sub()))).json()).result, "duplicate_cancelled");
   assertEquals(fake.cancelled, ["sub_1"]);
-  db = new FakeDb(); db.results.vip_apply_subscription = { result: "unknown_member" }; ({ h } = hook(db));
+  assertEquals(fake.subRefunds, [{ id: "sub_1", key: "dupsub-refund:sub_1" }], "the duplicate's payment is refunded once");
+  db = new FakeDb(); db.results.vip_apply_subscription = { result: "unknown_member" }; db.results.vip_user_deleted = false; ({ h } = hook(db));
   assertEquals((await h(await signed(sub()))).status, 500, "retry until the membership exists");
+  // a member who deleted their account: acknowledged (no endless retries) and future billing stopped
+  db = new FakeDb(); db.results.vip_apply_subscription = { result: "unknown_member" }; db.results.vip_user_deleted = true; ({ h, fake } = hook(db));
+  assertEquals((await (await h(await signed(sub()))).json()).result, "deleted_member");
+  assertEquals(db.named("vip_user_deleted")[0], { p_user: UID });
+  assertEquals(fake.cancelled, ["sub_1"]);
+  db = new FakeDb(); db.results.vip_apply_subscription = { result: "unknown_member" }; db.results.vip_user_deleted = true; ({ h, fake } = hook(db));
+  await h(await signed(sub({ status: "canceled" })));
+  assertEquals(fake.cancelled, [], "an already cancelled subscription is not cancelled again");
+  db = new FakeDb(); db.results.vip_apply_subscription = { result: "unknown_member" }; ({ h } = hook(db));
+  assertEquals((await h(await signed(sub({ metadata: { app: "aipb", kind: "vip", user_id: "not-a-uuid" } })))).status, 500);
+  assertEquals(db.named("vip_user_deleted").length, 0, "no lookup for a malformed user id");
   db = new FakeDb(); ({ h } = hook(db));
   await h(await signed(sub({ metadata: { app: "someone-else" } })));
   assertEquals(db.named("vip_apply_subscription").length, 0);
@@ -406,6 +457,10 @@ Deno.test("webhook: VIP subscription events (both Stripe API shapes), duplicates
   db = new FakeDb(); ({ h } = hook(db));
   await h(await signed({ ...inv, data: { object: { ...inv.data.object, parent: null } } }));
   assertEquals(db.named("vip_record_invoice").length, 0, "foreign invoice ignored");
+  db = new FakeDb(); db.results.vip_record_invoice = { result: "unknown_member" }; db.results.vip_user_deleted = true; ({ h } = hook(db));
+  const invDel = { ...inv, data: { object: { ...inv.data.object, parent: { subscription_details: { subscription: "sub_1",
+    metadata: { app: "aipb", kind: "vip", user_id: UID } } } } } };
+  assertEquals((await (await h(await signed(invDel))).json()).result, "deleted_member");
   // subscription checkout completion never goes through ticket confirmation
   db = new FakeDb(); ({ h } = hook(db));
   const res = await h(await signed(completed({ mode: "subscription", metadata: { app: "aipb", kind: "vip", user_id: UID } })));

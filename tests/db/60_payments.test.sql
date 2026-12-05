@@ -42,7 +42,7 @@ do $$ declare r jsonb; t record; begin
   assert (select count(*) from tickets where payment_id = t.payment_id) = 1, 'W2g one ticket';
   assert (select count(*) from email_outbox where dedupe_key = 'ticket:' || t.id and template = 'ticket_confirmation') = 1, 'W2h one email';
   assert (select payload->>'ticket_path' from email_outbox where dedupe_key = 'ticket:' || t.id) = '/ticket.html?t=' || t.token, 'W2i link';
-  assert checkout_status('cs_test_ok')->>'status' = 'confirmed' and checkout_status('cs_test_ok')->>'email' = 'pat@test.dev', 'W2j status';
+  assert checkout_status('cs_test_ok')->>'status' = 'confirmed' and checkout_status('cs_test_ok')->>'email' = 'p•••@test.dev', 'W2j status (email masked, migration 31)';
   assert confirm_checkout('cs_test_never_created', null, null, 1, 0, 0, 'usd', 'x@x.dev', 'X')->>'result' = 'unknown', 'W2k unknown session';
 end $$;
 

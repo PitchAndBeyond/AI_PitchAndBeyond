@@ -1,4 +1,4 @@
--- Scheduled jobs for the payments & check-in stage. Run once in Supabase → SQL Editor, AFTER:
+-- Scheduled jobs (payments & check-in stage, plus operations from Phase A). Run once in Supabase → SQL Editor, AFTER:
 --   1. all migrations are applied (done automatically by the GitHub integration on merge to main), and
 --   2. pg_cron and pg_net are enabled (Database → Extensions).
 -- Safe to re-run: cron.schedule() with an existing job name updates that job.
@@ -30,6 +30,18 @@ select cron.schedule('event-reminders', '17 * * * *', $$ select public.queue_eve
 -- Hourly: VIP membership emails (reminders ~30/7/1 days before the complimentary period ends; one expiry notice).
 -- Access itself never depends on this job: it's computed from the date on every request.
 select cron.schedule('vip-membership', '27 * * * *', $$ select public.vip_membership_jobs(); $$);
+
+-- ---------- Operations (Phase A, migration 31) ----------
+-- Hourly: operations check. Emails the address set in Admin → Operations (at most once a day for the same problems).
+select cron.schedule('ops-health-check', '41 * * * *', $$ select public.ops_alert_job(); $$);
+
+-- Daily 08:20 UTC: dated events that ended more than 6 hours ago become "completed" (sales closed). Undated events
+-- are never touched; Admin → Operations lists them instead.
+select cron.schedule('complete-events', '20 8 * * *', $$ select public.complete_past_events(); $$);
+
+-- Daily 08:35 UTC: retention. Removes old rate-limit rows and processed Stripe events (180 days), removes the
+-- contents (ticket links, names) of sent emails after 30 days and failed ones after 90, trims job history to 14 days.
+select cron.schedule('retention', '35 8 * * *', $$ select public.purge_operational_data(); $$);
 
 -- Check: select jobname, schedule, active from cron.job order by jobname;
 -- Recent runs: select jobname, status, return_message, start_time from cron.job_run_details d

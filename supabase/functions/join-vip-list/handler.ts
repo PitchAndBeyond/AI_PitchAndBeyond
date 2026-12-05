@@ -1,5 +1,5 @@
 // VIP Club founding member list. Interest only: no trial, no payment, no account created.
-import { type FormSpec, insertOnce } from "../_shared/form.ts";
+import { type FormSpec, insertOnce, recordConsent } from "../_shared/form.ts";
 import { email, linkedin, text, yes } from "../_shared/validate.ts";
 
 const validate = (b: Record<string, unknown>) => ({
@@ -18,7 +18,7 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
   async save(d, db) {
     const id = await insertOnce(db, "vip_interest", d);
     if (!id) return { already: true };
-    await db.from("consent_records").insert({ email: d.email, consent_type: "marketing", granted: d.marketing_consent, source: "vip_list_form" });
+    await recordConsent(db, { email: d.email, consent_type: "marketing", granted: d.marketing_consent, source: "vip_list_form" });
     return {};
   },
 };

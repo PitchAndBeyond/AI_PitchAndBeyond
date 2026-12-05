@@ -143,7 +143,7 @@ listed price and the admin dashboard shows the fee separately.
 Only the webhook confirms a ticket; the "payment successful" page never does.
 1. **Developers → Webhooks → Add endpoint** (in newer dashboards: **Workbench → Webhooks → Create an event destination**, type *Webhook endpoint*, *Your account*).
 2. **Endpoint URL:** `https://YOUR-PROJECT-REF.supabase.co/functions/v1/stripe-webhook`
-3. **Events to send** — select exactly these ten (tickets + VIP membership):
+3. **Events to send** — select exactly these thirteen (tickets + VIP membership + disputes):
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
    - `checkout.session.async_payment_failed`
@@ -154,6 +154,12 @@ Only the webhook confirms a ticket; the "payment successful" page never does.
    - `customer.subscription.deleted`
    - `invoice.paid`
    - `invoice.payment_failed`
+   - `charge.dispute.created`
+   - `charge.dispute.updated`
+   - `charge.dispute.closed`
+
+   (An endpoint created earlier with ten events: open it → **Update details / Select events** → add the three
+   `charge.dispute.*` events. Disputes then appear in Admin → Operations.)
 4. Save, then reveal the **Signing secret** (starts with `whsec_`) and store it:
    ```bash
    npx supabase secrets set STRIPE_WEBHOOK_SECRET="whsec_…"   # or dashboard: Edge Functions → Secrets

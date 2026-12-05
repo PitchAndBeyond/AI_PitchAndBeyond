@@ -312,6 +312,32 @@ const ADMIN = { session: {}, aal: "aal2", tables: { events: [{ ...EV, venue_comm
   ok((await calls()).find(c => c[1] === "admin_update_event_details")?.[2].p_capacity === null, "admin-event-nocap", "blank capacity sent as null");
   await ctx.close();
 }
+{ // Phase A: the ticket sales end is prefilled (saving the form no longer clears it); refunds owed listed on a cancelled event
+  const { page, ctx, calls, errors } = await open(`admin/event.html?e=${EV.slug}`, { ...ADMIN,
+    tables: { events: [{ ...EV, timezone: "America/New_York", venue_commercial_ok: true, capacity: null, starts_at: "2027-01-21T23:00:00Z" }], public_settings: [],
+      ticket_types: [{ id: "tt-ga", kind: "general", name: "General Admission", price_cents: 2900, sales_end: "2027-01-21T22:00:00Z" }] },
+    rpc: { is_admin: true, admin_event_overview: { ...OVERVIEW, capacity: null, missing: [] }, admin_event_attendees: [], admin_list_event_staff: [],
+      admin_update_event_details: { ok: true, missing: [] } } });
+  ok(await page.locator("#d-salesend").inputValue() === "2027-01-21T17:00", "admin-sales-end", `prefilled: ${await page.locator("#d-salesend").inputValue()}`);
+  await page.click("#details-form button[type=submit]"); await page.waitForTimeout(150);
+  ok((await calls()).find(c => c[1] === "admin_update_event_details")?.[2].p_sales_end === "2027-01-21T17:00", "admin-sales-end", "kept when saving");
+  ok(await page.locator("#refunds-due").innerText() === "", "admin-refunds-due", "nothing shown for an event that isn't cancelled");
+  ok(!(await calls()).some(c => c[1] === "admin_refunds_due"), "admin-refunds-due", "not asked for a live event");
+  ok(errors.length === 0, "admin-sales-end", errors.join(" | "));
+  await ctx.close();
+}
+{
+  const { page, ctx, errors } = await open(`admin/event.html?e=${EV.slug}`, { ...ADMIN,
+    tables: { events: [{ ...EV, status: "cancelled", venue_commercial_ok: true, capacity: null }], public_settings: [], ticket_types: [] },
+    rpc: { is_admin: true, admin_event_overview: { ...OVERVIEW, capacity: null, missing: [] }, admin_event_attendees: [], admin_list_event_staff: [],
+      admin_refunds_due: [{ event_id: "e1", payment_id: "p1", kind: "ticket", attendee_name: "<b>Ann</b>", email: "ann@test.dev", amount_due_cents: 2900,
+        stripe_payment_intent_id: "pi_owed", payment_status: "paid" }] } });
+  const t = await page.locator("#refunds-due").innerText();
+  ok(/Refunds still to make/.test(t) && /pi_owed/.test(t) && /\$29\.00/.test(t) && /<b>Ann<\/b>/.test(t), "admin-refunds-due", t);
+  ok(await page.locator("#refunds-due b").count() === 0, "admin-refunds-due", "name escaped");
+  ok(errors.length === 0, "admin-refunds-due", errors.join(" | "));
+  await ctx.close();
+}
 { // events list wording
   const row = { id: "e1", slug: EV.slug, event_type: "AI Pitch Night", theme: "T", planned_month: "2027-01-01", starts_at: null, status: "planned",
     registration_status: "waitlist", sales_state: "waitlist", sold: 3, presenter_held: 0, net_cents: 0 };

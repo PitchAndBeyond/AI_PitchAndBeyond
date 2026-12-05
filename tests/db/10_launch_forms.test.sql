@@ -91,7 +91,11 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 set request.jwt.claims = '{"aal":"aal2"}';
 do $$ begin
   assert (select count(*) from startup_applications)=1, 'F5a boston manager sees application';
-  assert (select count(*) from contact_messages)=1, 'F5b boston manager sees contact';
+  -- Contact messages, VIP-interest sign-ups and sponsor inquiries belong to no city (migration 31): admins only.
+  assert (select count(*) from contact_messages)=0, 'F5b boston manager must not see unassigned contact messages';
+  assert (select count(*) from vip_interest)=0, 'F5b2 boston manager must not see VIP-interest sign-ups';
+  assert (select count(*) from partner_inquiries)=0, 'F5b3 boston manager must not see sponsor inquiries';
+  assert (select count(*) from investor_interests)=1, 'F5b4 boston manager sees the Boston event investor';
   begin perform admin_set_status('contact_messages', (select id from contact_messages limit 1), 'closed');
         raise exception 'F5c manager set status'; exception when insufficient_privilege then null; end;
 end $$;

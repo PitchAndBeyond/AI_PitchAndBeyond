@@ -1,5 +1,5 @@
 // Pitch Your Startup application (spec §16). No payment at this stage; the database sets status 'submitted'.
-import { eventLabel, findEvent, type FormSpec, insertOnce, queueEmail } from "../_shared/form.ts";
+import { eventLabel, findEvent, type FormSpec, insertOnce, queueEmail, recordConsent } from "../_shared/form.ts";
 import { email, httpsUrl, Invalid, linkedin, many, oneOf, text, yes } from "../_shared/validate.ts";
 
 import { LOOKING_FOR, STAGES } from "../_shared/options.ts";
@@ -38,7 +38,7 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
       presenter_terms_accepted_at: new Date().toISOString(),
     });
     if (!id) return { already: true };
-    await db.from("consent_records").insert([
+    await recordConsent(db, [
       { email: d.email, consent_type: "presenter_terms", granted: true, source: "startup_application" },
       { email: d.email, consent_type: "media", granted: d.media_consent, source: "startup_application" },
     ]);

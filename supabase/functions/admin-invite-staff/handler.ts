@@ -41,15 +41,29 @@ export function inviteHandler(deps: InviteDeps = defaultInviteDeps) {
     const svc = deps.db();
     const { data: exists, error: exErr } = await svc.rpc("auth_user_exists", { p_email: email });
     if (exErr) { console.error(exErr); return json(req, { error: "Couldn't check the account. Try again." }, 500); }
-    let invited = false;
+    if (expires && expires.getTime() <= Date.now()) return json(req, { error: "The access expiry must be in the future." }, 400);
+    let invited = false, invitedId: string | null = null;
     if (!exists) {
       const site = (deps.env("SITE_URL") ?? "").replace(/\/+$/, "");
-      const { error } = await svc.auth.admin.inviteUserByEmail(email, { redirectTo: `${site}/login.html` });
-      if (error) { console.error(error); return json(req, { error: `Invitation not sent: ${error.message}` }, 502); }
-      invited = true;
+      const { data: inv, error } = await svc.auth.admin.inviteUserByEmail(email, { redirectTo: `${site}/login.html` });
+      if (error) {
+        console.error("invite failed", error);
+        return json(req, { error: "The invitation wasn't sent. Check the email address and try again." }, 502);
+      }
+      invited = true; invitedId = inv?.user?.id ?? null;
     }
     const { data, error } = await me.rpc("admin_grant_event_staff", { p_email: email, p_event: eventId, p_expires: expires?.toISOString() ?? null });
-    if (error) return json(req, { error: error.message }, 400);
-    return json(req, { ok: true, invited, expires_at: data.expires_at });
+    if (error || !data) {
+      // Don't leave an account behind for someone who got no access.
+      if (invitedId) {
+        const { error: delErr } = await svc.auth.admin.deleteUser(invitedId);
+        if (delErr) console.error("invited account not removed", invitedId, delErr);
+      }
+      console.error("admin_grant_event_staff", error);
+      // Messages the database writes for the administrator (expiry, unknown event) are safe to show; others are not.
+      const known = error && ["22023", "P0002"].includes(String(error.code ?? ""));
+      return json(req, { error: known ? String(error.message) : "Door staff access wasn't granted. Try again." }, 400);
+    }
+    return json(req, { ok: true, invited, expires_at: data.expires_at ?? null });
   };
 }

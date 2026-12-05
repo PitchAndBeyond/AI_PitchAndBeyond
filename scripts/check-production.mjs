@@ -154,11 +154,14 @@ for (const f of FN) {
     continue;
   }
   if (["stripe-webhook", "send-emails"].includes(f)) continue;   // server-to-server: no CORS by design
+  // latest-video is public read-only data and answers "*" on purpose (checked in the Media section above).
+  if (f === "latest-video") continue;
   if (r.headers.get("access-control-allow-origin") === origin) corsOk++;
 }
 out("PASS", "functions", `Edge Functions checked (${FN.length})`);
-corsOk === FN.length - 2 ? out("PASS", "functions", `CORS allows ${origin} on all ${FN.length - 2} browser-facing functions`)
-  : out("FAIL", "functions", `CORS does not allow ${origin} (${corsOk}/${FN.length - 2}) — forms will fail in the browser`,
+const CORS_N = FN.length - 3;
+corsOk === CORS_N ? out("PASS", "functions", `CORS allows ${origin} on all ${CORS_N} site-only functions`)
+  : out("FAIL", "functions", `CORS does not allow ${origin} (${corsOk}/${CORS_N}) — forms will fail in the browser`,
         `Edge Functions → Secrets: ALLOWED_ORIGINS = ${origin}`);
 {
   const r = await fetch(`${SUPA}/functions/v1/join-waitlist`, { method: "POST", headers: { ...H, Origin: origin, "content-type": "application/json" }, body: JSON.stringify({ website: "bot-trap" }) });
@@ -169,6 +172,18 @@ corsOk === FN.length - 2 ? out("PASS", "functions", `CORS allows ${origin} on al
     : out("PASS", "email", "send-emails has its secret (it refused an unauthenticated call)");
   const a = await fetch(`${SUPA}/functions/v1/admin-invite-staff`, { method: "POST", body: "{}" });
   a.status === 401 ? out("PASS", "functions", "admin-invite-staff refuses unauthenticated calls") : out("FAIL", "functions", `admin-invite-staff answered ${a.status} without login`);
+}
+
+// ---------- Operations health (migration 31) ----------
+{
+  // Anonymous callers must be refused; a 404 means the migration isn't applied yet. Read-only: nothing is changed.
+  const r = await get("/rest/v1/rpc/admin_ops_health", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  r.status === 404 ? out("WARN", "operations", "Operations health is not deployed yet (migration 31)", "Merge the Phase A pull request")
+    : [401, 403].includes(r.status) ? out("PASS", "operations", "Operations health is deployed and refuses anonymous callers")
+    : out("FAIL", "operations", `admin_ops_health answered ${r.status} to an anonymous caller`);
+  const o = await get("/rest/v1/email_outbox?select=id&limit=1");
+  [401, 403].includes(o.status) || (o.ok && (await json(o))?.length === 0)
+    ? out("PASS", "operations", "email queue is not readable anonymously") : out("FAIL", "operations", `email_outbox answered ${o.status} anonymously`);
 }
 
 // ---------- Auth ----------

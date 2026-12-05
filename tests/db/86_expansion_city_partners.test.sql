@@ -125,7 +125,8 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000013', 'aal2'); set role authenticated;
 do $$ begin
   assert not exists (select 1 from partner_inquiries where partnership_interest = 'city_partner'), 'C2d Boston manager reads no city partner applications';
-  assert exists (select 1 from partner_inquiries where id = (select sponsor from c2)), 'C2e Boston manager still reads sponsor inquiries';
+  -- Sponsor inquiries belong to no city since migration 31, so they are admin-only.
+  assert not exists (select 1 from partner_inquiries where id = (select sponsor from c2)), 'C2e Boston manager must not read sponsor inquiries';
 end $$;
 reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1', 'aal2'); set role authenticated;

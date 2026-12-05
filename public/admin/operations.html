@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operations — Admin — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/admin-operations.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Operations</h1>
+    <nav class="admin-nav" aria-label="Admin sections"><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="vip.html">VIP Club</a><a href="partners.html">Partners</a><a href="media.html">Media</a><a href="check-in.html">Check-in</a><a href="operations.html" aria-current="page">Operations</a></nav>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <div class="ops-head">
+        <p class="muted" id="ops-checked">Checked —</p>
+        <button class="btn btn--ghost btn--small" type="button" id="ops-refresh">Check again</button>
+      </div>
+      <div id="ops-issues" aria-live="polite"></div>
+
+      <h2 class="admin-h">Email delivery</h2>
+      <p class="muted">Emails are queued by the site and sent by the email job every minute through Resend. When the sending limit is reached, the rest wait (without counting as a failed try) and go out when the limit resets.</p>
+      <dl class="stats" id="ops-email"></dl>
+      <div class="ops-meters" id="ops-email-meters"></div>
+      <p class="muted" id="ops-worker"></p>
+
+      <h3>Delivery log</h3>
+      <div class="admin-bar">
+        <div class="field"><label for="ob-status">Show</label>
+          <select id="ob-status">
+            <option value="attention">Needs attention (failed or overdue)</option>
+            <option value="pending">Waiting to send</option>
+            <option value="sending">Sending now</option>
+            <option value="sent">Sent</option>
+            <option value="failed">Failed</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="">All emails</option>
+          </select></div>
+        <div class="field"><label for="ob-q">Search <span class="hint">(recipient or email type)</span></label><input id="ob-q" type="search" maxlength="100" autocomplete="off"></div>
+      </div>
+      <p class="muted" id="ob-summary" aria-live="polite"></p>
+      <div class="table-wrap" id="ob-table"></div>
+      <div class="ops-actions">
+        <button class="btn btn--ghost btn--small" type="button" id="ob-retry" disabled>Retry selected emails</button>
+        <button class="btn btn--danger btn--small" type="button" id="ob-cancel" disabled>Cancel selected emails</button>
+        <span class="ops-pager">
+          <button class="btn btn--ghost btn--small" type="button" id="ob-prev" disabled>Previous page</button>
+          <button class="btn btn--ghost btn--small" type="button" id="ob-next" disabled>Next page</button>
+        </span>
+      </div>
+      <p class="form-msg" id="ob-msg" role="status" aria-live="polite" hidden></p>
+
+      <h2 class="admin-h">Scheduled jobs</h2>
+      <p class="muted">Jobs run inside the database (pg_cron). They are created once with <code>supabase/scheduled-jobs.sql</code>; see the operations runbook.</p>
+      <div class="table-wrap" id="ops-cron"></div>
+      <p class="muted" id="ops-http"></p>
+
+      <h2 class="admin-h">Payments and Stripe</h2>
+      <p class="muted">Stripe runs in test mode. Only the signed Stripe webhook confirms tickets and records refunds and disputes.</p>
+      <dl class="stats" id="ops-payments"></dl>
+      <div id="ops-webhooks"></div>
+
+      <h2 class="admin-h">Free-plan usage</h2>
+      <p class="muted">Measured from the database against the limits below. Nothing is upgraded automatically: when a limit gets close, you decide what to do.</p>
+      <div class="ops-meters" id="ops-usage"></div>
+
+      <h2 class="admin-h">Alerts and limits</h2>
+      <form class="form form--wide" id="ops-settings" novalidate>
+        <div class="field"><label for="os-email">Send operations alerts to <span class="hint">(one address; at most one email a day for the same problems; leave empty for none)</span></label><input id="os-email" name="alert_email" type="email" maxlength="254" autocomplete="off"></div>
+        <label class="check"><input type="checkbox" name="alerts_enabled"> Email alerts are on</label>
+        <fieldset><legend>Plan limits used for the warnings above</legend>
+          <div class="ops-limits">
+            <div class="field"><label for="os-ed">Emails per day</label><input id="os-ed" name="email_daily" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="os-em">Emails per month</label><input id="os-em" name="email_monthly" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="os-db">Database size (MB)</label><input id="os-db" name="db_mb" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="os-st">File storage (MB)</label><input id="os-st" name="storage_mb" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="os-au">Monthly active users</label><input id="os-au" name="auth_users" type="number" min="1" step="1" required></div>
+            <div class="field"><label for="os-ec">Edge Function calls per month</label><input id="os-ec" name="edge_calls_monthly" type="number" min="1" step="1" required></div>
+          </div>
+        </fieldset>
+        <button class="btn btn--primary" type="submit">Save alerts and limits</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

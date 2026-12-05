@@ -58,9 +58,14 @@ export function formHandler<T>(spec: FormSpec<T>, deps: Deps = defaultDeps) {
       return json(req, { error: "We couldn't verify you're human. Refresh the page and try again." }, 400);
 
     const db = deps.db();
-    const { data: allowed } = await db.rpc("rate_limit_hit", {
+    const { data: allowed, error: rlError } = await db.rpc("rate_limit_hit", {
       p_bucket: `${spec.name}:${ip}`, p_max: spec.rate.max, p_window_seconds: spec.rate.windowSeconds,
     });
+    // Fail closed: without a working rate limit the form would be open to floods.
+    if (rlError) {
+      console.error(`${spec.name}: rate limit check failed`, rlError);
+      return json(req, { error: "This form is temporarily unavailable. Try again in a few minutes." }, 503);
+    }
     if (allowed === false)
       return json(req, { error: "Too many submissions from this connection. Try again in an hour." }, 429);
 
@@ -92,6 +97,12 @@ export async function insertOnce(db: Db, table: string, row: Record<string, unkn
 export async function queueEmail(db: Db, dedupeKey: string, to: string, template: string, payload: Record<string, unknown>) {
   const { error } = await db.rpc("enqueue_email", { p_dedupe_key: dedupeKey, p_to: to, p_template: template, p_payload: payload });
   if (error) console.error("enqueue_email failed", dedupeKey, error); // the submission itself is already saved
+}
+
+// Consent history is evidence: a failed write is logged (the submission itself is already saved).
+export async function recordConsent(db: Db, rows: Record<string, unknown> | Record<string, unknown>[]) {
+  const res = await db.from("consent_records").insert(rows) as { error?: unknown } | undefined;
+  if (res?.error) console.error("consent_records insert failed", res.error);
 }
 
 export interface EventRef { id: string; city_id: string; theme: string; planned_month: string; event_type: string }
