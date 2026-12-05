@@ -29,7 +29,7 @@ check needs an event that hasn't happened yet. **Owner** = needs the owner's acc
 | 14 | Supabase Auth: Site URL `https://aipitchandbeyond.com/`, Redirect URLs `https://aipitchandbeyond.com/**`, `https://www.aipitchandbeyond.com/**`, `https://ai-pitchandbeyond.pages.dev/**` (own domains only) | Verified | Read back through the Management API |
 | 15 | Supabase Auth: custom SMTP through Resend (`smtp.resend.com:465`, user `resend`, separate sending-only key "Supabase Auth SMTP", sender `hello@aipitchandbeyond.com`) | Done, not verified | Settings read back through the Management API; a real auth email is sent during the end-to-end tests |
 | 16 | Stripe test mode: secret key, webhook endpoint (13 events), webhook secret, Customer Portal | Owner + Claude | Not started; no Stripe secrets exist yet, so checkout is off |
-| 17 | GitHub branch protection (require `database`, `functions`, `browser`) | Owner | The session's GitHub access is refused for rulesets/branch protection |
+| 17 | GitHub ruleset "Protect main" (default branch): no deletion, no force push, pull request required (0 approvals), required checks `database`, `functions`, `browser` (GitHub Actions) | Verified | `GET /repos/…/rules/branches/main` lists the rules; created by the owner (the session's GitHub access cannot write rulesets) |
 | 18 | Controlled end-to-end tests (test accounts, Stripe test cards, test inbox only) | Open | Needs 14–16 |
 | 19 | Delete temporary setup credentials: Supabase access token, Resend key "Claude setup - delete after setup" | Owner | At the very end |
 
