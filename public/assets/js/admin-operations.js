@@ -119,6 +119,7 @@ async function loadHealth(){
 }
 
 // ---------- delivery log ----------
+const kind = t => label(t).replace(/\bVip\b/g, "VIP");
 const STATUS = { pending: "Waiting", sending: "Sending", sent: "Sent", failed: "Failed", cancelled: "Cancelled" };
 async function loadOutbox(){
   const { data, error } = await c.rpc("admin_email_outbox", { p_status: $("ob-status").value || null,
@@ -129,8 +130,8 @@ async function loadOutbox(){
   $("ob-summary").textContent = total ? `Showing ${from}–${to} of ${fmt(total)} emails.` : "";
   $("ob-table").innerHTML = rows.length ? `<table class="data"><caption class="sr-only">Email delivery log</caption>
     <thead><tr><th scope="col"><input type="checkbox" id="ob-all" aria-label="Select all emails on this page"></th><th scope="col">Recipient</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Tries</th><th scope="col">When</th><th scope="col">Last error</th></tr></thead>
-    <tbody>${rows.map(r => `<tr><td><input type="checkbox" data-id="${esc(r.id)}" aria-label="Select the ${esc(label(r.template))} email to ${esc(r.to_email)}"></td>
-      <td>${esc(r.to_email)}</td><td>${esc(label(r.template))}</td>
+    <tbody>${rows.map(r => `<tr><td><input type="checkbox" data-id="${esc(r.id)}" aria-label="Select the ${esc(kind(r.template))} email to ${esc(r.to_email)}"></td>
+      <td>${esc(r.to_email)}</td><td>${esc(kind(r.template))}</td>
       <td>${esc(STATUS[r.status] || r.status)}${r.scrubbed ? `<small class="muted ops-sub">Contents removed (retention)</small>` : ""}</td>
       <td>${esc(`${r.attempts}/${r.max_attempts}`)}</td>
       <td>${esc(r.status === "sent" ? `Sent ${when(r.sent_at)}` : r.status === "pending" ? `Next try ${when(r.next_attempt_at)}` : `Queued ${when(r.created_at)}`)}</td>
