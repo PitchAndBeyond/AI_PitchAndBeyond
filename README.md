@@ -128,7 +128,7 @@ Legend: **Completed, tested** = built, and automated tests ran and passed **loca
 |---|---|
 | Pages: pitch, investors, vip, media, partners, contact, event (`?e=slug` + agenda) | Completed, tested (browser checks: no errors under CSP, one h1, metadata, no broken links, 375px layout) |
 | Startup application (spec §16 fields + statuses, no payment, starts `submitted`) | Completed, tested (DB + function + browser) — **requires deployed Supabase** for end-to-end |
-| Investor interest (spec §17, no accreditation claims) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
+| Investor registration: quick check (name, email, required "I'm an investor" checkbox, optional event; migration 32 makes organization/category optional and stores `investor_confirmed`). Investors attend with a General Admission ticket; complimentary tickets stay a private admin option. No accreditation claims | Completed, tested (DB incl. negative tests + function + browser) — **requires deployed Supabase** |
 | Partnership inquiry (spec §24) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
 | Contact form | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
 | VIP founding member list (interest only, no trial) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |

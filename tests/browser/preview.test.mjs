@@ -124,8 +124,8 @@ const FORMS = {
     await pg.check('input[name=presenter_terms]');
   },
   "investors.html": async pg => {
-    await pg.fill("#iv-name", "Ivy"); await pg.fill("#iv-email", "ivy@example.org"); await pg.fill("#iv-org", "Fund");
-    await pg.selectOption("#iv-cat", "angel");
+    await pg.fill("#iv-name", "Ivy"); await pg.fill("#iv-email", "ivy@example.org");
+    await pg.check('input[name="investor_confirmed"]');
   },
   "vip.html": async pg => {
     await pg.fill("#vj-name", "Vic Member"); await pg.fill("#vj-email", "vic@example.org"); await pg.fill("#vj-pass", "a-long-password");

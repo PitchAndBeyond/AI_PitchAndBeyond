@@ -38,11 +38,11 @@ const TEMPLATES: Record<string, (p: P) => Body> = {
     cta: { label: "Read the presenter terms", path: "/presenter-terms.html" },
   }),
   investor_interest_received: p => ({
-    subject: "We received your investor interest",
+    subject: "We received your investor registration",
     heading: `Thanks, ${s(p.name, 80)}.`,
     paragraphs: [
-      `We received your interest in attending AI Pitch & Beyond (${s(p.event_label)}) on behalf of ${s(p.organization, 160)}.`,
-      "Our team will review it and follow up by email. Complimentary admission for investors is subject to approval.",
+      `We received your registration as an investor for AI Pitch & Beyond (${s(p.event_label)}).`,
+      "Investors attend with a General Admission ticket. Our team will follow up by email.",
     ],
     cta: { label: "See upcoming events", path: "/events.html" },
   }),
