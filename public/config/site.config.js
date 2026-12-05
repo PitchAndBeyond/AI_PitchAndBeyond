@@ -4,7 +4,7 @@ export const SITE = {
   brand: "AI Pitch & Beyond",
   tagline: "More than an event. A network of opportunities.",
   secondaryTagline: "Discover. Connect. Collaborate.",
-  siteUrl: "https://ai-pitchandbeyond.pages.dev",
+  siteUrl: "https://aipitchandbeyond.com",
   // Public contact address. Leave empty until a real inbox exists: the site then hides it and links to the contact
   // form instead. Can also be set (and overridden) in the database: platform_settings.contact_email.
   contactEmail: "",
