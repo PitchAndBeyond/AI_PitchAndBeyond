@@ -272,7 +272,7 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 ### LinkedIn company page ✅ (built and tested locally; not yet in production)
 | Item | Status |
 |---|---|
-| "Follow on LinkedIn" on the Media page and the LinkedIn icon in the footer, `https://www.linkedin.com/company/ai-pitch-beyond/`, new tab with `noopener noreferrer`; URL in `site.config.js` (`SITE.social.linkedin`) and, because the database setting overrides the file, filled into `platform_settings.social` by migration 28 only where it was still empty | Completed, tested (DB + browser at 320–1280 px and emulated iPhone 13) |
+| "LinkedIn" button on the Media page and the LinkedIn icon in the footer, `https://www.linkedin.com/company/ai-pitch-beyond/`, new tab with `noopener noreferrer`; URL in `site.config.js` (`SITE.social.linkedin`) and, because the database setting overrides the file, filled into `platform_settings.social` by migration 28 only where it was still empty | Completed, tested (DB + browser at 320–1280 px and emulated iPhone 13) |
 
 ### 2027 expansion roadmap + City Partner recruitment ✅ (built and tested locally; not yet in production)
 | Item | Status |
