@@ -29,7 +29,7 @@ Items marked **Verify** could not be confirmed from the code; the owner has to c
 | "We don't sell personal information. We don't share attendee information with sponsors or partners without your consent." | **Consistent with the code.** No sponsor or partner role exists, and there is no export to sponsors. |
 | Retention: placeholder | **Missing.** See section 3: only operational data is purged automatically. |
 | Rights: contact form | **Partly true.** The contact form has a "Privacy" topic. **Self-service account deletion exists** (Account page) but isn't mentioned. There is no export tool and no documented verification or deadline process. |
-| Cookies: "storage only to keep you signed in"; analytics off | **Mostly correct; two omissions.** Our code sets no cookies. Supabase keeps the session in `localStorage` (signed-in users only). `sessionStorage` keeps the post-login return page. The YouTube embeds can store data on the device. Cloudflare may set security cookies (Verify). Analytics are off in code (`SITE.analytics.enabled: false`); Cloudflare Web Analytics must also be off in the Cloudflare dashboard (Verify). |
+| Cookies: "storage only to keep you signed in"; analytics off | **Mostly correct; two omissions.** Our code sets no cookies. Supabase keeps the session in `localStorage` (signed-in users only). `sessionStorage` keeps the post-login return page. The YouTube embeds can store data on the device. Cloudflare may set security cookies (Verify). Analytics are off in code (`SITE.analytics.enabled: false`); Cloudflare Web Analytics is off (verified on the live site, December 2026). |
 | Security: authorized team members, database access rules, MFA for administrators | **Correct, and understated.** MFA is required for admins, city managers and door staff. Door staff never see emails, and city managers only see their own city. There are audit logs, a private photo bucket and secret ticket tokens. The policy has no breach-notification text. |
 | Children: under [18] | **Placeholder.** No age check is implemented, and no form asks for a date of birth. |
 | Contact: contact form, [Legal business name], [Business address] | **Placeholders.** The site has no contact email (`contactEmail` is empty by design until configured). |
@@ -94,7 +94,7 @@ None of these exist today. All but G8 use only the existing stack (Supabase, Edg
 | G4 | **Configurable retention** | GDPR storage limitation; data minimization | Admin → Operations → "Retention": periods per data set stored in `platform_settings`, applied by the existing daily `retention` job (e.g. contact messages 24 months, unconverted waitlist entries 12 months after the event, rejected applications 12 months). Show what each run removed. Periods to be set by the owner and lawyer. |
 | G5 | **Unsubscribe and suppression list** | The forms promise "You can unsubscribe anytime". CAN-SPAM requires a working opt-out and a postal address in commercial email. GDPR/ePrivacy require easy withdrawal. | Before any marketing email: a signed one-click unsubscribe link (`List-Unsubscribe` header + page), a `marketing_suppressions` table checked before sending, and Admin → Records showing consent history per email. Marketing sends only to recorded opt-ins. Transactional emails are unchanged. |
 | G6 | **Member photo file left after account deletion** | Erasure completeness | `delete-account` should also remove the files in `member-photos/<public_id>/` (and the admin erase in G2). A small code fix. |
-| G7 | **YouTube embeds load without consent** | In Germany (TDDDG §25) and under ePrivacy, embedded third-party players that store or read device data generally need prior consent. US law doesn't require this. | Click-to-load: show the thumbnail and title, and load the `youtube-nocookie.com` player only after a click ("Play video, loads YouTube"). No cookie banner needed if nothing else is non-essential. |
+| G7 | **YouTube embeds load without consent** (verified: loading the Media page contacts youtube-nocookie.com, google.com, gstatic.com, i.ytimg.com and yt3.ggpht.com) | In Germany (TDDDG §25) and under ePrivacy, embedded third-party players that store or read device data generally need prior consent. US law doesn't require this. | Click-to-load: show the thumbnail and title, and load the `youtube-nocookie.com` player only after a click ("Play video, loads YouTube"). No cookie banner needed if nothing else is non-essential. |
 | G8 | **Breach response** | Massachusetts c. 93H notice duties; GDPR Art. 33/34 (72 hours to the authority). Massachusetts 201 CMR 17.00 may require a written security program (WISP) | A short written incident plan (who decides, what to check, notice templates) and an incident log, kept with the operations runbook. Optional: Admin → Operations "Incidents" list. The existing ops alerts detect only operational problems, not breaches. |
 | G9 | **Attendee photography notice** | The owner's rule is that buying a ticket includes agreement to being photographed and filmed for social media. Nothing at checkout or on the ticket page says so today, and the Terms have a placeholder. For Europe, an opt-out is needed (right to object) | Required: one sentence at checkout and on the event page ("Photos and video are taken at this event and posted on social media"), the same in the Terms and the ticket email. Optional for Europe, Option A (no code): signage, a "no photos" lanyard or sticker at check-in. Option B: a "Please don't feature me in photos" box at checkout or on the waitlist, stored like `media` consent and shown as a marker on the door list (names only, so door staff still never see emails). |
 | G10 | **Record of processing and provider agreements** | GDPR Art. 30; Art. 28 processor terms | Not code: keep section 2 of this document up to date as the record of processing; accept or download each provider's Data Processing Addendum (DPA) and file it. |
@@ -107,25 +107,26 @@ Nothing below has been invented in the draft. Each item is a `[OWNER: …]` plac
 
 - [x] Legal name and form: **ACI Ventures, LLC** (supplied).
 - [x] Postal address: **30 Lake Shore Ct, Boston, MA 02135** (supplied; also required in every newsletter under CAN-SPAM).
-- [ ] State of formation of the LLC (not stated in the draft until supplied).
+- [x] State of formation: Massachusetts (supplied).
 - [ ] Registration number, if you want it shown (not required in the policy).
 - [ ] Optional: a privacy contact email. The draft uses the contact form (Privacy topic) and the postal address.
 - [ ] Name or role of the person responsible for privacy (a Data Protection Officer is likely not required; confirm with the lawyer).
 - [ ] Whether a German or EU entity, or an EU/UK representative (GDPR/UK GDPR Art. 27), will be appointed before European events, with name and address.
 - [ ] Which supervisory authority you will name for Germany (depends on the federal state of the venue or establishment) and whether North Macedonia's Personal Data Protection Agency should be listed.
 - [ ] Retention periods for each data set (section 4, G4), agreed with the accountant for payment records.
-- [ ] Minimum age (currently "[18]").
+- [x] Minimum age: 18 (supplied).
 - [x] Photography: photos and video are taken at events and posted on social media; agreement is part of buying a ticket (supplied). **Still open:** show this term at checkout and in the Terms, decide on presenter consent (optional today), and decide on an on-site opt-out for Europe (G9).
-- [x] Newsletter: sent only to people who ask (supplied). **Still open:** the tool used to send it, which must include an unsubscribe link and the postal address and honor opt-outs (G5).
+- [x] No newsletter; emails about upcoming events only to people who ask (supplied). **Still open:** the platform can't send these yet; the unsubscribe link and postal address must exist before the first one (G5).
 - [ ] Confirmation in each dashboard:
   - **Supabase:** region `us-east-2` (confirmed earlier); DPA accepted.
   - **Resend:** sending region `us-east-1` (confirmed from the domain's DNS records, December 2026); DPA.
-  - **Cloudflare:** Web Analytics off; DPA.
+  - **Cloudflare:** Web Analytics **off**, verified on the live site in December 2026 (no beacon script, no requests to cloudflareinsights.com, no cookies on the main pages); DPA.
   - **Stripe:** account country; which billing fields Checkout collects; DPA.
   - **LinkedIn:** developer app terms.
 - [ ] Whether each provider is certified under the EU-US Data Privacy Framework, or which Standard Contractual Clauses apply (check each provider's current listing; not verified here).
 - [ ] Whether the business meets any US state privacy-law thresholds (revenue or number of residents' records). This is unlikely at launch, but the lawyer should confirm.
-- [ ] Effective date of the new policy and how users will be told about changes (email to account holders, notice on the site).
+- [x] Effective date: January 1, 2027 (supplied).
+- [ ] How users will be told about future changes (email to account holders, notice on the site).
 
 ## 6. Questions for the lawyer
 

@@ -11,7 +11,11 @@
 > - **Owner information supplied (December 2026):**
 >   - legal name ACI Ventures, LLC; address 30 Lake Shore Ct, Boston, MA 02135;
 >   - photos and video are taken at events and posted on social media, and buying a ticket includes agreement to this;
->   - newsletters go only to people who ask for them.
+>   - no newsletter: only emails about upcoming events, to people who ask for them;
+>   - LLC formed in Massachusetts; effective date January 1, 2027; minimum age 18.
+>
+>   Checked on the live site (December 2026): no Cloudflare Web Analytics script or requests, and no cookies set on the
+>   main pages. The Media page's YouTube players contact Google servers when the page loads.
 >
 >   Resend's sending region (US East) was confirmed from the domain's DNS records.
 > - **⚠ Photography: points for the lawyer**
@@ -30,7 +34,7 @@
 
 # Privacy Policy
 
-**Effective date:** [OWNER: date]  ·  **Last updated:** [OWNER: date]
+**Effective date:** January 1, 2027  ·  **Last updated:** January 1, 2027
 
 This policy explains how ACI Ventures, LLC ("AI Pitch & Beyond", "we", "us") collects, uses
 and shares personal information when you use aipitchandbeyond.com, create an account, join the VIP Club, apply, register
@@ -44,7 +48,7 @@ from the first event offered in Germany.]
 
 ## 1. Who is responsible for your information
 
-ACI Ventures, LLC, 30 Lake Shore Ct, Boston, MA 02135, United States, operates AI Pitch & Beyond and is responsible for
+ACI Ventures, LLC, a Massachusetts limited liability company, 30 Lake Shore Ct, Boston, MA 02135, United States, operates AI Pitch & Beyond and is responsible for
 your personal information. Under the GDPR it is the "controller".
 
 Privacy contact: the contact form at aipitchandbeyond.com/contact.html (choose the topic "Privacy"), or write to us at
@@ -215,8 +219,6 @@ They handle information for us under contract:
 | LinkedIn | Optional sign-in, once enabled | LinkedIn is an independent controller of your LinkedIn account |
 | Google (YouTube) | Video players embedded on our Media page | Google is responsible for the data it collects through its players (see section 9) |
 
-| [OWNER: newsletter tool] | Sending our newsletter to people who asked for it | [OWNER: confirm] |
-
 [OWNER: add any other provider before publishing.]
 
 ### Other recipients
@@ -316,25 +318,27 @@ We won't treat you differently for exercising your rights.
 - **Our own code sets no cookies.** If you sign in, your session is kept in your browser's local storage so you stay
   signed in. It's removed when you sign out. During sign-in, the page you came from is kept in session storage so we
   can return you there.
-- **Cloudflare** may set strictly necessary security cookies to protect the site. [OWNER: confirm in Cloudflare; confirm
-  Cloudflare Web Analytics is off.]
+- **Cloudflare** hosts the site. It doesn't set cookies on our pages in normal use, but it may set a strictly necessary
+  security cookie if it needs to check for automated traffic. Cloudflare Web Analytics is not enabled.
 - **Spam protection.** If we turn on Cloudflare Turnstile to protect our forms, it runs only on pages with forms.
 - **YouTube.** Our Media page embeds videos through YouTube's privacy-enhanced mode (youtube-nocookie.com). The player
-  is provided by Google and may store or read information on your device when it loads. [⚑ LEGAL: for visitors in
+  is provided by Google. When the Media page loads, your browser connects to Google's servers (for example youtube-nocookie.com,
+  google.com and gstatic.com), and the player may store or read information on your device. [⚑ LEGAL: for visitors in
   Europe this may require consent before loading; see audit gap G7.]
 - **No analytics or advertising tracking.** We don't use analytics, advertising cookies or tracking pixels. If that
   changes, we'll update this policy first and ask for consent where the law requires it.
 
-## 10. Marketing emails
+## 10. Emails about upcoming events
 
-We send our newsletter only to people who ask for it, by ticking the box on our forms. That box is never required to
-attend, apply or register. Every newsletter includes a link to unsubscribe and our postal address, and you can also
-unsubscribe by contacting us. Transactional emails, such as ticket confirmations, reminders and payment notices, are
-part of the service and are sent regardless of your newsletter choice.
+We don't send a newsletter. If you tick the box asking for news about future events, we may email you about upcoming
+AI Pitch & Beyond events. That box is never required to attend, apply or register. Every such email includes a link to
+unsubscribe and our postal address, and you can also unsubscribe by contacting us. Transactional emails are part of the
+service and are sent regardless of this choice. They include ticket confirmations, reminders for an event you have a
+ticket for, and a notice that tickets are on sale for an event whose waitlist you joined.
 
-⚑ [Reviewer note: the platform itself doesn't send newsletters and has no unsubscribe feature yet (audit gap G5).
-Whatever tool sends the newsletter must include the unsubscribe link and postal address, and must honor unsubscribes
-promptly (CAN-SPAM: within 10 business days). OWNER: confirm the tool used.]
+⚑ [Reviewer note: the platform doesn't send these announcement emails yet and has no unsubscribe feature (audit gap
+G5). Both must exist before the first announcement is sent. They are commercial emails under CAN-SPAM: unsubscribe link,
+postal address, opt-outs honored within 10 business days.]
 
 ## 11. Event photography and recording
 
@@ -375,9 +379,9 @@ For example:
 
 ## 13. Children
 
-Our website and events are for adults. We don't knowingly collect information from anyone under [OWNER/LEGAL: 18]. If
-you believe a child has given us information, contact us and we'll delete it. [LEGAL: decide whether an age
-confirmation is needed, audit gap G11.]
+Our website and events are for adults. You must be 18 or older to use our website and attend our events. We don't
+knowingly collect information from anyone under 18. If you believe a child has given us information, contact us and
+we'll delete it. [LEGAL: decide whether an age confirmation is needed, audit gap G11.]
 
 ## 14. Complaints
 
