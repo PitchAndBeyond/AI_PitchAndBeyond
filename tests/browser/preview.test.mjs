@@ -99,8 +99,13 @@ for (const p of pages) {
     ok(info.og.length > 0, p, "missing og:title");
     ok(!/noindex/.test(info.robots), p, "public page is noindex");
   }
-  if (["privacy", "terms", "refunds", "membership-terms", "community-guidelines", "presenter-terms", "accessibility"].some(n => p === `${n}.html`))
+  if (["terms", "refunds", "membership-terms", "community-guidelines", "presenter-terms", "accessibility"].some(n => p === `${n}.html`))
     ok(/Template, requires legal review before launch/.test(info.notice), p, "legal template notice missing");
+  if (p === "privacy.html") {   // the completed policy: no template notice, no unfilled [placeholders]
+    const text = await page.locator("main").innerText();
+    ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "privacy policy still has a template notice or [placeholder]");
+    ok(/ACI Ventures, LLC/.test(text) && /30 Lake Shore Ct, Boston, MA 02135/.test(text) && /Effective January 1, 2027/.test(text), p, "privacy policy business details");
+  }
   for (const h of info.links) {
     if (/^(https?:|mailto:|#)/.test(h)) continue;
     linkTargets.add(new URL(h, BASE + p).pathname);
