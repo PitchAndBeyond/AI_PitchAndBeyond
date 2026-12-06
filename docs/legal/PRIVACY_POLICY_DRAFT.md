@@ -8,6 +8,23 @@
 > - Statements about features that don't exist yet are written as conditions ("if we start…", "once…") or left out. Before
 >   publishing, re-check the sections marked ⚑, which depend on gaps G1–G11 in the audit.
 > - The published version will replace `public/privacy.html`, but only after the owner approves it.
+> - **Owner information supplied (December 2026):**
+>   - legal name ACI Ventures, LLC; address 30 Lake Shore Ct, Boston, MA 02135;
+>   - photos and video are taken at events and posted on social media, and buying a ticket includes agreement to this;
+>   - newsletters go only to people who ask for them.
+>
+>   Resend's sending region (US East) was confirmed from the domain's DNS records.
+> - **⚠ Photography: points for the lawyer**
+>   1. "Agree by buying a ticket" works as a ticket term in the US if the term is shown at purchase. **The site doesn't
+>      show it at checkout today**, and the Terms page still has a placeholder there.
+>   2. Under the GDPR and UK GDPR, consent bundled with a ticket purchase isn't "freely given". For Europe the draft
+>      therefore relies on legitimate interests plus the right to object, not on consent.
+>   3. This conflicts with current site text:
+>      - the live privacy page says media consent is "never a condition of attending";
+>      - the pitch form says presenter media consent is "optional, and not a condition of presenting".
+>
+>      The owner must choose to keep presenter consent optional (the draft's assumption) or change the pitch form and
+>      presenter terms.
 
 ---
 
@@ -15,7 +32,7 @@
 
 **Effective date:** [OWNER: date]  ·  **Last updated:** [OWNER: date]
 
-This policy explains how [OWNER: legal business name and legal form] ("AI Pitch & Beyond", "we", "us") collects, uses
+This policy explains how ACI Ventures, LLC ("AI Pitch & Beyond", "we", "us") collects, uses
 and shares personal information when you use aipitchandbeyond.com, create an account, join the VIP Club, apply, register
 or buy a ticket for one of our events, or contact us.
 
@@ -27,11 +44,11 @@ from the first event offered in Germany.]
 
 ## 1. Who is responsible for your information
 
-[OWNER: legal business name], [OWNER: postal address], [OWNER: state/country of registration and registration number, if
-any] is responsible for your personal information. Under the GDPR it is the "controller".
+ACI Ventures, LLC, 30 Lake Shore Ct, Boston, MA 02135, United States, operates AI Pitch & Beyond and is responsible for
+your personal information. Under the GDPR it is the "controller".
 
-Privacy contact: [OWNER: privacy email address], or the contact form at aipitchandbeyond.com/contact.html with the topic
-"Privacy".
+Privacy contact: the contact form at aipitchandbeyond.com/contact.html (choose the topic "Privacy"), or write to us at
+the address above. [OWNER (optional): add a privacy email address if you set one up.]
 
 [LEGAL: EU/UK representative under Art. 27 GDPR / UK GDPR, if required: OWNER: name and address.]
 [LEGAL: Data Protection Officer: likely not required; confirm.]
@@ -109,6 +126,10 @@ checkout pages. We never receive or store your full card number. Stripe sends us
 
 [OWNER: confirm which billing details Stripe Checkout is set to collect, e.g. name, billing address.]
 
+### Photos and video at events
+
+We take photos and video at our events. You may appear in them if you attend (see section 11).
+
 ### Information collected automatically
 
 - **IP address, for abuse prevention.** When you submit a form, we use your IP address to limit repeated submissions.
@@ -143,7 +164,8 @@ The legal bases in brackets apply under the GDPR and UK GDPR. [LEGAL: confirm ea
 | Community safety: reviewing reports, warnings and suspensions. A person always makes the decision, never an automated process | reports and moderation notes | Legitimate interests in a safe community; performance of the membership terms |
 | Transactional emails (confirmations, tickets, reminders, payment and membership notices) | name, email, event and order details | Performance of a contract; legitimate interests |
 | News about future events, only if you opted in | name, email | Consent |
-| Presenter photos and recordings, only if you gave media consent | images and recordings | Consent |
+| Photos and video of our events, posted on our website and social media to show and promote our events | images and recordings of attendees and the venue | US: the ticket terms you accept when you buy a ticket. Europe and the UK: legitimate interests in documenting and promoting our events; you can object (section 11). [LEGAL: confirm] |
+| Close-up photos or recordings of a presenter's pitch, only if the presenter gave media consent | images and recordings | Consent |
 | Security and abuse prevention | IP address, logs, audit records of staff actions | Legitimate interests in protecting the platform and our users |
 | Accounting, tax and legal obligations | payment and invoice records | Legal obligation |
 
@@ -188,15 +210,21 @@ They handle information for us under contract:
 |---|---|---|
 | Supabase | Database, accounts and sign-in, file storage, server functions | United States (AWS region US East, Ohio) |
 | Cloudflare | Website hosting, content delivery and security | Global network [LEGAL/OWNER: confirm] |
-| Resend | Sending our emails | [OWNER: confirm region, e.g. United States] |
+| Resend | Sending our emails | United States (AWS region US East, N. Virginia) |
 | Stripe | Payments, once activated | [OWNER: confirm]; Stripe is also an independent controller for some purposes, such as fraud prevention |
 | LinkedIn | Optional sign-in, once enabled | LinkedIn is an independent controller of your LinkedIn account |
 | Google (YouTube) | Video players embedded on our Media page | Google is responsible for the data it collects through its players (see section 9) |
 
-[OWNER: add any other provider before publishing, e.g. an email inbox provider for the privacy address.]
+| [OWNER: newsletter tool] | Sending our newsletter to people who asked for it | [OWNER: confirm] |
+
+[OWNER: add any other provider before publishing.]
 
 ### Other recipients
 
+- **The public:** photos and video from our events are posted on our website and our social media channels, where
+  anyone can see them. The social media platforms (for example Instagram, TikTok, LinkedIn and YouTube) handle that
+  content under their own privacy policies. Our channels are the ones linked at the bottom of every page of our
+  website.
 - **Sponsors and partners** don't receive attendee or member information unless you agree to it.
 - We may disclose information if the law requires it, to protect rights and safety, or as part of a sale or
   reorganization of the business (we will tell you if that happens).
@@ -299,21 +327,31 @@ We won't treat you differently for exercising your rights.
 
 ## 10. Marketing emails
 
-We send news about future events only if you ticked the box asking for it. That box is never required to attend,
-apply or register. ⚑ [Each news email will include an unsubscribe link and our postal address (audit gap G5;
-CAN-SPAM).] Transactional emails, such as ticket confirmations, reminders and payment notices, are part of the service
-and are sent regardless of your marketing choice.
+We send our newsletter only to people who ask for it, by ticking the box on our forms. That box is never required to
+attend, apply or register. Every newsletter includes a link to unsubscribe and our postal address, and you can also
+unsubscribe by contacting us. Transactional emails, such as ticket confirmations, reminders and payment notices, are
+part of the service and are sent regardless of your newsletter choice.
+
+⚑ [Reviewer note: the platform itself doesn't send newsletters and has no unsubscribe feature yet (audit gap G5).
+Whatever tool sends the newsletter must include the unsubscribe link and postal address, and must honor unsubscribes
+promptly (CAN-SPAM: within 10 business days). OWNER: confirm the tool used.]
 
 ## 11. Event photography and recording
 
-- **Presenters:** we photograph or record presentations only if the presenter gave media consent in their application.
-  It's optional and not a condition of presenting.
-- **Attendees:** [OWNER/LEGAL: describe the practice: whether photos or video are taken, where they're published, and
-  how attendees can opt out (e.g. a lanyard or sticker at check-in and signage at the venue; see audit gap G9).]
+We take photos and video at our events, including of attendees, speakers and presenters. We post them on our website
+and our social media channels to show and promote AI Pitch & Beyond. By buying a ticket or attending an event, you
+agree that you may appear in these photos and videos. This is part of our ticket terms. [OWNER: add this to the Terms
+of Use and show it at checkout; see the reviewer note at the top.]
+
+- **Presenters:** close-up photos or recordings of an individual pitch are used only if the presenter gave media consent
+  in their application. It's optional and not a condition of presenting. [OWNER: keep or change; see the reviewer note.]
+- **Removal:** if you'd prefer a photo or video of you not to be used, contact us (section 1). We'll remove it from our
+  website and our own social media posts. We can't remove copies others have shared.
+- **Europe and the UK:** you have the right to object to the use of images of you (section 8). [LEGAL: decide whether an
+  on-site way to opt out is needed, e.g. a "no photos" lanyard or sticker at check-in and signage at the venue (audit
+  gap G9).]
 - **Other attendees:** our Community Guidelines ask everyone to get permission before photographing or recording
   another person.
-
-To have a photo of you removed from our channels, contact us (section 1).
 
 ## 12. Security
 

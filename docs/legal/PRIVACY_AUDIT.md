@@ -96,7 +96,7 @@ None of these exist today. All but G8 use only the existing stack (Supabase, Edg
 | G6 | **Member photo file left after account deletion** | Erasure completeness | `delete-account` should also remove the files in `member-photos/<public_id>/` (and the admin erase in G2). A small code fix. |
 | G7 | **YouTube embeds load without consent** | In Germany (TDDDG §25) and under ePrivacy, embedded third-party players that store or read device data generally need prior consent. US law doesn't require this. | Click-to-load: show the thumbnail and title, and load the `youtube-nocookie.com` player only after a click ("Play video, loads YouTube"). No cookie banner needed if nothing else is non-essential. |
 | G8 | **Breach response** | Massachusetts c. 93H notice duties; GDPR Art. 33/34 (72 hours to the authority). Massachusetts 201 CMR 17.00 may require a written security program (WISP) | A short written incident plan (who decides, what to check, notice templates) and an incident log, kept with the operations runbook. Optional: Admin → Operations "Incidents" list. The existing ops alerts detect only operational problems, not breaches. |
-| G9 | **Attendee photography choice** | The policy and terms promise consent or an opt-out for photos; attendees currently aren't asked | Option A (no code): signage, a "no photos" lanyard or sticker at check-in, a sentence in the ticket email. Option B: a "Please don't feature me in photos" box at checkout or on the waitlist, stored like `media` consent and shown as a marker on the door list (names only, so door staff still never see emails). |
+| G9 | **Attendee photography notice** | The owner's rule is that buying a ticket includes agreement to being photographed and filmed for social media. Nothing at checkout or on the ticket page says so today, and the Terms have a placeholder. For Europe, an opt-out is needed (right to object) | Required: one sentence at checkout and on the event page ("Photos and video are taken at this event and posted on social media"), the same in the Terms and the ticket email. Optional for Europe, Option A (no code): signage, a "no photos" lanyard or sticker at check-in. Option B: a "Please don't feature me in photos" box at checkout or on the waitlist, stored like `media` consent and shown as a marker on the door list (names only, so door staff still never see emails). |
 | G10 | **Record of processing and provider agreements** | GDPR Art. 30; Art. 28 processor terms | Not code: keep section 2 of this document up to date as the record of processing; accept or download each provider's Data Processing Addendum (DPA) and file it. |
 | G11 | **Age** | The policy says the site is for adults; nothing checks it | A required "I am 18 or older" box on account creation and ticket checkout, if the lawyer recommends it. |
 | G12 | **EU/UK specifics** | Art. 27 representative, supervisory-authority contact, transfer mechanism | Business and legal decisions (section 6); the policy draft has placeholders. |
@@ -105,20 +105,21 @@ None of these exist today. All but G8 use only the existing stack (Supabase, Edg
 
 Nothing below has been invented in the draft. Each item is a `[OWNER: …]` placeholder there.
 
-- [ ] Legal name of the business and its legal form (e.g. LLC, sole proprietorship).
-- [ ] Registered or mailing postal address (also needed in any marketing email under CAN-SPAM).
-- [ ] State or country of registration and registration number, if any.
-- [ ] A privacy contact email address (e.g. a mailbox you'll actually monitor), and whether to show it on the site.
+- [x] Legal name and form: **ACI Ventures, LLC** (supplied).
+- [x] Postal address: **30 Lake Shore Ct, Boston, MA 02135** (supplied; also required in every newsletter under CAN-SPAM).
+- [ ] State of formation of the LLC (not stated in the draft until supplied).
+- [ ] Registration number, if you want it shown (not required in the policy).
+- [ ] Optional: a privacy contact email. The draft uses the contact form (Privacy topic) and the postal address.
 - [ ] Name or role of the person responsible for privacy (a Data Protection Officer is likely not required; confirm with the lawyer).
 - [ ] Whether a German or EU entity, or an EU/UK representative (GDPR/UK GDPR Art. 27), will be appointed before European events, with name and address.
 - [ ] Which supervisory authority you will name for Germany (depends on the federal state of the venue or establishment) and whether North Macedonia's Personal Data Protection Agency should be listed.
 - [ ] Retention periods for each data set (section 4, G4), agreed with the accountant for payment records.
 - [ ] Minimum age (currently "[18]").
-- [ ] Photography and recording practice at events (who films, where it's published, opt-out method).
-- [ ] Whether you will send marketing emails (newsletter) and from which address.
+- [x] Photography: photos and video are taken at events and posted on social media; agreement is part of buying a ticket (supplied). **Still open:** show this term at checkout and in the Terms, decide on presenter consent (optional today), and decide on an on-site opt-out for Europe (G9).
+- [x] Newsletter: sent only to people who ask (supplied). **Still open:** the tool used to send it, which must include an unsubscribe link and the postal address and honor opt-outs (G5).
 - [ ] Confirmation in each dashboard:
   - **Supabase:** region `us-east-2` (confirmed earlier); DPA accepted.
-  - **Resend:** sending region (the setup guide recommended `us-east-1`); DPA.
+  - **Resend:** sending region `us-east-1` (confirmed from the domain's DNS records, December 2026); DPA.
   - **Cloudflare:** Web Analytics off; DPA.
   - **Stripe:** account country; which billing fields Checkout collects; DPA.
   - **LinkedIn:** developer app terms.
