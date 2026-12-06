@@ -334,13 +334,31 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
 }
 { // events.html?city=…: one city's events; unknown city → every event, no note
   const { page, ctx, errors } = await open("events.html?city=boston", { preview: true });
-  ok(/Showing events in Boston/.test(await page.locator("#cal-city").innerText()) && await page.locator("#calendar .cal-item").count() > 5, "events-city", "Boston filter");
+  ok(/Showing events in Boston/.test(await page.locator("#cal-city").innerText()) && await page.locator("#calendar .cal-item").count() === 3, "events-city", "Boston filter");
   ok(await page.getAttribute("#cal-city a", "href") === "events.html#calendar-section", "events-city", "show all link");
   ok(errors.length === 0, "events-city", errors.join(" | "));
   await ctx.close();
   const b = await open("events.html?city=seattle", { preview: true });
-  ok(await b.page.locator("#cal-city").isHidden() && await b.page.locator("#calendar .cal-item").count() > 5, "events-city", "city without events hides the calendar");
+  ok(await b.page.locator("#cal-city").isHidden() && await b.page.locator("#calendar .cal-item").count() === 3, "events-city", "city without events hides the calendar");
   await b.ctx.close();
+}
+{ // Upcoming Events (connected): Founding Season always; other events and locations appear once an admin publishes them
+  const EV = (slug, city, month, status = "planned") => ({ slug, city_slug: city, city_short: city, city_name: city, status, planned_month: month,
+    event_type: "AI Pitch Night", theme: "Theme " + slug, ticket_types: [], registration_status: "waitlist", logistics_published: false });
+  const cities = [CITY({ slug: "boston", name: "Boston", state: "Massachusetts" }), CITY({ slug: "chicago", name: "Chicago", state: "Illinois" }),
+    CITY({ slug: "berlin", name: "Berlin", state: null, country_code: "DE", region: "europe", latitude: 52.52, longitude: 13.405 })];
+  const { page, ctx, errors } = await open("events.html", { state: { tables: { cities, public_settings: [], public_events: [
+    EV("b1", "boston", "2027-01-01", "coming_soon"), EV("b2", "boston", "2027-02-01"), EV("b3", "boston", "2027-03-01"),
+    EV("b4", "boston", "2027-04-01"), EV("b5", "boston", "2027-05-01", "registration_open"),
+    EV("c1", "chicago", "2027-04-01"), EV("c2", "chicago", "2027-06-01", "coming_soon"),
+    EV("d1", "berlin", "2027-07-01", "sold_out"), EV("d2", "berlin", "2027-08-01", "completed") ] } } });
+  const groups = await page.$$eval(".cal-loc", l => l.map(g => [g.querySelector(".cal-loc__name").textContent.trim(),
+    [...g.querySelectorAll(".cal-item a")].map(a => a.getAttribute("href").slice(13))]));
+  ok(JSON.stringify(groups) === JSON.stringify([["Boston, MA, United StatesFounding Season", ["b1", "b2", "b3", "b5"]],
+    ["Chicago, IL, United States", ["c2"]], ["Berlin, Germany", ["d1"]]]), "events-upcoming", "groups " + JSON.stringify(groups));
+  ok(await page.locator(".cal-loc__season").count() === 1, "events-upcoming", "Founding Season label only on Boston");
+  ok(errors.length === 0, "events-upcoming", errors.join(" | "));
+  await ctx.close();
 }
 { // roadmap migration not deployed yet (column missing): built-in roadmap, no error shown
   const { page, ctx } = await open("index.html", { state: { tableError: { cities: { message: "column cities.roadmap_quarter does not exist" } } } });
