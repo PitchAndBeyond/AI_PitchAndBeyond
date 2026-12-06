@@ -58,6 +58,7 @@ export function ticketCard(ev, { h = 2, buy = false, viewer = "signed_out" } = {
         <input type="hidden" name="event_slug" value="${esc(ev.slug)}"><input type="hidden" name="ticket_type_id" value="${esc(ga.id)}">
         <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <button class="btn btn--primary" type="submit">Get your ticket</button>
+        <p class="buy__note">Photos and video are taken at this event and posted on our website and social media. By getting a ticket, you agree that you may appear in them. <a href="privacy.html">Privacy Policy</a></p>
         <p class="form-msg" role="status" aria-live="polite" hidden></p></form>`;
   } else if (state === "on_sale") {
     primary = `<a class="btn btn--primary" href="event.html?e=${encodeURIComponent(ev.slug)}#tickets">Get your ticket</a>`;

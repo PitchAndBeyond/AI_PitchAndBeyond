@@ -118,6 +118,7 @@ Legend: **Completed, tested** = built, and automated tests ran and passed **loca
 | About content merged into the homepage (`#about`); `/about` and `/about.html` → `/#about` (301 in `public/_redirects`, meta-refresh fallback in `about.html`); removed from sitemap | Completed, tested locally (browser checks). Cloudflare 301: Requires deployed site |
 | Homepage, Events page with 2027 calendar | Completed, tested (browser checks) |
 | Events page "Upcoming Events": Founding Season (Boston, January–March 2027) grouped by location; later events stay hidden until an admin moves them past Planned (Coming soon, Registration open, Sold out), and new locations then appear automatically. Hidden events keep their event pages, admin records and waitlist options | Completed, tested (browser checks) |
+| Photo and video notice under "Get your ticket" on the event page (agreement to appear in event photos and video posted on the website and social media; links to the Privacy Policy) | Completed, tested (browser checks) |
 | Preview mode (works with no backend) | Completed, tested (browser checks) |
 | Core DB schema, RLS, privilege-escalation guard, city scoping, bootstrap | Completed, tested (Postgres 16) |
 | Ticket sales can't open without date + venue + venue permission (capacity optional since migration 12) | Completed, tested |

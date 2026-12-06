@@ -100,6 +100,8 @@ const seq = (...v) => ["__seq", ...v];
 {
   const { page, ctx, errors, calls } = await open("event.html?e=2027-01-ai-beyond-the-hype", { fn: { "create-checkout": { ok: true, url: "https://checkout.stripe.com/c/pay/cs_test_1" } } });
   ok(await page.locator("form.buy button").textContent() === "Get your ticket", "event", "Get your ticket button missing when on sale");
+  ok(/Photos and video are taken at this event and posted on our website and social media\. By getting a ticket, you agree that you may appear in them\./.test(await page.locator("form.buy .buy__note").textContent())
+     && await page.getAttribute("form.buy .buy__note a", "href") === "privacy.html", "event", "photo notice at checkout");
   await Promise.all([page.waitForURL(/checkout\.stripe\.com/), page.click("form.buy button")]);
   const fn = (await calls()).find(c => c[0] === "fn");
   ok(fn?.[1] === "create-checkout" && JSON.stringify(fn[2]) === JSON.stringify({ event_slug: EV.slug, ticket_type_id: "tt-ga", website: "", turnstile_token: "" }),

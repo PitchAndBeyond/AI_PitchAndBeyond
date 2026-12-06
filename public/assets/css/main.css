@@ -266,6 +266,8 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 /* ---------- Payments & check-in stage ---------- */
 .buy{display:flex;flex-direction:column;gap:var(--s1)}
 .buy .form-msg{margin:0;max-width:22rem}
+.buy__note{margin:0;max-width:22rem;font-size:.85rem;color:var(--text-2)}
+.buy__note a{color:var(--text-2)}
 .qr{background:#fff;padding:.75rem;border-radius:var(--r-sm);width:min(16rem,70vw);margin:0 auto}
 .qr svg{width:100%;height:auto;display:block}
 .ticket--pass .ticket__stub{align-items:center}
