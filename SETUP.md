@@ -466,36 +466,47 @@ Choosing *Always the fallback video* in Admin → Media shows just that one vide
 
 ## 13. 2027 expansion roadmap and City Partner applications
 
-- **What visitors see.** The last section of the homepage, "Born in Boston. Built for America.": a map of the
-  contiguous United States with the target cities, the four quarter cards, the goals (target cities, 20 monthly events,
-  one national network), the disclaimer and an outlined "Become a City Partner" button. Every city except Boston is a
-  **target**; nothing on the page says a city is operating unless an admin sets it to *Active*.
-- **The map** is static SVG generated once from us-atlas 3.0.1 (ISC), which is derived from U.S. Census Bureau
-  cartographic boundaries (public domain). No map library, tiles or API key. Markers are placed from each city's
-  latitude and longitude with the same Albers projection, so new cities land in the right place.
-  `scripts/map/gen-us-map.mjs` regenerates the outline (development only).
-- **Timeline (migration 30):** Q1 Foundation: Boston, New York City (2 cities) · Q2 Regional Expansion: Washington DC,
-  Chicago (4) · Q3 National Growth: Miami, Austin, Dallas (7) · Q4 Coast to Coast: Seattle, Los Angeles, San Francisco
-  (10). The page shows target quarters and cumulative progress, never months or event dates (a confirmed launch date
-  appears only once an admin sets one).
-- **Markers:** *Planned* = muted gray, *Launching soon* = pulsing gold, *Active* = solid gold, Boston (*Founding city*)
-  = solid gold with a halo. Gold connections flow slowly from Boston (static with reduced motion). Visitors can pick a
-  quarter (All, Q1–Q4) to highlight its cities. Hovering or focusing a city previews it; clicking, tapping or pressing
+- **What visitors see.** The last section of the homepage, "Born in Boston. Built for the World.": a map of the
+  contiguous United States and Europe with the target markets, the four quarter cards (split into United States and
+  Europe), the 2027 objectives (target markets, countries, one global network; counted from the data and labelled as
+  objectives, not current figures), the disclaimer and an outlined "Become a City Partner" button. Every market except
+  Boston is a **target**; nothing on the page says a market is operating unless an admin sets it to *Active*.
+- **Markets.** A market is a city (a marker at its coordinates) or a **country-level target** (the country is
+  highlighted and gets a diamond marker; "city to be confirmed"). Europe starts with countries only; an admin converts a
+  country into its city once it is confirmed.
+- **The map** is static SVG generated once from world-atlas 2.0.2 (Natural Earth, public domain) and us-atlas 3.0.1
+  (U.S. Census Bureau, public domain), both ISC-licensed packages, in a Natural Earth projection. No map library, tiles
+  or API key. Markers are placed from each city's latitude and longitude with the same projection, so new cities land in
+  the right place. `scripts/map/gen-world-map.mjs` regenerates `public/assets/js/world-map-data.js` (development only).
+- **Timeline (migrations 30 + 33):** Q1 Foundation: Boston (January), New York City (March), Germany (February),
+  North Macedonia (March) · Q2 Expansion: Washington DC, Chicago, United Kingdom · Q3 Growth: Miami, Austin, Dallas,
+  Netherlands · Q4 Global Reach: Seattle, Los Angeles, San Francisco, Slovenia. A planned month is shown only where an
+  admin set one; a confirmed launch date only once an admin sets one.
+- **Markers:** *Planned* = muted gray, *Launching soon* = pulsing gold, *Active* = solid gold, Boston (*Founding market*)
+  = solid gold with a halo; country targets are diamonds on a gold-tinted country. Gold connections flow slowly from
+  Boston (static with reduced motion). Visitors can choose **Global / United States / Europe** (the map zooms) and a
+  quarter (All, Q1–Q4); the two combine. Hovering or focusing a market previews it; clicking, tapping or pressing
   Enter opens its next step:
   - *Founding* or *Active* city with published upcoming events → "See upcoming events" (`events.html?city=<slug>`,
     which shows that city's events, where registration or the waitlist lives);
-  - *Planned* or *Launching soon* → "Become a City Partner" (`partners.html?city=<slug>#city-partner`, city preselected).
+  - *Planned* or *Launching soon* → "Become a City Partner" (`partners.html?city=<slug>#city-partner`, country and city preselected).
 - **Managing the roadmap: Admin → Partners → 2027 expansion roadmap** (admin + MFA, every change audited):
-  show or hide the whole section, the target completion text, and per city: name, quarter, public status
-  (*Founding city*, *Planned*, *Launching soon*, *Active*), order, confirmed launch date (shown only when set),
-  coordinates and whether it is shown; ↑/↓ reorder, "Remove from roadmap" hides a city (its applications stay in the
-  list, marked "not on the roadmap") and "Show on roadmap" brings it back. *Active* needs an extra confirmation tick. Saving a city **never** creates
+  show or hide the whole section, the target completion text, and per market: country, city (empty = country-level
+  target), state or region, coordinates (cities only, checked against the country's region), planned month (sets the
+  quarter), quarter, public status (*Founding market*, *Planned*, *Launching soon*, *Active*), display order, confirmed
+  launch date and public visibility. "Convert to a city" turns a country target into its city (same market, applications
+  stay attached); ↑/↓ reorder; "Hide" takes a market off the public roadmap (applications are kept) and "Show" brings it
+  back; "Delete" removes a market only when nothing depends on it (no events, roles or applications; Boston and
+  operating cities never). *Active* needs an extra confirmation tick and is for cities only. Saving **never** creates
   events, publishes anything or opens ticket sales, and doesn't change which cities operate (`cities.is_active`).
 - **Applications.** The form at `partners.html#city-partner` goes to the existing `submit-partner-inquiry` Edge Function
   (same CORS allow-list, honeypot, rate limit of 5 an hour per visitor, optional Turnstile) and is saved in
-  `partner_inquiries` with `partnership_interest = 'city_partner'`. The city is checked against the roadmap on the
-  server. One open application per email and city; reapplying after a decision is allowed.
-- **Reviewing: Admin → Partners → City Partner applications.** Counts per city (click a city to list its applications) (with "No partner selected" for target
+  `partner_inquiries` with `partnership_interest = 'city_partner'`. Applicants choose a **country** (every country the
+  roadmap supports) and a city: a roadmap city, "Another city", or, in a country-level target such as Germany, an
+  optional preferred city. The server checks the market and country and links the application to the market
+  (a typed city in Germany counts for the Germany target); the country is stored in `country_code`. One open
+  application per email and market/city; reapplying after a decision is allowed.
+- **Reviewing: Admin → Partners → City Partner applications.** Counts per market (click a market to list its applications; "No roadmap market" collects other cities) (with "No partner selected" for target
   cities without an approved applicant), search by name or email, filters by city, status and date, full details,
   private notes (admins only; city managers can't read applications or notes) and statuses *New, Under review,
   Interview, Approved, Declined* (audited). Changing a status **sends no email and grants no access**: use

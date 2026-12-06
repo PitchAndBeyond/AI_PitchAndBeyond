@@ -34,24 +34,29 @@ export const SITE = {
     { video_id: "iFRvtWEwZfY", title: "Can AI Grade Better Than Teachers? | The Future of Education w/ Jack Tran - Co-founder of GraideMind" },
     { video_id: "sa6hGksnxlU", title: "AGENCY BEFORE AGENTS | Why Human Agency Matters More Than AI Agents | Thena Founder Priya" },
     { video_id: "N2japLcXHxo", title: "Building, Investing & Winning in the AI Era | Paul Rios on Startup Success" }] },
-  // 2027 National Expansion Roadmap (homepage). The database is the source of truth: cities (show_on_roadmap, quarter,
-  // public status, order, launch date, coordinates) and platform_settings.roadmap (visible, target), managed in
-  // Admin → Partners → Roadmap. These values are only the preview fallback and mirror migrations 29–30.
-  // Every city except Boston is a TARGET, never presented as operating.
+  // 2027 international expansion roadmap (homepage). The database is the source of truth: cities rows with
+  // show_on_roadmap (a market is a city, or a country-level target until an admin confirms a city), platform_settings.roadmap
+  // (visible, target), managed in Admin → Partners → Roadmap. These values are only the preview fallback and mirror
+  // migrations 29, 30 and 33. Every market except Boston is a TARGET, never presented as operating.
   roadmap: {
-    visible: true, target: "December 2027", monthlyEventsGoal: 20,
-    quarters: { 1: "Foundation", 2: "Regional Expansion", 3: "National Growth", 4: "Coast to Coast" },
-    cities: [
-      { slug: "boston", name: "Boston", quarter: 1, status: "founding", lat: 42.3601, lon: -71.0589 },
-      { slug: "new-york", name: "New York City", quarter: 1, status: "planned", lat: 40.7128, lon: -74.006 },
-      { slug: "washington-dc", name: "Washington DC", quarter: 2, status: "planned", lat: 38.9072, lon: -77.0369 },
-      { slug: "chicago", name: "Chicago", quarter: 2, status: "planned", lat: 41.8781, lon: -87.6298 },
-      { slug: "miami", name: "Miami", quarter: 3, status: "planned", lat: 25.7617, lon: -80.1918 },
-      { slug: "austin", name: "Austin", quarter: 3, status: "planned", lat: 30.2672, lon: -97.7431 },
-      { slug: "dallas", name: "Dallas", quarter: 3, status: "planned", lat: 32.7767, lon: -96.797 },
-      { slug: "seattle", name: "Seattle", quarter: 4, status: "planned", lat: 47.6062, lon: -122.3321 },
-      { slug: "los-angeles", name: "Los Angeles", quarter: 4, status: "planned", lat: 34.0522, lon: -118.2437 },
-      { slug: "san-francisco", name: "San Francisco", quarter: 4, status: "planned", lat: 37.7749, lon: -122.4194 }
+    visible: true, target: "December 2027",
+    quarters: { 1: "Foundation", 2: "Expansion", 3: "Growth", 4: "Global Reach" },
+    markets: [
+      { slug: "boston", name: "Boston", country: "US", level: "city", quarter: 1, month: 1, status: "founding", lat: 42.3601, lon: -71.0589 },
+      { slug: "new-york", name: "New York City", country: "US", level: "city", quarter: 1, month: 3, status: "planned", lat: 40.7128, lon: -74.006 },
+      { slug: "washington-dc", name: "Washington DC", country: "US", level: "city", quarter: 2, status: "planned", lat: 38.9072, lon: -77.0369 },
+      { slug: "chicago", name: "Chicago", country: "US", level: "city", quarter: 2, status: "planned", lat: 41.8781, lon: -87.6298 },
+      { slug: "miami", name: "Miami", country: "US", level: "city", quarter: 3, status: "planned", lat: 25.7617, lon: -80.1918 },
+      { slug: "austin", name: "Austin", country: "US", level: "city", quarter: 3, status: "planned", lat: 30.2672, lon: -97.7431 },
+      { slug: "dallas", name: "Dallas", country: "US", level: "city", quarter: 3, status: "planned", lat: 32.7767, lon: -96.797 },
+      { slug: "seattle", name: "Seattle", country: "US", level: "city", quarter: 4, status: "planned", lat: 47.6062, lon: -122.3321 },
+      { slug: "los-angeles", name: "Los Angeles", country: "US", level: "city", quarter: 4, status: "planned", lat: 34.0522, lon: -118.2437 },
+      { slug: "san-francisco", name: "San Francisco", country: "US", level: "city", quarter: 4, status: "planned", lat: 37.7749, lon: -122.4194 },
+      { slug: "germany", name: "Germany", country: "DE", level: "country", quarter: 1, month: 2, status: "planned" },
+      { slug: "north-macedonia", name: "North Macedonia", country: "MK", level: "country", quarter: 1, month: 3, status: "planned" },
+      { slug: "united-kingdom", name: "United Kingdom", country: "GB", level: "country", quarter: 2, status: "planned" },
+      { slug: "netherlands", name: "Netherlands", country: "NL", level: "country", quarter: 3, status: "planned" },
+      { slug: "slovenia", name: "Slovenia", country: "SI", level: "country", quarter: 4, status: "planned" }
     ]
   },
   analytics: { enabled: false, provider: "", siteId: "" },
