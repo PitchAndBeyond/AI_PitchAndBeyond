@@ -4,7 +4,7 @@
 import { type Db, type FormSpec, insertOnce, queueEmail } from "../_shared/form.ts";
 import { email, Invalid, linkedin, many, oneOf, text } from "../_shared/validate.ts";
 
-import { CONTRIBUTIONS, PARTNER_INTERESTS as INTERESTS, WEEKLY_AVAILABILITY } from "../_shared/options.ts";
+import { CONTRIBUTIONS, COUNTRIES, COUNTRY_CODES, PARTNER_INTERESTS as INTERESTS, WEEKLY_AVAILABILITY } from "../_shared/options.ts";
 
 type Body = Record<string, unknown>;
 
@@ -20,17 +20,24 @@ const sponsor = (b: Body) => ({
   message: text(b, "message", "your message", 3000, false),
 });
 
+// Country + preferred city. preferred_city is a roadmap market's slug (a city, or a country-level target such as
+// "germany"), "other", or empty; other_city is the city typed by the applicant. Which roadmap market the application
+// belongs to is decided server-side in saveCityPartner(). Older cached forms send no country: then it comes from the market.
 const cityPartner = (b: Body) => {
-  const city = text(b, "preferred_city", "the city you'd like to lead", 80)!;
-  const other = city === "other" ? text(b, "other_city", "the name of your city", 120)! : null;
-  if (city !== "other" && !/^[a-z0-9-]{2,80}$/.test(city)) throw new Invalid("Choose a city from the list.");
+  const pick = typeof b.preferred_city === "string" ? b.preferred_city.trim() : "";
+  const slug = pick === "" || pick === "other" ? null : pick;
+  if (slug && !/^[a-z0-9-]{2,80}$/.test(slug)) throw new Invalid("Choose a city from the list.");
+  const country = b.country == null || b.country === "" ? null
+    : oneOf(b, "country", COUNTRY_CODES, "Choose a country from the list.");
+  if (!slug && !country) throw new Invalid(pick === "other" ? "Choose your country." : "Choose your country and the city you'd like to lead.");
   return {
     kind: "city_partner" as const,
     name: text(b, "name", "your full name", 120)!,
     email: email(b),
     linkedin_url: linkedin(b, "linkedin_url", true)!,
-    city_slug: city === "other" ? null : city,
-    other_city: other,
+    city_slug: slug,
+    country_code: country,
+    other_city: text(b, "other_city", "the name of your city", 120, false),
     professional_role: text(b, "professional_role", "your current role", 160)!,
     experience: text(b, "experience", "your relevant experience", 2000, false),
     events_experience: text(b, "events_experience", "your events experience", 2000, false),
@@ -45,11 +52,21 @@ const cityPartner = (b: Body) => {
 const validate = (b: Body) => b.partnership_interest === "city_partner" ? cityPartner(b) : sponsor(b);
 type Data = ReturnType<typeof validate>;
 
-// A roadmap city, looked up server-side: the browser only ever sends a slug.
-async function roadmapCity(db: Db, slug: string) {
-  const { data } = await db.from("cities").select("id, name, slug, show_on_roadmap").eq("slug", slug).maybeSingle();
+type Market = { id: string; name: string; country_code: string; market_level: string };
+const MARKET = "id, name, slug, country_code, market_level, show_on_roadmap";
+
+// A roadmap market, looked up server-side: the browser only ever sends a slug.
+async function roadmapMarket(db: Db, slug: string) {
+  const { data } = await db.from("cities").select(MARKET).eq("slug", slug).maybeSingle();
   if (!data || !data.show_on_roadmap) throw new Invalid("Choose a city from the list.");
-  return data as { id: string; name: string };
+  return { country_code: "US", market_level: "city", ...data } as Market;
+}
+
+// The country-level roadmap target for a country (e.g. Germany before a city is confirmed), if there is one.
+async function countryMarket(db: Db, country: string) {
+  const { data } = await db.from("cities").select(MARKET).eq("country_code", country).eq("market_level", "country")
+    .eq("show_on_roadmap", true).maybeSingle();
+  return (data as Market | null) ?? null;
 }
 
 // Where new applications are announced. Private setting; empty = no admin email (the application is still saved).
@@ -64,13 +81,25 @@ const AVAILABILITY_LABEL: Record<string, string> = {
 };
 
 async function saveCityPartner(d: Extract<Data, { kind: "city_partner" }>, db: Db) {
-  const city = d.city_slug ? await roadmapCity(db, d.city_slug) : null;
-  const cityName = city?.name ?? d.other_city!;
+  let market: Market | null = null, other = d.other_city;
+  if (d.city_slug) {
+    market = await roadmapMarket(db, d.city_slug);
+    if (d.country_code && d.country_code !== market.country_code) throw new Invalid("Choose a city in the selected country.");
+    if (market.market_level === "city") other = null;              // a confirmed roadmap city needs no typed city
+  } else {
+    market = await countryMarket(db, d.country_code!);              // links "Germany, any city" to the Germany target
+    if (!market && !other) throw new Invalid("Enter the name of your city.");
+  }
+  const country = market?.country_code ?? d.country_code!;
+  const countryName = COUNTRIES[country]?.name ?? country;
+  const cityName = !market ? `${other}, ${countryName}`
+    : market.market_level === "country" ? (other ? `${other} (${market.name})` : market.name) : market.name;
   const { kind: _k, city_slug: _s, ...fields } = d;
   const id = await insertOnce(db, "partner_inquiries", {
-    ...fields, partnership_interest: "city_partner", company: null, preferred_city_id: city?.id ?? null,
+    ...fields, other_city: other, country_code: country, partnership_interest: "city_partner", company: null,
+    preferred_city_id: market?.id ?? null,
   });
-  if (!id) return { already: true }; // an open application for this city already exists for this email
+  if (!id) return { already: true }; // an open application for this market/city already exists for this email
   await queueEmail(db, `city_partner:${id}`, d.email, "city_partner_application_received", { name: d.name, city: cityName });
   const to = await notifyAddress(db);
   if (to) {

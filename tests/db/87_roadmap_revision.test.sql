@@ -2,7 +2,7 @@
 -- once, and touches nothing else. Re-runs the migration file against simulated states inside a rolled-back transaction.
 begin;
 -- simulate: the database before migration 30, except that an admin already moved Chicago to Q4 and renamed Dallas
-update cities set roadmap_quarter = 2, name = 'New York' where slug = 'new-york';
+update cities set roadmap_quarter = 2, name = 'New York', target_month = null where slug = 'new-york';   -- (month: migration 33)
 update cities set roadmap_quarter = 4 where slug = 'chicago';
 update cities set roadmap_quarter = 4, name = 'Dallas–Fort Worth' where slug = 'dallas';
 create temp table before as select slug, is_active, public_status, roadmap_position, show_on_roadmap, launch_date from cities;

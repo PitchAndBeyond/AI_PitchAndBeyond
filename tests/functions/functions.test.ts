@@ -30,6 +30,9 @@ class FakeDb {
     cities: {
       "new-york": { id: "city-nyc", name: "New York", slug: "new-york", show_on_roadmap: true },
       "denver": { id: "city-den", name: "Denver", slug: "denver", show_on_roadmap: false },
+      // a country-level target, looked up by slug ("germany") or by country (eq("country_code", "DE") first)
+      "germany": { id: "city-de", name: "Germany", slug: "germany", country_code: "DE", market_level: "country", show_on_roadmap: true },
+      "DE": { id: "city-de", name: "Germany", slug: "germany", country_code: "DE", market_level: "country", show_on_roadmap: true },
     },
     platform_settings: {},
   };
@@ -214,7 +217,7 @@ Deno.test("Partner inquiry: saved and confirmation queued", async () => {
 
 const goodCityPartner = {
   partnership_interest: "city_partner", name: "Nia Park", email: "NIA@Example.com",
-  linkedin_url: "https://www.linkedin.com/in/nia", preferred_city: "new-york", professional_role: "Community lead",
+  linkedin_url: "https://www.linkedin.com/in/nia", country: "US", preferred_city: "new-york", professional_role: "Community lead",
   experience: "", events_experience: "Ran 12 meetups", community_experience: "", marketing_experience: "",
   motivation: "Build the NYC founder scene.", weekly_availability: "5_10", message: "", website: "",
 };
@@ -282,6 +285,57 @@ Deno.test("City Partner: validation", async () => {
     assertEquals(r.status, 400, JSON.stringify(patch));
     assertMatch(String((r.body as Row).error), re);
     assertEquals(r.db.inserts.length, 0);
+  }
+});
+
+Deno.test("City Partner (international): country targets, other countries, preselected markets", async () => {
+  // Germany is a country-level target: a typed city is kept and the application is linked to the Germany target
+  let r = await run(partner, { ...goodCityPartner, country: "DE", preferred_city: "", other_city: "Munich" });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  let row = r.db.inserted("partner_inquiries")[0] as Row;
+  assertEquals([row.preferred_city_id, row.other_city, row.country_code], ["city-de", "Munich", "DE"]);
+  assertEquals((r.db.emails()[0].p_payload as Row).city, "Munich (Germany)");
+  // the homepage roadmap link preselects the market by slug; the city is optional there
+  r = await run(partner, { ...goodCityPartner, country: "DE", preferred_city: "germany", other_city: "" });
+  row = r.db.inserted("partner_inquiries")[0] as Row;
+  assertEquals([row.preferred_city_id, row.other_city, row.country_code], ["city-de", null, "DE"]);
+  assertEquals((r.db.emails()[0].p_payload as Row).city, "Germany");
+  // a listed country without a roadmap market: the typed city is required, no market link
+  r = await run(partner, { ...goodCityPartner, country: "FR", preferred_city: "other", other_city: "Paris" });
+  row = r.db.inserted("partner_inquiries")[0] as Row;
+  assertEquals([row.preferred_city_id, row.other_city, row.country_code], [null, "Paris", "FR"]);
+  assertEquals((r.db.emails()[0].p_payload as Row).city, "Paris, France");
+  // a roadmap CITY ignores a typed city
+  r = await run(partner, { ...goodCityPartner, other_city: "Brooklyn" });
+  assertEquals((r.db.inserted("partner_inquiries")[0] as Row).other_city, null);
+  // an older cached form without a country field: the country comes from the market
+  const { country: _c, ...old } = goodCityPartner;
+  r = await run(partner, old);
+  assertEquals(r.status, 200);
+  assertEquals((r.db.inserted("partner_inquiries")[0] as Row).country_code, "US");
+  // refused: unlisted country, market in another country, no city where one is needed, no country at all
+  for (const [patch, re] of [[{ country: "RU" }, /from the list/], [{ country: "DE", preferred_city: "new-york" }, /selected country/],
+    [{ country: "FR", preferred_city: "", other_city: "" }, /name of your city/], [{ country: "", preferred_city: "other", other_city: "Rome" }, /country/],
+    [{ country: "" , preferred_city: "" }, /country/]] as [Row, RegExp][]) {
+    const x = await run(partner, { ...goodCityPartner, ...patch });
+    assertEquals(x.status, 400, JSON.stringify(patch));
+    assertMatch(String((x.body as Row).error), re);
+    assertEquals(x.db.inserts.length, 0);
+  }
+});
+
+Deno.test("Country list: Edge Function options, migration 33 and the map data agree", async () => {
+  const O = await import("../../supabase/functions/_shared/options.ts");
+  const M = await import("../../public/assets/js/world-map-data.js");
+  const sql = await Deno.readTextFile(new URL("../../supabase/migrations/20261201000033_international_roadmap.sql", import.meta.url));
+  const body = sql.slice(sql.indexOf("create or replace function public.roadmap_country_info"), sql.indexOf("-- ---------- 2."));
+  const fromSql = Object.fromEntries([...body.matchAll(/\('([A-Z]{2})','([^']+)','(united_states|europe)','([^']+)'\)/g)]
+    .map(([, c, name, region]) => [c, { name, region }]));
+  assertEquals(fromSql, O.COUNTRIES);
+  assertEquals(Object.fromEntries(Object.entries(M.COUNTRIES as Record<string, Row>).map(([c, v]) => [c, { name: v.name, region: v.region }])), O.COUNTRIES);
+  for (const [c, v] of Object.entries(M.COUNTRIES as Record<string, Row>)) {
+    assert(c === "US" || String(v.d).startsWith("M"), `${c} has a map shape`);
+    assert(Array.isArray(v.at) && v.at.length === 2, `${c} has a marker anchor`);
   }
 });
 
@@ -476,6 +530,7 @@ Deno.test("Allowed values match the migration CHECKs and the HTML forms", async 
   const quoted = (list: readonly string[]) => list.map(v => `'${v}'`).join(",");
   assertStringIncludes(m29, quoted([...O.PARTNER_INTERESTS, "city_partner"]), "city_partner partnership_interest CHECK");
   for (const [name, list] of Object.entries(O)) {
+    if (name === "COUNTRIES" || name === "COUNTRY_CODES") continue;   // checked in "Country list: …"
     const src = name === "WAITLIST_CATEGORIES" ? core : name === "WEEKLY_AVAILABILITY" ? m29 : sql;
     assertStringIncludes(src, quoted(list as readonly string[]), `${name} not identical in migration`);
   }
