@@ -338,6 +338,9 @@ const LI_SESSION = { user: { id: "u9", email: "lia@example.org", user_metadata: 
   ok(rpc("vip_update_profile")[0]?.[2]?.p_show_photo === false, "linkedin-connected", "photo preference saved");
   await Promise.all([page.waitForEvent("load").catch(() => {}), page.click("#li-disconnect")]);
   ok(calls().find(c => c[0] === "unlinkIdentity")?.[1]?.provider === "linkedin_oidc", "linkedin-connected", "disconnect unlinks the LinkedIn identity");
+  const cleared = calls().find(c => c[0] === "updateUser")?.[1]?.data || {};
+  ok(cleared.picture === null && cleared.full_name === null && cleared.given_name === null && !("vip" in cleared) && !("first_name" in cleared),
+     "linkedin-connected", "disconnect clears LinkedIn claims from user metadata: " + JSON.stringify(cleared));
   await ctx.close();
 }
 { // LinkedIn-only account: can't remove its only sign-in method

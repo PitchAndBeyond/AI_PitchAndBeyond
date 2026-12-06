@@ -101,9 +101,15 @@ for (const p of pages) {
   }
   if (["terms", "refunds", "membership-terms", "community-guidelines", "presenter-terms", "accessibility"].some(n => p === `${n}.html`))
     ok(/Template, requires legal review before launch/.test(info.notice), p, "legal template notice missing");
+  if (["login.html", "vip.html", "dashboard.html"].includes(p)) {   // LinkedIn API Terms 5.2: notice before LinkedIn sign-in
+    const li = await page.locator(".li-consent").first().textContent().catch(() => "");
+    ok(/LinkedIn shares your name, email address and profile photo/.test(li) && /disconnect LinkedIn or delete your account/.test(li)
+       && await page.locator('.li-consent a[href="privacy.html"]').count() === 1, p, "LinkedIn consent notice with Privacy Policy link");
+  }
   if (p === "privacy.html") {   // the completed policy: no template notice, no unfilled [placeholders]
     const text = await page.locator("main").innerText();
     ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "privacy policy still has a template notice or [placeholder]");
+    ok(/until you disconnect LinkedIn or delete your account/.test(text) && /never refresh it in the background/.test(text), p, "LinkedIn retention and refresh");
     ok(/ACI Ventures, LLC/.test(text) && /30 Lake Shore Ct, Boston, MA 02135/.test(text) && /Effective January 1, 2027/.test(text), p, "privacy policy business details");
   }
   for (const h of info.links) {

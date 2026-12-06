@@ -107,7 +107,10 @@ If you choose "Continue with LinkedIn" or connect LinkedIn to your account, Link
 - a link to your profile photo.
 
 We don't receive your LinkedIn headline, connections or messages. We don't call LinkedIn's API, and we never post on
-your behalf. You can disconnect LinkedIn from your account page. [OWNER: LinkedIn sign-in is not switched on yet; keep
+your behalf. LinkedIn shares this information each time you sign in with LinkedIn or choose "Sync LinkedIn
+profile"; we never refresh it in the background. We keep it, as part of your account, until you disconnect LinkedIn or
+delete your account. Disconnecting removes the LinkedIn connection and your LinkedIn photo from your profile; deleting
+your account removes it too. You can also ask us to delete your LinkedIn data. [OWNER: LinkedIn sign-in is not switched on yet; keep
 this section only once it is enabled.]
 
 ### Tickets and payments

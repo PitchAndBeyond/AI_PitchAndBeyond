@@ -95,7 +95,7 @@ None of these exist today. All but G8 use only the existing stack (Supabase, Edg
 | G5 | **Unsubscribe and suppression list** | The forms promise "You can unsubscribe anytime". CAN-SPAM requires a working opt-out and a postal address in commercial email. GDPR/ePrivacy require easy withdrawal. | Before any marketing email: a signed one-click unsubscribe link (`List-Unsubscribe` header + page), a `marketing_suppressions` table checked before sending, and Admin → Records showing consent history per email. Marketing sends only to recorded opt-ins. Transactional emails are unchanged. |
 | G6 | **Member photo file left after account deletion** | Erasure completeness | `delete-account` should also remove the files in `member-photos/<public_id>/` (and the admin erase in G2). A small code fix. |
 | G7 | **YouTube embeds load without consent** (verified: loading the Media page contacts youtube-nocookie.com, google.com, gstatic.com, i.ytimg.com and yt3.ggpht.com) | In Germany (TDDDG §25) and under ePrivacy, embedded third-party players that store or read device data generally need prior consent. US law doesn't require this. | Click-to-load: show the thumbnail and title, and load the `youtube-nocookie.com` player only after a click ("Play video, loads YouTube"). No cookie banner needed if nothing else is non-essential. |
-| G8 | **Breach response** | Massachusetts c. 93H notice duties; GDPR Art. 33/34 (72 hours to the authority). Massachusetts 201 CMR 17.00 may require a written security program (WISP) | A short written incident plan (who decides, what to check, notice templates) and an incident log, kept with the operations runbook. Optional: Admin → Operations "Incidents" list. The existing ops alerts detect only operational problems, not breaches. |
+| G8 | **Breach response** | Massachusetts c. 93H notice duties; GDPR Art. 33/34 (72 hours to the authority). Massachusetts 201 CMR 17.00 may require a written security program (WISP) | A short written incident plan (who decides, what to check, notice templates) and an incident log, kept with the operations runbook. Include LinkedIn: incidents that could affect LinkedIn data must be reported to security@linkedin.com **within 24 hours** of discovery (LinkedIn API Terms of Use, section 7). Optional: Admin → Operations "Incidents" list. The existing ops alerts detect only operational problems, not breaches. |
 | G9 | **Attendee photography notice** | The owner's rule is that buying a ticket includes agreement to being photographed and filmed for social media. Nothing at checkout or on the ticket page says so today, and the Terms have a placeholder. For Europe, an opt-out is needed (right to object) | Required: one sentence at checkout and on the event page ("Photos and video are taken at this event and posted on social media"), the same in the Terms and the ticket email. Optional for Europe, Option A (no code): signage, a "no photos" lanyard or sticker at check-in. Option B: a "Please don't feature me in photos" box at checkout or on the waitlist, stored like `media` consent and shown as a marker on the door list (names only, so door staff still never see emails). |
 | G10 | **Record of processing and provider agreements** | GDPR Art. 30; Art. 28 processor terms | Not code: keep section 2 of this document up to date as the record of processing; accept or download each provider's Data Processing Addendum (DPA) and file it. |
 | G11 | **Age** | The policy says the site is for adults; nothing checks it | A required "I am 18 or older" box on account creation and ticket checkout, if the lawyer recommends it. |
@@ -127,6 +127,20 @@ Nothing below has been invented in the draft. Each item is a `[OWNER: …]` plac
 - [ ] Whether the business meets any US state privacy-law thresholds (revenue or number of residents' records). This is unlikely at launch, but the lawyer should confirm.
 - [x] Effective date: January 1, 2027 (supplied).
 - [ ] How users will be told about future changes (email to account holders, notice on the site).
+
+## 5a. LinkedIn sign-in: API Terms of Use check (December 2026)
+
+Checked against LinkedIn's API Terms of Use (last revised December 13, 2022):
+
+| Requirement | Status |
+|---|---|
+| 5.1 Privacy policy readily available where members sign in; discloses collection, use, sharing, storage and deletion | Footer link on every page, plus a Privacy Policy link in the notice under each LinkedIn button. The policy's LinkedIn section states what is shared, when it's collected, how long it's kept, and how to disconnect or request deletion |
+| 5.2 Consent before authenticating: use and disclosure, when collected, data types, how to withdraw, how to request deletion | Notice (`.li-consent`) under "Continue with LinkedIn" on `login.html` and `vip.html`, and under "Connect LinkedIn Account" in My account |
+| Pre-filled content: clear notice that it's subject to the privacy policy, and editable | The networking-profile name may be pre-filled from LinkedIn; the field is editable and its label links to the Privacy Policy |
+| 4.3 Refresh profile data only while the member uses the app | Only at LinkedIn sign-in or the member's "Sync LinkedIn profile" click; no background refresh |
+| 4.4 Delete on request or account closure | Account deletion removes the auth user and its LinkedIn identity. "Disconnect LinkedIn" unlinks the identity and clears LinkedIn's claims from the account's user metadata. Other requests: handled through the Privacy topic |
+| 4.1 / 3 No third-party access, no selling or advertising, no "verified by LinkedIn" claims | Met: LinkedIn data is visible only to the member and (photo, by choice) other VIP members |
+| 7 Incident notice to LinkedIn within 24 hours | Added to G8 (incident plan) |
 
 ## 6. Questions for the lawyer
 

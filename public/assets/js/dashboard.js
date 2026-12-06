@@ -168,9 +168,16 @@ async function renderLinkedIn(c, me){
     btnD.disabled = true;
     const { error } = await c.auth.unlinkIdentity(li);
     if (error) { btnD.disabled = false; return say(msg, "error", "Couldn't disconnect LinkedIn. Try again in a minute."); }
+    // Supabase may have copied LinkedIn's OpenID claims into the account's user metadata at sign-in. Clear them so no
+    // LinkedIn data stays after disconnecting (LinkedIn API Terms 4.4). Our own keys (vip, first_name, last_name) stay.
+    await c.auth.updateUser({ data: Object.fromEntries(LINKEDIN_CLAIMS.map(k => [k, null])) }).catch(() => {});
     location.reload();
   });
 }
+
+// OpenID Connect claims LinkedIn provides (Supabase identity data); none of them is used by this site.
+const LINKEDIN_CLAIMS = ["iss", "sub", "name", "full_name", "given_name", "family_name", "picture", "avatar_url", "email",
+  "email_verified", "phone_verified", "locale", "provider_id", "custom_claims"];
 
 // "How members see you": the member's own card, exactly as the directory renders it.
 async function renderMyCard(c, me, cats, photoPath){
