@@ -299,6 +299,7 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Global map (contiguous United States + Europe, Natural Earth + Census data, no API), city markers, highlighted European countries, gold connections from Boston, Global / United States / Europe filters combined with All / Q1–Q4, markers that keep their size at every zoom, reduced motion | Completed, tested (browser 320–1280 px, marker positions within 0.5 px, keyboard, tap) |
 | City Partner form: country + preferred city, country targets (city optional), preselection from the map (`?city=` / `?country=`); server links the application to the market; same review and notification flow | Completed, tested (functions + browser) — **emails require Resend in production** |
 | International readiness review (recommendations only): [docs/INTERNATIONAL_READINESS.md](docs/INTERNATIONAL_READINESS.md) | Written; nothing implemented |
+| Privacy audit and revised Privacy Policy draft for legal review: [docs/legal/PRIVACY_AUDIT.md](docs/legal/PRIVACY_AUDIT.md), [docs/legal/PRIVACY_POLICY_DRAFT.md](docs/legal/PRIVACY_POLICY_DRAFT.md) | Draft; **not published** (`public/privacy.html` unchanged); requires owner details and legal review; gaps G1–G11 not implemented |
 
 ### Q1 2027 Phase A: operational foundation ✅ (built and tested locally; not yet in production)
 Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup and weekly checks: [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md).
