@@ -1,18 +1,14 @@
-// Investor interest (spec §17). No accreditation question; complimentary admission is an admin decision.
+// Investor registration: a quick check (name, email, "I'm an investor"), no questionnaire and no accreditation
+// question. Investors attend with a General Admission ticket; complimentary admission is a private admin decision.
+// Fields from the old, longer form are ignored (never trusted from the browser).
 import { eventLabel, findEvent, type FormSpec, insertOnce, queueEmail } from "../_shared/form.ts";
-import { email, linkedin, many, oneOf, text } from "../_shared/validate.ts";
-import { INVESTOR_CATEGORIES as CATEGORIES, STAGES } from "../_shared/options.ts";
+import { email, Invalid, text, yes } from "../_shared/validate.ts";
 
-const validate = (b: Record<string, unknown>) => ({
-  name: text(b, "name", "your name", 120)!,
-  email: email(b),
-  organization: text(b, "organization", "your company or investment organization", 160)!,
-  linkedin_url: linkedin(b),
-  category: oneOf(b, "category", CATEGORIES, "Choose the option that best describes you."),
-  investment_interests: text(b, "investment_interests", "your investment interests", 500, false),
-  preferred_stages: many(b, "preferred_stages", STAGES, "Choose valid startup stages."),
-  slug: text(b, "event_slug", "an event", 120, false),
-});
+const validate = (b: Record<string, unknown>) => {
+  const d = { name: text(b, "name", "your name", 120)!, email: email(b), slug: text(b, "event_slug", "an event", 120, false) };
+  if (!yes(b, "investor_confirmed")) throw new Invalid("Confirm that you're an investor.");
+  return { ...d, investor_confirmed: true as const };
+};
 
 export const spec: FormSpec<ReturnType<typeof validate>> = {
   name: "investor_interest",
@@ -26,7 +22,7 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
     });
     if (!id) return { already: true };
     await queueEmail(db, `investor_interest:${id}`, d.email, "investor_interest_received",
-      { name: d.name, organization: d.organization, event_label: eventLabel(ev) });
+      { name: d.name, event_label: eventLabel(ev) });
     return {};
   },
 };

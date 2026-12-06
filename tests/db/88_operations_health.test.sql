@@ -246,7 +246,7 @@ do $$ declare ny uuid := (select id from cities where slug = 'new-york'); r uuid
   insert into partner_inquiries(name, company, email, partnership_interest, contributions)
   values ('Spo', 'Spo Co', 'spo@ops.dev', 'founding_venue', '{venue}') returning id into r;
   assert (select city_id from partner_inquiries where id = r) is null, 'O12b sponsor inquiry has no city';
-  insert into investor_interests(name, email, organization, category) values ('Ina', 'ina@ops.dev', 'Ina Fund', 'angel') returning id into r;
+  insert into investor_interests(name, email, organization, category, investor_confirmed) values ('Ina', 'ina@ops.dev', 'Ina Fund', 'angel', true) returning id into r;
   assert (select city_id from investor_interests where id = r) is null, 'O12c no event, no city';
   begin insert into vip_interest(name, email) values ('V', 'dup@ops.dev'), ('V2', 'DUP@ops.dev'); raise exception 'O12d duplicate VIP interest';
   exception when unique_violation then null; end;

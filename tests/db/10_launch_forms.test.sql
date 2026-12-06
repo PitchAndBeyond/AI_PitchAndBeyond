@@ -17,8 +17,8 @@ do $$ declare e uuid := (select id from events where slug='2027-02-ai-agents-the
   insert into startup_applications(event_id,founder_name,email,startup_name,industry,stage,company_location,
     short_description,problem,ai_application,demo_available,looking_for,presenter_terms_accepted_at)
   values (e,'Ada','ada@test.dev','Acme AI','Health','mvp','Boston, MA','Short','Problem','AI use','yes','{investors,feedback}',now());
-  insert into investor_interests(event_id,name,email,organization,category,preferred_stages)
-  values (e,'Ivy','ivy@test.dev','Ivy Fund','angel','{mvp}');
+  insert into investor_interests(event_id,name,email,organization,category,preferred_stages,investor_confirmed)
+  values (e,'Ivy','ivy@test.dev','Ivy Fund','angel','{mvp}',true);
   insert into partner_inquiries(name,company,email,partnership_interest,contributions)
   values ('Pat','Venue Co','pat@test.dev','founding_venue','{venue}');
   insert into contact_messages(name,email,topic,message) values ('Cal','cal@test.dev','general','Hello');
@@ -150,7 +150,7 @@ do $$ begin
         raise exception 'F7d duplicate application'; exception when unique_violation then null; end;
   begin insert into vip_interest(name,email) values ('Vic','VIC@test.dev');
         raise exception 'F7e duplicate vip'; exception when unique_violation then null; end;
-  begin insert into investor_interests(name,email,organization,category) values ('x','x@x.dev','x','accredited');
+  begin insert into investor_interests(name,email,organization,category,investor_confirmed) values ('x','x@x.dev','x','accredited',true);
         raise exception 'F7f bad investor category'; exception when check_violation then null; end;
 end $$;
 select 'ALL LAUNCH FORM TESTS PASSED' as result;

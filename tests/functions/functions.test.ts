@@ -189,14 +189,18 @@ Deno.test("Duplicate submission: success response, no second email", async () =>
 });
 
 // ---------- other forms ----------
-Deno.test("Investor interest: no accreditation or admission fields accepted", async () => {
-  const r = await run(investor, { name: "Ivy", email: "ivy@fund.vc", organization: "Ivy Fund", category: "angel",
-    preferred_stages: ["mvp", "growth"], event_slug: "2027-02-ai-agents", accredited: true, complimentary_admission: true, status: "approved" });
+Deno.test("Investor registration: quick check only; old-form, admission and status fields ignored", async () => {
+  const r = await run(investor, { name: "Ivy", email: "ivy@fund.vc", investor_confirmed: true, event_slug: "2027-02-ai-agents",
+    organization: "Ivy Fund", category: "angel", preferred_stages: ["mvp"], accredited: true, complimentary_admission: true, status: "approved" });
   assertEquals(r.status, 200, JSON.stringify(r.body));
   const [row] = r.db.inserted("investor_interests") as Row[];
-  assertFalse("accredited" in row); assertFalse("complimentary_admission" in row); assertFalse("status" in row);
+  assertEquals(row.investor_confirmed, true);
+  for (const k of ["organization", "category", "preferred_stages", "accredited", "complimentary_admission", "status"]) assertFalse(k in row, k);
   assertEquals(r.db.emails()[0].p_template, "investor_interest_received");
-  assertEquals((await run(investor, { name: "I", email: "i@i.dev", organization: "X", category: "accredited" })).status, 400);
+  // the confirmation is required, and must be a real true (not a string)
+  assertEquals((await run(investor, { name: "I", email: "i@i.dev" })).status, 400);
+  assertEquals((await run(investor, { name: "I", email: "i@i.dev", investor_confirmed: "true" })).status, 400);
+  assertEquals((await run(investor, { email: "i@i.dev", investor_confirmed: true })).status, 400);
 });
 
 Deno.test("Partner inquiry: saved and confirmation queued", async () => {
@@ -484,7 +488,6 @@ Deno.test("Allowed values match the migration CHECKs and the HTML forms", async 
   };
   const cases: [string, string, readonly string[]][] = [
     ["pitch.html", "stage", O.STAGES], ["pitch.html", "looking_for", O.LOOKING_FOR],
-    ["investors.html", "category", O.INVESTOR_CATEGORIES], ["investors.html", "preferred_stages", O.STAGES],
     ["partners.html", "partnership_interest", O.PARTNER_INTERESTS], ["partners.html", "contributions", O.CONTRIBUTIONS],
     ["contact.html", "topic", O.CONTACT_TOPICS],
     ["partners.html", "weekly_availability", O.WEEKLY_AVAILABILITY], ["index.html", "category", O.WAITLIST_CATEGORIES],

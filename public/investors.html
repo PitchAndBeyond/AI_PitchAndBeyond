@@ -37,26 +37,22 @@
       </ul>
       <h2>Good to know</h2>
       <ul class="ruled">
-        <li><strong>Admission</strong><span>Complimentary investor admission may be available. It's subject to approval for each event.</span></li>
+        <li><strong>Admission</strong><span>Investors attend with a General Admission ticket: $29 during the Founding Season (January–March 2027).</span></li>
         <li><strong>No deal-making on our side</strong><span>AI Pitch &amp; Beyond doesn't broker investments, handle securities transactions or take fees tied to any investment. Conversations are directly between you and the founders.</span></li>
         <li><strong>Not a competition</strong><span>There are no judges and no rankings. Ask questions as part of the audience.</span></li>
       </ul>
     </div>
     <div>
-      <h2 id="register">Register your interest</h2>
+      <h2 id="register">Register as an investor</h2>
       <form class="form form--wide" data-fn="submit-investor-interest" novalidate
-        data-success="Thanks. We've emailed you a confirmation, and our team will follow up after reviewing your details.">
+        data-success="Thanks. We've emailed you a confirmation, and our team will follow up by email.">
         <p class="form-note">Fields marked <span class="req" aria-hidden="true">*</span> are required.</p>
         <div class="field"><label for="iv-name">Name <span class="req" aria-hidden="true">*</span></label><input id="iv-name" name="name" autocomplete="name" required maxlength="120"></div>
         <div class="field"><label for="iv-email">Professional email <span class="req" aria-hidden="true">*</span></label><input id="iv-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
-        <div class="field"><label for="iv-org">Company or investment organization <span class="req" aria-hidden="true">*</span></label><input id="iv-org" name="organization" autocomplete="organization" required maxlength="160"></div>
-        <div class="field"><label for="iv-li">LinkedIn profile <span class="hint">(optional)</span></label><input id="iv-li" name="linkedin_url" type="url" inputmode="url" placeholder="https://www.linkedin.com/in/…" pattern="https://([a-z]+\.)?linkedin\.com/.+" maxlength="500"></div>
-        <div class="field"><label for="iv-cat">Which best describes you? <span class="req" aria-hidden="true">*</span></label><select id="iv-cat" name="category" required><option value="">Choose one</option><option value="angel">Angel investor</option><option value="venture_capital">Venture capital</option><option value="corporate">Corporate investor</option><option value="accelerator">Accelerator</option><option value="other">Other investment professional</option></select></div>
-        <div class="field"><label for="iv-int">Investment interests <span class="hint">(optional)</span></label><textarea id="iv-int" name="investment_interests" maxlength="500" rows="3" placeholder="Sectors, themes or technologies"></textarea></div>
-        <fieldset><legend>Preferred startup stages <span class="hint">(optional)</span></legend><div class="checks"><label class="check"><input type="checkbox" name="preferred_stages" value="idea" data-list> Idea</label><label class="check"><input type="checkbox" name="preferred_stages" value="prototype" data-list> Prototype</label><label class="check"><input type="checkbox" name="preferred_stages" value="mvp" data-list> MVP / beta</label><label class="check"><input type="checkbox" name="preferred_stages" value="early_revenue" data-list> Early revenue</label><label class="check"><input type="checkbox" name="preferred_stages" value="growth" data-list> Growth</label></div></fieldset>
-        <div class="field"><label for="iv-event">Preferred event</label><select id="iv-event" name="event_slug" data-events="pitch" data-any="Any upcoming Pitch Night"></select></div>
+        <div class="field"><label for="iv-event">Preferred event <span class="hint">(optional)</span></label><select id="iv-event" name="event_slug" data-events="pitch" data-any="Any upcoming Pitch Night"></select></div>
+        <label class="check"><input type="checkbox" name="investor_confirmed" required> I'm an investor (angel, venture capital, corporate, accelerator or other investment professional). <span class="req" aria-hidden="true">*</span></label>
         <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
-        <button class="btn btn--primary" type="submit">Register interest</button>
+        <button class="btn btn--primary" type="submit">Register as an investor</button>
         <p class="form-msg" role="status" aria-live="polite" hidden></p>
       </form>
     </div>

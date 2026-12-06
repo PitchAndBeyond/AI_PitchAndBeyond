@@ -207,6 +207,7 @@ for (const p of ["index.html", "vip.html", "membership-terms.html"]) {
   ok(!/\d:\d\d|\d ?(AM|PM)\b|hour|agenda|schedule/i.test(main), "event-unconfirmed", "times/agenda shown");
   ok(/What to Expect/.test(main) && await page.locator(".expect li").count() === 2, "event-unconfirmed", "What to Expect");
   ok(/\$29/.test(main) && await page.locator("#waitlist-form").count() === 1, "event-unconfirmed", "price + waitlist kept");
+  ok(!/\$49|planned standard/i.test(main), "event-unconfirmed", "planned standard price ($49) from the database must not be shown");
   ok(await page.locator('script[type="application/ld+json"]').count() === 0, "event-unconfirmed", "structured data");
   ok(!(await page.content()).match(/6:00|9:00 PM/), "event-unconfirmed", "times in page source");
   ok(errors.length === 0, "event-unconfirmed", errors.join(" | "));
