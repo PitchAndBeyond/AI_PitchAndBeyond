@@ -244,10 +244,17 @@ for (const [p, fill] of Object.entries(FORMS)) {
   ok(/Meet with purpose\. Connect with value\./.test(bcBlock) && /Find people who need what you offer — and offer what you need\./.test(bcBlock)
     && /Connection circles/.test(bcBlock) && /Open networking/.test(bcBlock), "events.html", "Beyond Connections format block");
   ok(!/\d:\d\d|\d ?(AM|PM)\b|hour|minute/i.test(bcBlock), "events.html", "BC block shows times or durations");
-  await pg.click('.chip[data-f="Beyond Connections"]');
+  // Upcoming Events: the three Founding Season events in Boston only, no type filters, later events hidden.
+  const sec = pg.locator("#calendar-section");
+  ok(await sec.locator("h2").innerText() === "Upcoming Events", "events.html", "calendar heading");
+  ok(await sec.locator(".chip, .filters").count() === 0, "events.html", "event-type filters still shown");
   const themes = await pg.locator("#calendar strong").allTextContents();
-  ok(themes.join("|") === "Find Your Next Co-Founder|Founders Meet Investors|AI Meets Business|Talent Meets Opportunity|From Ideas to Partnerships|The Entrepreneur Exchange|AI Builders & Business Leaders|Growth, Sales & Strategy|Connections for 2028",
-    "events.html", "BC themes Apr–Dec: " + themes.join("|"));
+  ok(themes.join("|") === "AI Beyond the Hype|AI Agents: The Digital Workforce|The One-Person Startup", "events.html", "Founding Season events: " + themes.join("|"));
+  ok(JSON.stringify(await pg.$$eval("#calendar .cal-month h4", l => l.map(x => x.textContent))) === '["January 2027","February 2027","March 2027"]', "events.html", "months");
+  ok(await pg.locator(".cal-loc").count() === 1 && (await pg.locator(".cal-loc__name").innerText()).replace(/\s+/g, " ").trim() === "Boston, MA, United States Founding Season", "events.html", "location group: " + await pg.locator(".cal-loc__name").innerText());
+  ok(await pg.locator(".cal-loc__icon").evaluate(i => getComputedStyle(i).fill) === "rgb(212, 175, 55)", "events.html", "gold location icon");
+  ok(await sec.locator(".cal-more").innerText() === "More locations and events will be announced soon.", "events.html", "more locations message");
+  ok(await pg.locator('#wl-event option').count() > 3, "events.html", "waitlist options changed");
   await pg.close();
 }
 
@@ -255,7 +262,12 @@ for (const [p, fill] of Object.entries(FORMS)) {
 {
   const pg = await ctx.newPage();
   await pg.goto(BASE + "events.html", { waitUntil: "networkidle" });
-  ok(await pg.locator('.cal-item a[href^="event.html?e="]').count() === 21, "events.html", "calendar items should link to event pages");
+  ok(await pg.locator('.cal-item a[href^="event.html?e="]').count() === 3, "events.html", "calendar items should link to event pages");
+  await pg.click('.cal-item a[href="event.html?e=2027-02-ai-agents-the-digital-workforce"]');
+  await pg.waitForLoadState("networkidle");
+  ok(/AI Agents: The Digital Workforce/.test(await pg.locator("main").innerText()), "events.html", "calendar link opens the event page");
+  await pg.goto(BASE + "event.html?e=2027-04-find-your-next-collaborator", { waitUntil: "networkidle" });
+  ok(/Find Your Next Co-Founder/.test(await pg.locator("main").innerText()), "event.html", "hidden events keep their own page");
   await pg.goto(BASE + "admin/index.html", { waitUntil: "networkidle" });
   ok(/preview mode/.test(await pg.locator("#admin-status").textContent()), "admin", "admin should explain preview mode");
   ok(await pg.locator("#admin-app").isHidden(), "admin", "admin UI visible without auth");

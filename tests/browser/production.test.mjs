@@ -60,11 +60,12 @@ async function open(path){
   ok(errors.length === 0, "home", errors.join(" | "));
   await page.close();
 }
-// Events: 21 events from the database
+// Events: the three Founding Season events from the database, grouped under Boston
 {
   const { page, errors, api } = await open("events.html");
   ok(api.some(a => /^200 GET \/rest\/v1\/public_events/.test(a)), "events", "no public_events request");
-  ok(await page.locator(".cal-item").count() === 21, "events", `calendar items: ${await page.locator(".cal-item").count()}`);
+  ok(await page.locator(".cal-item").count() === 3, "events", `calendar items: ${await page.locator(".cal-item").count()}`);
+  ok(/Boston, MA, United States/.test(await page.locator(".cal-loc__name").first().innerText()), "events", "location label");
   ok(errors.length === 0, "events", errors.join(" | "));
   await page.close();
 }
