@@ -36,7 +36,7 @@ The site is in **waitlist mode**; payments are **test mode only**.
 | VIP-only networking events | Admin → Events and tickets → Manage → VIP networking event | Admin UI (audited) |
 | Confirmed partners and sponsors (name, category, logo, website, description, order, confirmed) | Admin → Partners | Admin UI (audited); only confirmed partners appear on the Partners page |
 | City Partner applications (counts per city, search, filters, details, private notes, statuses); approval sends no email and grants no access | Admin → Partners → City Partner applications | Admin UI (audited, migration 29) |
-| 2027 expansion roadmap: show/hide, target completion, cities (quarter, public status, order, launch date, coordinates), team notification address | Admin → Partners → 2027 expansion roadmap | Admin UI (audited, migration 29) |
+| 2027 expansion roadmap (United States + Europe): show/hide, target completion, markets (country, optional city, planned month, quarter, public status, order, launch date, coordinates, public visibility), convert a country target into a city, delete unused markets, team notification address | Admin → Partners → 2027 expansion roadmap | Admin UI (audited, migrations 29 + 33) |
 | Media page featured video (automatic newest full-length video, or a chosen fallback video) | Admin → Media | Admin UI (audited) |
 | Contact email, social links, hold minutes, presenter deadline days | Supabase → Table Editor → `platform_settings` | No admin screen yet |
 | Page text (homepage incl. About section, legal pages) | GitHub files in `public/` | Needs a code change (content editor not built) |
@@ -290,6 +290,15 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 | Markers by status (Planned gray, Launching soon pulsing gold, Active solid gold, Boston halo), flowing gold connections, quarter selector, open-on-click tooltips with "See upcoming events" (`events.html?city=`) or "Become a City Partner" (`partners.html?city=` preselects the city) | Completed, tested (browser, desktop + phone + keyboard + reduced motion) |
 | Admin → Partners: ↑/↓ reorder, remove from / show on the roadmap, applications by location | Completed, tested (browser; the database functions are the ones from migration 29) |
 
+### International expansion roadmap (United States + Europe) ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| "Born in Boston. Built for the World." with objectives 15 target markets · 6 countries · 1 global network (computed from the data, labelled as 2027 objectives) | Completed, tested (browser) |
+| Migration 33 (additive, backward compatible): markets on `cities` (`country_code`, `region`, `market_level`, `target_month`), Europe as country-level targets (Germany Feb, North Macedonia Mar, United Kingdom Q2, Netherlands Q3, Slovenia Q4), Boston January and New York City March; `admin_save_roadmap_market()`, `admin_delete_roadmap_market()`; existing cities, events and applications untouched | Completed, tested (DB incl. anon / member / wrong-city manager / admin without MFA, production-like apply) |
+| Global map (contiguous United States + Europe, Natural Earth + Census data, no API), city markers, highlighted European countries, gold connections from Boston, Global / United States / Europe filters combined with All / Q1–Q4, markers that keep their size at every zoom, reduced motion | Completed, tested (browser 320–1280 px, marker positions within 0.5 px, keyboard, tap) |
+| City Partner form: country + preferred city, country targets (city optional), preselection from the map (`?city=` / `?country=`); server links the application to the market; same review and notification flow | Completed, tested (functions + browser) — **emails require Resend in production** |
+| International readiness review (recommendations only): [docs/INTERNATIONAL_READINESS.md](docs/INTERNATIONAL_READINESS.md) | Written; nothing implemented |
+
 ### Q1 2027 Phase A: operational foundation ✅ (built and tested locally; not yet in production)
 Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup and weekly checks: [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md).
 | Item | Status |
@@ -314,7 +323,7 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 |---|---|
 | `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (25 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (69 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (465) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (112) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 roadmap map, quarter selector, city links, City Partner form and admin (190) + header navigation (102) + Admin → Operations (52) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (490) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin (246) + header navigation (102) + Admin → Operations (52) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 

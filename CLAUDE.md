@@ -57,8 +57,12 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   member's `public_id` (`vip_set_photo()`; members read them through short-lived signed URLs). Directory browsing requires
   accepted community guidelines (`directory_guard()`). Reports (`member_reports`) are admin-only; moderation is always an
   admin decision (`admin_handle_report()`), never automatic.
-- Expansion roadmap: `cities` roadmap columns + `platform_settings.roadmap`, edited only via `admin_save_roadmap_city()` /
-  `admin_set_roadmap_settings()`. Roadmap cities are targets: never touch `is_active`, events or sales from roadmap code;
+- Expansion roadmap (United States + Europe): a market is a `cities` row (roadmap columns + `country_code`, `region`,
+  `market_level` city|country, `target_month`) + `platform_settings.roadmap`, edited only via `admin_save_roadmap_market()`
+  (`admin_save_roadmap_city()` is its migration-29 wrapper) / `admin_delete_roadmap_market()` / `admin_set_roadmap_settings()`.
+  A country-level target has no city or coordinates until an admin converts it (same row, applications stay attached).
+  Countries: `roadmap_country_info()` = `_shared/options.ts` `COUNTRIES` = `world-map-data.js` (a Deno test checks them).
+  Roadmap markets are targets: never touch `is_active`, events or sales from roadmap code;
   `active` needs `p_confirm_active`. City Partner applications are `partner_inquiries` rows with
   `partnership_interest = 'city_partner'` (admin-only RLS, notes in `partner_inquiry_notes`); approving never sends
   email or grants a role.

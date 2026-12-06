@@ -1,10 +1,12 @@
-// Browser checks for the 2027 expansion roadmap and City Partner recruitment:
-//  - homepage roadmap (preview data and database data): map markers at the right projected positions, Boston hub,
+// Browser checks for the 2027 international expansion roadmap and City Partner recruitment:
+//  - homepage roadmap (preview data and database data): United States + Europe map, city markers at the right projected
+//    positions, country-level European targets, Boston hub, Global / United States / Europe and quarter filters,
 //    tooltips by mouse, keyboard and tap, reduced motion, admin visibility switch, page hierarchy, layouts 320–1280 px;
-//  - partners.html City Partner form: city list from the roadmap, "Other city", exact payload, required fields;
-//  - Admin → Partners: applications (counts, filters, search, details, status, notes), roadmap editor, settings;
+//  - partners.html City Partner form: country + city from the roadmap, country targets, preselection, exact payload;
+//  - Admin → Partners: applications (counts, filters, search, details, status, notes), market editor (country targets,
+//    convert to a city, delete), settings;
 //  - Admin → Records no longer lists City Partner applications.
-// Production CSP is served on every page. Database rules are tested in tests/db/86_expansion_city_partners.test.sql.
+// Production CSP is served on every page. Database rules: tests/db/86_expansion_city_partners.test.sql, 86_international_roadmap.test.sql.
 // Run: node tests/browser/roadmap.test.mjs
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -29,6 +31,7 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end("not found"); }
 }).listen(0);
 const BASE = `http://localhost:${server.address().port}/`;
+const MAP = await import(new URL("../../public/assets/js/world-map-data.js", import.meta.url));
 
 // Stand-in client that applies eq/neq filters, so per-key reads behave like the real API.
 const FAKE = `
@@ -72,11 +75,13 @@ async function open(path, { preview = false, viewport = { width: 1280, height: 9
   return { page, ctx, errors, calls: () => recorded, rpc: n => recorded.filter(c => c[0] === "rpc" && c[1] === n) };
 }
 
-// Expected marker centres: d3.geoAlbers fitted to the 960×600 map (generator output), within 0.5 px.
-const EXPECTED = { boston: [888.69, 161.64], "new-york": [850.87, 208.89], "washington-dc": [809.8, 258.96], chicago: [626.08, 218.96],
-  miami: [805.25, 555.33], austin: [456.84, 482.42], dallas: [475.28, 427.16], seattle: [101.18, 44.38],
-  "los-angeles": [90.68, 351.99], "san-francisco": [40.21, 253.26] };
-const ORDER = Object.keys(EXPECTED);
+// Expected marker centres: cities at their projected coordinates, country targets at the country's anchor (both from
+// the generated map data, whose projection the generator checks against d3), within 0.5 px.
+const SITE_MARKETS = [...CONFIG.matchAll(/\{ slug: "([^"]+)", name: "([^"]+)", country: "([A-Z]{2})", level: "(city|country)"[^}]*?(?:lat: ([-\d.]+), lon: ([-\d.]+))? \}/g)]
+  .map(m => ({ slug: m[1], country: m[3], level: m[4], lat: Number(m[5]), lon: Number(m[6]) }));
+const ORDER = SITE_MARKETS.map(m => m.slug);
+const EXPECTED = Object.fromEntries(SITE_MARKETS.map(m => [m.slug, m.level === "country" ? MAP.COUNTRIES[m.country].at : MAP.project(m.lon, m.lat)]));
+const US = ORDER.slice(0, 10), EU = ORDER.slice(10);
 const pinPositions = page => page.$$eval(".rm-pin", ps => ps.map(p => {
   const m = p.getAttribute("transform").match(/translate\(([-\d.]+) ([-\d.]+)\)/); return [Number(m[1]), Number(m[2])]; }));
 
@@ -91,15 +96,16 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
   ok(errors.length === 0, name, errors.join(" | "));
   if (w === 1280) {
     const text = await sec.innerText();
-    for (const t of ["Our 2027 vision", "Born in Boston. Built for America.", "Connecting America's innovation hubs. One city at a time.",
+    for (const t of ["Our 2027 vision", "Born in Boston. Built for the World.", "Connecting the world's innovation hubs. One city at a time.",
       "Target completion: December 2027", "Proposed expansion roadmap. Targets are subject to local partnerships and operational readiness.",
-      "Your city. Your community.", "Help shape the next chapter of AI Pitch & Beyond.", "Foundation", "Regional Expansion", "National Growth", "Coast to Coast"])
+      "European markets are shown by country until a city is confirmed.", "Our objectives for 2027, not current figures.",
+      "Your city. Your community.", "Help shape the next chapter of AI Pitch & Beyond.", "Foundation", "Expansion", "Growth", "Global Reach"])
       ok(text.includes(t), name, `missing "${t}"`);
     const goals = await page.locator(".roadmap__goals div").allInnerTexts();
-    ok(JSON.stringify(goals.map(g => g.replace(/\s+/g, " ").trim())) === JSON.stringify(["Target cities 10", "Monthly events goal 20", "National network 1"]), name, `goals ${goals}`);
+    ok(JSON.stringify(goals.map(g => g.replace(/\s+/g, " ").trim())) === JSON.stringify(["Target markets 15", "Countries 6", "Global network 1"]), name, `goals ${goals}`);
     ok(/not current figures/.test(await page.getAttribute(".roadmap__goals", "aria-label")), name, "goals not labelled as targets");
     const pos = await pinPositions(page);
-    ok(pos.length === 10, name, `${pos.length} markers`);
+    ok(pos.length === 15, name, `${pos.length} markers`);
     pos.forEach((p, i) => ok(Math.hypot(p[0] - EXPECTED[ORDER[i]][0], p[1] - EXPECTED[ORDER[i]][1]) < 0.5, name, `${ORDER[i]} at ${p}`));
     ok(await page.locator(".rm-pin--founding").count() === 1 && /Boston/.test(await page.getAttribute(".rm-pin--founding", "aria-label")), name, "Boston not the founding hub");
     ok(await page.locator(".rm-pin--founding .rm-halo").count() === 1 && await page.locator(".rm-halo").count() === 1, name, "Boston not highlighted");
@@ -108,16 +114,33 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     // status colours: planned = muted gray, founding = solid gold
     ok(await page.locator(".rm-pin--planned .rm-pin__dot").first().evaluate(d => getComputedStyle(d).fill) === "rgb(44, 44, 44)", name, "planned not gray");
     ok(await page.locator(".rm-pin--founding .rm-pin__dot").evaluate(d => getComputedStyle(d).fill) === "rgb(212, 175, 55)", name, "founding not gold");
-    ok(await page.locator(".rm-line").count() === 9 && await page.locator(".rm-flow").count() === 9, name, "connections from Boston");
+    ok(await page.locator(".rm-line").count() === 14 && await page.locator(".rm-flow").count() === 14, name, "connections from Boston");
+    // geography: the United States west of Europe; Boston north-east of New York; the UK west of Germany; Skopje south of Slovenia
+    const P = Object.fromEntries(ORDER.map((k, i) => [k, pos[i]]));
+    ok(Math.max(...US.map(k => P[k][0])) < Math.min(...EU.map(k => P[k][0])), name, "United States not west of Europe");
+    ok(P.boston[0] > P["new-york"][0] && P.boston[1] < P["new-york"][1] && P["united-kingdom"][0] < P.germany[0] && P["north-macedonia"][1] > P.slovenia[1], name, "geography");
+    // Europe: country-level targets only (highlighted countries + diamond markers), no city markers
+    ok(await page.locator(".rm-pin--country").count() === 5 && await page.locator(".rm-country[data-i]").count() === 5, name, "European country targets");
+    ok(JSON.stringify(await page.$$eval(".rm-pin--country", p => p.map(x => x.getAttribute("aria-label")))) === JSON.stringify([
+      "Germany (city to be confirmed): February 2027, Planned", "North Macedonia (city to be confirmed): March 2027, Planned",
+      "United Kingdom (city to be confirmed): Q2 2027, Planned", "Netherlands (city to be confirmed): Q3 2027, Planned",
+      "Slovenia (city to be confirmed): Q4 2027, Planned"]), name, "European target labels");
+    ok(await page.locator(".rm-pin--country.rm-pin--active, .rm-pin--country.rm-pin--launching_soon, .rm-pin--country.rm-pin--founding").count() === 0, name, "European target shown as operating");
     // quarter cards
     const cards = await page.locator(".rm-q").allInnerTexts();
     ok(cards.length === 4, name, "4 quarter cards");
-    const has = (i, list) => list.every(c => cards[i].includes(c));
-    ok(has(0, ["Q1 2027", "Boston", "Founding city", "New York City", "2 of 10 cities"]) && has(1, ["Q2 2027", "Washington DC", "Chicago", "4 of 10 cities"])
-      && has(2, ["Q3 2027", "Miami", "Austin", "Dallas", "7 of 10 cities"]) && has(3, ["Q4 2027", "Seattle", "Los Angeles", "San Francisco", "10 of 10 cities"]),
-      name, `cities per quarter ${cards.join(" | ")}`);
-    ok(JSON.stringify(await page.$$eval(".rm-bar__fill", r => r.map(x => x.getAttribute("width")))) === '["20","40","70","100"]', name, "progress bars");
-    ok(!/January|February|March|April|May|June|July|August|September|October|November/.test(await sec.innerText()), name, "a month is promised");
+    const flat = cards.map(c => c.replace(/\s+/g, " "));
+    const has = (i, list) => list.every(c => flat[i].includes(c));
+    ok(has(0, ["Q1 2027", "Foundation", "United States Boston January · Founding market New York City March · Planned",
+      "Europe Germany February · Planned North Macedonia March · Planned", "4 of 15 markets"])
+      && has(1, ["Q2 2027", "Expansion", "United States Washington DC Planned Chicago Planned", "Europe United Kingdom Planned", "7 of 15 markets"])
+      && has(2, ["Q3 2027", "Growth", "Miami", "Austin", "Dallas", "Europe Netherlands Planned", "11 of 15 markets"])
+      && has(3, ["Q4 2027", "Global Reach", "Seattle", "Los Angeles", "San Francisco", "Europe Slovenia Planned", "15 of 15 markets"]),
+      name, `markets per quarter ${flat.join(" | ")}`);
+    ok(JSON.stringify(await page.$$eval(".rm-bar__fill", r => r.map(x => x.getAttribute("width")))) === '["27","47","73","100"]', name, "progress bars");
+    // planned months only where the timeline has one (Boston, New York City, Germany, North Macedonia)
+    ok((await sec.innerText()).match(/January|February|March|April|May|June|July|August|September|October|November|December/g).join(",") ===
+      "January,March,February,March,December", name, "months");
     const tops = await page.locator(".rm-q").evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)));
     ok(new Set(tops).size === 1, name, "quarter cards not in one row on desktop");
     // CTA: secondary (outlined) button to the City Partner form; event CTAs stay primary
@@ -134,6 +157,7 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     await page.locator(".rm-pin__hit").nth(3).hover();
     const tip = page.locator("#rm-tip");
     ok(await tip.isVisible() && /Chicago/.test(await tip.innerText()) && /Q2 2027/.test(await tip.innerText()) && /Planned/.test(await tip.innerText()), name, "hover tooltip");
+    ok(await tip.evaluate(t => getComputedStyle(t).pointerEvents) === "none", name, "hover preview blocks nearby markers");
     ok(await tip.locator("a").count() === 0 && await tip.evaluate(t => getComputedStyle(t).pointerEvents) === "none", name, "hover preview blocks nearby markers");
     await page.mouse.move(5, 5); await page.waitForTimeout(200);
     ok(await tip.isHidden(), name, "tooltip stays after hover");
@@ -147,23 +171,46 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     await page.locator(".roadmap__note").click();
     ok(await tip.isHidden(), name, "click outside");
     // quarter selector
-    const qb = page.locator(".rm-filter button");
+    const qb = page.locator("#rm-filter button");
     ok(JSON.stringify(await qb.allInnerTexts()) === '["All","Q1","Q2","Q3","Q4"]', name, "quarter buttons");
     await qb.nth(2).click();
     const dimmed = await page.$$eval(".rm-pin", ps => ps.map(p => p.classList.contains("is-dim")));
-    ok(JSON.stringify(dimmed) === JSON.stringify(ORDER.map(k => !["washington-dc", "chicago"].includes(k))), name, `Q2 highlight ${dimmed}`);
+    ok(JSON.stringify(dimmed) === JSON.stringify(ORDER.map(k => !["washington-dc", "chicago", "united-kingdom"].includes(k))), name, `Q2 highlight ${dimmed}`);
     ok(await page.locator(".rm-q.is-selected").count() === 1 && /Q2 2027/.test(await page.locator(".rm-q.is-selected").innerText()), name, "Q2 card");
-    ok(/Q2 2027, Regional Expansion: Washington DC, Chicago\. 4 of 10 cities/.test(await page.locator("#rm-focus").textContent()), name, "Q2 announced");
+    ok((await page.locator("#rm-focus").textContent()) === "United States and Europe, Q2 2027 Expansion: Washington DC, Chicago, United Kingdom.", name, "Q2 announced");
     ok(await qb.nth(2).getAttribute("aria-pressed") === "true" && await qb.nth(0).getAttribute("aria-pressed") === "false", name, "pressed state");
     await qb.nth(2).click();
     ok(await page.locator(".rm-pin.is-dim, .rm-q.is-dim").count() === 0 && await qb.nth(0).getAttribute("aria-pressed") === "true", name, "second click clears");
     await qb.nth(4).click(); await qb.nth(0).click();
     ok(await page.locator(".rm-pin.is-dim").count() === 0, name, "All clears");
+    // region filter: zooms the map, dims and un-tabs the other region, filters the cards; combines with the quarter filter
+    const gb = page.locator("#rm-geo button");
+    ok(JSON.stringify(await gb.allInnerTexts()) === '["Global","United States","Europe"]', name, "region buttons");
+    const vb0 = await page.getAttribute(".rm-svg", "viewBox");
+    await gb.nth(2).click(); await page.waitForTimeout(900);
+    const vb = (await page.getAttribute(".rm-svg", "viewBox")).split(" ").map(Number), ev = MAP.VIEWS.europe;
+    ok(vb0 === MAP.VIEWS.global.map(n => n.toFixed(1)).join(" ") || vb0 === MAP.VIEWS.global.join(" "), name, `global view ${vb0}`);
+    ok(vb[0] <= ev[0] + 1 && vb[1] <= ev[1] + 1 && vb[0] + vb[2] >= ev[0] + ev[2] - 1 && vb[1] + vb[3] >= ev[1] + ev[3] - 1 && vb[2] < 500, name, `Europe view ${vb}`);
+    const geoDim = await page.$$eval(".rm-pin", ps => ps.map(p => [p.classList.contains("is-dim"), p.getAttribute("tabindex")]));
+    ok(JSON.stringify(geoDim) === JSON.stringify(ORDER.map(k => US.includes(k) ? [true, "-1"] : [false, "0"])), name, `Europe dims ${geoDim}`);
+    ok((await page.locator(".rm-q").allInnerTexts()).every(c => !/United States|Boston/.test(c)) && /2 of 5 markets in Europe/.test(await page.locator(".rm-q").first().innerText()), name, "Europe cards");
+    await qb.nth(1).click();
+    ok(JSON.stringify(await page.$$eval(".rm-pin:not(.is-dim)", p => p.map(x => x.getAttribute("aria-label").split(" (")[0]))) === '["Germany","North Macedonia"]', name, "Europe + Q1");
+    ok((await page.locator("#rm-focus").textContent()) === "Europe, Q1 2027 Foundation: Germany, North Macedonia.", name, "Europe + Q1 announced");
+    // a highlighted country opens its tooltip and City Partner link
+    await page.locator('.rm-country[data-i="10"]').dispatchEvent("click");
+    ok(/Germany/.test(await tip.innerText()) && /Country target · city to be confirmed/.test(await tip.innerText()) && /February 2027/.test(await tip.innerText())
+       && await tip.locator('a[href="partners.html?city=germany#city-partner"]').count() === 1, name, "country target tooltip");
+    await page.locator(".roadmap__note").click();
+    await qb.nth(0).click(); await gb.nth(1).click(); await page.waitForTimeout(900);
+    ok(await page.$$eval(".rm-pin.is-dim", p => p.length) === 5 && /10 of 10 US markets/.test(await page.locator(".rm-q").last().innerText()), name, "United States view");
+    await gb.nth(0).click(); await page.waitForTimeout(900);
+    ok(await page.locator(".rm-pin.is-dim").count() === 0 && (await page.getAttribute(".rm-svg", "viewBox")).split(" ").map(Number)[2] === 960, name, "back to Global");
     // keyboard: Tab reaches markers in order; focus shows the tooltip; Escape hides it
     await qb.last().focus();
     await page.keyboard.press("Tab");
     const focused = await page.evaluate(() => document.activeElement.getAttribute("aria-label"));
-    ok(/^Boston: Q1 2027, Founding city$/.test(focused || ""), name, `first focus ${focused}`);
+    ok(/^Boston: January 2027, Founding market$/.test(focused || ""), name, `first focus ${focused}`);
     ok(await tip.isVisible() && /Boston/.test(await tip.innerText()), name, "focus tooltip");
     ok(await page.evaluate(() => document.activeElement.getAttribute("aria-describedby")) === "rm-tip", name, "tooltip not described");
     await page.keyboard.press("Escape");
@@ -175,7 +222,7 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     await page.keyboard.press("Escape");
     ok(/^Boston/.test(await page.evaluate(() => document.activeElement.getAttribute("aria-label"))) && await tip.isHidden(), name, "Escape returns to the marker");
     await page.keyboard.press("Enter"); await page.keyboard.press("Tab");
-    ok(/^New York City: Q1 2027, Planned$/.test(await page.evaluate(() => document.activeElement.getAttribute("aria-label"))), name, "Tab from the link to the next marker");
+    ok(/^New York City: March 2027, Planned$/.test(await page.evaluate(() => document.activeElement.getAttribute("aria-label"))), name, "Tab from the link to the next marker");
     // reveal ran once; connections flow
     ok(await sec.evaluate(s => s.classList.contains("is-in")), name, "reveal");
     await page.waitForTimeout(1500);
@@ -183,10 +230,11 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/home-desktop.png` : "/dev/null" }).catch(() => {});
   }
   if (w <= 390) {
-    // phones: labels hidden (cards list every city), markers enlarged, tap opens the tooltip below the marker
+    // phones: labels hidden on the global view (cards list every market), markers enlarged, tap opens the tooltip below
     ok(await page.locator(".rm-pin__label").first().isHidden(), name, "map labels on a phone");
     const box = await page.locator(".rm-pin__dot").nth(1).boundingBox();
     ok(box.width >= 6, name, `marker too small (${box.width})`);
+    await page.locator("#rm-geo button", { hasText: "United States" }).click(); await page.waitForTimeout(900);   // zoom in to tap the Northeast
     await page.locator(".rm-pin__hit").nth(1).click();
     const tip = page.locator("#rm-tip");
     ok(await tip.isVisible() && /New York City/.test(await tip.innerText()) && await tip.locator('a[href="partners.html?city=new-york#city-partner"]').count() === 1, name, "tap tooltip + CTA");
@@ -195,8 +243,18 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
     ok(tb.y > (await page.locator(".roadmap__goals").boundingBox()).y + 40, name, "tooltip covers the goals");
     await page.locator(".roadmap__note").click();
     ok(await tip.isHidden(), name, "tap elsewhere closes");
+    await page.locator("#rm-geo button", { hasText: "Global" }).click(); await page.waitForTimeout(900);
     const cols = await page.locator(".rm-q").evaluateAll(els => new Set(els.map(e => Math.round(e.getBoundingClientRect().left))).size);
     ok(cols <= 2, name, `${cols} card columns on a phone`);
+    // the Europe view on a phone is taller (zoomed in), its names are readable and stay inside the map
+    const h0 = (await page.locator(".rm-svg").boundingBox()).height;
+    await page.locator("#rm-geo button", { hasText: "Europe" }).click(); await page.waitForTimeout(900);
+    const svgBox = await page.locator(".rm-svg").boundingBox();
+    ok(svgBox.height > h0 * 1.4, name, `Europe view not taller on a phone (${h0} → ${svgBox.height})`);
+    const labels = await page.$$eval(".rm-pin:not(.is-dim) .rm-pin__label", ls => ls.map(l => { const b = l.getBoundingClientRect(); return [b.left, b.right, b.width, getComputedStyle(l).display]; }));
+    ok(labels.length === 5 && labels.every(([l, r, wd, d]) => d !== "none" && wd > 20 && l >= svgBox.x - 1 && r <= svgBox.x + svgBox.width + 1), name, `Europe labels ${JSON.stringify(labels)}`);
+    const dot = await page.locator(".rm-pin--country .rm-pin__dot").first().boundingBox();
+    ok(dot.width >= 8 && dot.width < 30, name, `marker size when zoomed ${dot.width}`);
   }
   await ctx.close();
 }
@@ -208,25 +266,32 @@ for (const [w, h] of [[1280, 900], [768, 1024], [390, 844], [320, 640]]) {
   ok(await page.locator(".rm-flow").first().evaluate(p => getComputedStyle(p).animationName) === "none", "reduced-motion", "connections animate");
   ok(await page.locator(".rm-line").first().evaluate(l => getComputedStyle(l).strokeOpacity) === "0.3", "reduced-motion", "lines hidden");
   ok(await page.locator(".rm-pin").nth(5).evaluate(p => getComputedStyle(p).opacity) === "1", "reduced-motion", "markers hidden");
+  await page.locator("#rm-geo button", { hasText: "Europe" }).click();     // no animation: the view changes at once
+  ok((await page.getAttribute(".rm-svg", "viewBox")).split(" ").map(Number)[2] < 500, "reduced-motion", "view not changed at once");
   await ctx.close();
 }
 
 // ---------- database data: admin statuses, launch dates, order; hidden when switched off; fallback on error ----------
-const CITY = (o) => ({ slug: "x", name: "X", roadmap_quarter: 2, public_status: "planned", launch_date: null, latitude: 40.7128, longitude: -74.006, show_on_roadmap: true, ...o });
+const CITY = (o) => ({ slug: "x", name: "X", country_code: "US", region: "united_states", market_level: "city", target_month: null, roadmap_quarter: 2,
+  public_status: "planned", launch_date: null, latitude: 40.7128, longitude: -74.006, show_on_roadmap: true, ...o });
 const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_quarter: 1, public_status: "founding", latitude: 42.3601, longitude: -71.0589, is_active: true, roadmap_position: 10 }),
   CITY({ id: "c-nyc", slug: "new-york", name: "New York", public_status: "launching_soon", launch_date: "2027-04-15", roadmap_position: 20 }),
   CITY({ id: "c-den", slug: "denver", name: "Denver<script>", roadmap_quarter: 3, latitude: 39.7392, longitude: -104.9903, roadmap_position: 30 }),
-  CITY({ id: "c-hid", slug: "hidden", name: "Hidden City", show_on_roadmap: false, roadmap_position: 40 })];
+  CITY({ id: "c-de", slug: "germany", name: "Germany", country_code: "DE", region: "europe", market_level: "country", latitude: null, longitude: null,
+    roadmap_quarter: 1, target_month: 2, roadmap_position: 40 }),
+  CITY({ id: "c-hid", slug: "hidden", name: "Hidden City", show_on_roadmap: false, roadmap_position: 50 })];
 {
   const { page, ctx, errors, calls } = await open("index.html", { state: { tables: { public_events: [], cities: DB_CITIES,
     public_settings: [{ key: "roadmap", value: { visible: true, target: "Q4 2027" } }] } } });
   await page.locator("#roadmap").scrollIntoViewIfNeeded();
-  ok(await page.locator(".rm-pin").count() === 3, "home-db", "hidden city on the map");
+  ok(await page.locator(".rm-pin").count() === 4, "home-db", "hidden city on the map");
+  ok(await page.locator(".rm-pin--country").count() === 1 && await page.locator(".rm-country[data-i]").count() === 1, "home-db", "country target from data");
   ok(calls().some(c => c[0] === "eq" && c[1] === "cities" && c[2] === "show_on_roadmap" && c[3] === true), "home-db", "not filtered by show_on_roadmap");
   ok(/Q4 2027/.test(await page.locator(".roadmap__target").innerText()), "home-db", "target from settings");
-  ok(/^3$/.test(await page.locator('[data-rm="cities"]').innerText()), "home-db", "target-city count from data");
+  ok(await page.locator('[data-rm="markets"]').innerText() === "4" && await page.locator('[data-rm="countries"]').innerText() === "2", "home-db", "market and country counts from data");
+  ok(JSON.stringify(await page.$$eval("#rm-geo button", b => b.map(x => x.textContent))) === '["Global","United States","Europe"]', "home-db", "region filter");
   ok(await page.locator(".rm-pin--launching_soon").count() === 1, "home-db", "admin status");
-  ok((await page.locator(".rm-q").nth(1).innerText()).includes("Launching soon · April 15, 2027"), "home-db", "confirmed launch date");
+  ok((await page.locator(".rm-q").nth(1).innerText()).includes("Launching soon · Launch April 15, 2027"), "home-db", "confirmed launch date");
   ok((await page.locator(".rm-q").nth(2).innerText()).includes("Denver<script>"), "home-db", "name not escaped");
   ok(/To be announced/.test(await page.locator(".rm-q").nth(3).innerText()), "home-db", "empty quarter");
   ok(errors.length === 0, "home-db", errors.join(" | "));
@@ -262,7 +327,8 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
   ok(await page.locator(".rm-pin--launching_soon .rm-pulse").count() === 1 && await page.locator(".rm-pulse").count() === 1, "home-status", "pulse only on Launching soon");
   ok(await page.locator(".rm-pulse").evaluate(p => getComputedStyle(p).animationName) === "rm-pulse", "home-status", "Launching soon not pulsing");
   ok(await page.locator(".rm-pin--active .rm-pin__dot").first().evaluate(d => getComputedStyle(d).fill) === "rgb(212, 175, 55)", "home-status", "Active not solid gold");
-  ok(JSON.stringify(await page.$$eval("#rm-legend li", l => l.map(x => x.textContent))) === '["Founding city","Launching soon","Active"]', "home-status", "legend");
+  ok(JSON.stringify(await page.$$eval("#rm-legend li", l => l.map(x => x.textContent))) === '["Founding market","Launching soon","Active"]', "home-status", "legend");
+  ok(await page.locator("#rm-geo button").count() === 2, "home-status", "Europe filter without European markets");
   ok(errors.length === 0, "home-status", errors.join(" | "));
   await ctx.close();
 }
@@ -278,15 +344,29 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
 }
 { // roadmap migration not deployed yet (column missing): built-in roadmap, no error shown
   const { page, ctx } = await open("index.html", { state: { tableError: { cities: { message: "column cities.roadmap_quarter does not exist" } } } });
-  ok(await page.locator(".rm-pin").count() === 10, "home-fallback", "fallback roadmap");
+  ok(await page.locator(".rm-pin").count() === 15, "home-fallback", "fallback roadmap");
   await ctx.close();
 }
 
 // ---------- partners.html: City Partner form ----------
 {
   const { page, ctx, errors, calls } = await open("partners.html#city-partner", { state: { tables: { partners: [], cities: DB_CITIES } } });
+  // countries: those on the roadmap first, then every other listed country (the same list as the database)
+  const groups = await page.$$eval("#cp-country optgroup", g => g.map(x => [x.label, [...x.children].map(o => o.value)]));
+  ok(JSON.stringify(groups[0]) === JSON.stringify(["On the 2027 roadmap", ["US", "DE"]]) && groups[1][1].length === Object.keys(MAP.COUNTRIES).length - 2
+     && groups[1][1].includes("FR") && !groups[1][1].includes("RU"), "cp-form", `countries ${JSON.stringify(groups).slice(0, 200)}`);
+  ok(await page.locator("#cp-city-wrap").isHidden() && await page.locator("#cp-other-wrap").isHidden(), "cp-form", "city fields before a country");
+  await page.selectOption("#cp-country", "US");
   const opts = await page.$$eval("#cp-city option", o => o.map(x => [x.value, x.textContent]));
-  ok(JSON.stringify(opts) === JSON.stringify([["", "Choose a city"], ["boston", "Boston"], ["new-york", "New York"], ["denver", "Denver<script>"], ["other", "Other city"]]), "cp-form", `options ${JSON.stringify(opts)}`);
+  ok(JSON.stringify(opts) === JSON.stringify([["", "Choose a city"], ["boston", "Boston"], ["new-york", "New York"], ["denver", "Denver<script>"], ["other", "Another city"]]), "cp-form", `options ${JSON.stringify(opts)}`);
+  // a country-level target (Germany): no city list, an optional preferred city and a note
+  await page.selectOption("#cp-country", "DE");
+  ok(await page.locator("#cp-city-wrap").isHidden() && await page.locator("#cp-other").isVisible() && !(await page.locator("#cp-other").evaluate(i => i.required))
+     && /Germany is on our 2027 roadmap as a country target/.test(await page.locator("#cp-city-note").innerText()) && await page.locator("#cp-other-opt").isVisible(), "cp-form", "Germany target");
+  // a listed country without a market: the city is typed and required
+  await page.selectOption("#cp-country", "FR");
+  ok(await page.locator("#cp-city-wrap").isHidden() && await page.locator("#cp-city-note").isHidden() && await page.locator("#cp-other").evaluate(i => i.required && !i.disabled), "cp-form", "France: typed city required");
+  await page.selectOption("#cp-country", "US");
   const text = await page.locator("#city-partner").innerText();
   for (const t of ["Organizes and hosts", "venues and sponsors", "startups, founders and investors", "Grows the local community", "local marketing",
     "Records pitches", "operational updates", "brand, the platform and ticketing, national marketing strategy, advertising optimization and media editing"])
@@ -309,11 +389,18 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
   const fn = calls().filter(c => c[0] === "fn");
   ok(fn.length === 1 && fn[0][1] === "submit-partner-inquiry", "cp-form", "not sent to submit-partner-inquiry");
   const body = fn[0]?.[2] || {};
-  ok(body.partnership_interest === "city_partner" && body.preferred_city === "other" && body.other_city === "Denver, CO" && body.website === ""
+  ok(body.partnership_interest === "city_partner" && body.country === "US" && body.preferred_city === "other" && body.other_city === "Denver, CO" && body.website === ""
      && body.weekly_availability === "5_10" && body.events_experience === "Ran 12 meetups", "cp-form", `payload ${JSON.stringify(body)}`);
   ok(!["status", "role", "preferred_city_id", "city_id", "company"].some(k => k in body), "cp-form", "privileged field sent");
   ok(/Your application is in/.test(await page.locator("#city-partner-form .form-msg").innerText()), "cp-form", "success message");
   ok(await page.locator("#cp-other-wrap").isHidden() && await page.inputValue("#city-partner-form [name=partnership_interest]") === "city_partner", "cp-form", "reset state");
+  // Germany without a city: the server links it to the Germany target
+  await page.selectOption("#cp-country", "DE");
+  await page.fill("#cp-name", "Greta"); await page.fill("#cp-email", "greta@example.com"); await page.fill("#cp-li", "https://www.linkedin.com/in/greta");
+  await page.fill("#cp-role", "Founder"); await page.selectOption("#cp-avail", "10_20"); await page.fill("#cp-why", "Germany.");
+  await page.click("#city-partner-form button[type=submit]"); await page.waitForTimeout(300);
+  const de = calls().filter(c => c[0] === "fn")[1]?.[2] || {};
+  ok(de.country === "DE" && !("preferred_city" in de) && !de.other_city, "cp-form", `Germany payload ${JSON.stringify(de)}`);
   // the sponsor form is unchanged and separate
   ok(await page.locator('form[data-fn="submit-partner-inquiry"]').count() === 2 && await page.locator("#pt-company").count() === 1, "cp-form", "sponsor form changed");
   ok(errors.length === 0, "cp-form", errors.join(" | "));
@@ -321,19 +408,27 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
 }
 { // ?city= from the roadmap preselects the city; unknown values are ignored
   const { page, ctx } = await open("partners.html?city=dallas#city-partner", { preview: true });
-  ok(await page.inputValue("#cp-city") === "dallas", "cp-preselect", "Dallas not preselected");
+  ok(await page.inputValue("#cp-country") === "US" && await page.inputValue("#cp-city") === "dallas", "cp-preselect", "Dallas not preselected");
   ok(await page.evaluate(() => { const r = document.getElementById("city-partner").getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), "cp-preselect", "form not in view");
   await ctx.close();
-  for (const bad of ["atlantis", "other", "%3Cscript%3E"]) {
-    const b = await open(`partners.html?city=${bad}#city-partner`, { preview: true });
-    ok(await b.page.inputValue("#cp-city") === "" && await b.page.locator("#cp-other-wrap").isHidden(), "cp-preselect", `"${bad}" preselected something`);
+  for (const [slug, country] of [["north-macedonia", "MK"], ["slovenia", "SI"]]) {      // roadmap country targets
+    const b = await open(`partners.html?city=${slug}#city-partner`, { preview: true });
+    ok(await b.page.inputValue("#cp-country") === country && await b.page.locator("#cp-city-wrap").isHidden() && await b.page.locator("#cp-city-note").isVisible(), "cp-preselect", `${slug} not preselected`);
+    await b.ctx.close();
+  }
+  const c2 = await open("partners.html?country=fr#city-partner", { preview: true });
+  ok(await c2.page.inputValue("#cp-country") === "FR", "cp-preselect", "?country= not preselected");
+  await c2.ctx.close();
+  for (const bad of ["city=atlantis", "city=other", "city=%3Cscript%3E", "country=RU", "country=%3Cb%3E"]) {
+    const b = await open(`partners.html?${bad}#city-partner`, { preview: true });
+    ok(await b.page.inputValue("#cp-country") === "" && await b.page.locator("#cp-city-wrap").isHidden() && await b.page.locator("#cp-other-wrap").isHidden(), "cp-preselect", `"${bad}" preselected something`);
     await b.ctx.close();
   }
 }
 { // server error message is shown; phone layout
   const { page, ctx } = await open("partners.html#city-partner", { viewport: { width: 375, height: 812 },
     state: { tables: { partners: [], cities: DB_CITIES }, fnError: { "submit-partner-inquiry": "Enter a LinkedIn link (https://www.linkedin.com/…)." } } });
-  await page.selectOption("#cp-city", "new-york");
+  await page.selectOption("#cp-country", "US"); await page.selectOption("#cp-city", "new-york");
   await page.fill("#cp-name", "Nia"); await page.fill("#cp-email", "nia@example.com"); await page.fill("#cp-li", "https://www.linkedin.com/in/nia");
   await page.fill("#cp-role", "Lead"); await page.selectOption("#cp-avail", "under_5"); await page.fill("#cp-why", "Why");
   await page.click("#city-partner-form button[type=submit]"); await page.waitForTimeout(300);
@@ -343,6 +438,7 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
 }
 { // preview mode: built-in city list, clear "not connected" message
   const { page, ctx, calls } = await open("partners.html#city-partner", { preview: true });
+  await page.selectOption("#cp-country", "US");
   ok(await page.locator("#cp-city option").count() === 12, "cp-form-preview", "city list");
   await page.selectOption("#cp-city", "seattle");
   await page.fill("#cp-name", "Nia"); await page.fill("#cp-email", "nia@example.com"); await page.fill("#cp-li", "https://www.linkedin.com/in/nia");
@@ -358,7 +454,7 @@ const APP = (o) => ({ id: "i1", created_at: "2026-12-02T15:00:00Z", name: "Nia P
   linkedin_url: "https://www.linkedin.com/in/nia", preferred_city_id: "c-nyc", other_city: null, professional_role: "Community lead",
   experience: null, events_experience: "Ran 12 meetups", community_experience: null, marketing_experience: null, motivation: "Build NYC.",
   weekly_availability: "5_10", message: null, status: "new", status_changed_at: null, ...o });
-const APPS = [APP(), APP({ id: "i2", name: "Otto <b>Ray</b>", email: "otto@example.com", preferred_city_id: null, other_city: "Denver", status: "interview", created_at: "2026-11-20T12:00:00Z" }),
+const APPS = [APP(), APP({ id: "i2", name: "Otto <b>Ray</b>", email: "otto@example.com", preferred_city_id: null, other_city: "Denver", country_code: "US", status: "interview", created_at: "2026-11-20T12:00:00Z" }),
   APP({ id: "i3", name: "Ada", email: "ada@example.com", preferred_city_id: "c-den", status: "approved", created_at: "2026-12-03T12:00:00Z", linkedin_url: "javascript:alert(1)" }),
   { id: "s1", created_at: "2026-12-01T12:00:00Z", name: "Sam", company: "Venue Co", email: "sam@venue.co", partnership_interest: "event_sponsor", status: "new" }];
 const ADMIN = { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_partner_notify_email: "team@example.org" },
@@ -370,13 +466,14 @@ const ADMIN = { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_part
   ok(/3 of 3 applications/.test(await page.locator("#cp-summary").innerText()), "admin-cp", "count");
   const counts = await page.locator("#cp-cities tbody tr").allInnerTexts();
   const row = n => counts.find(r => r.startsWith(n)) || "";
-  ok(/Headquarters/.test(row("Boston")) && /No partner selected/.test(row("New York")) && /Selected/.test(row("Denver")) && /\t1\t/.test(row("Other cities")), "admin-cp", `counts ${counts.join(" / ")}`);
+  ok(/Headquarters/.test(row("Boston")) && /No partner selected/.test(row("New York")) && /Selected/.test(row("Denver")) && /\t1\t/.test(row("No roadmap market")), "admin-cp", `counts ${counts.join(" / ")}`);
   ok(!counts.some(r => r.startsWith("Hidden City")), "admin-cp", "hidden city counted");
   // filters
   await page.selectOption("#cp-f-city", "c-nyc");
   ok(/1 of 3/.test(await page.locator("#cp-summary").innerText()), "admin-cp", "city filter");
   await page.selectOption("#cp-f-city", "other");
   ok(/1 of 3/.test(await page.locator("#cp-summary").innerText()) && /Otto <b>Ray<\/b>/.test(await page.locator("#cp-table").innerText()), "admin-cp", "other-city filter / escaping");
+  ok(/United States\tDenver, United States \(no roadmap market\)/.test(await page.locator("#cp-table").innerText()), "admin-cp", "country column");
   await page.selectOption("#cp-f-city", "");
   await page.selectOption("#cp-f-status", "approved");
   ok(/1 of 3/.test(await page.locator("#cp-summary").innerText()), "admin-cp", "status filter");
@@ -391,7 +488,7 @@ const ADMIN = { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_part
   // details
   await page.click('[data-open="i1"]');
   const d = await page.locator("#cp-detail").innerText();
-  ok(/Nia Park: New York/.test(d) && /Build NYC\./.test(d) && /Ran 12 meetups/.test(d) && /5–10 hours a week/.test(d), "admin-cp", "details");
+  ok(/Nia Park: New York/.test(d) && /Country\s+United States/.test(d) && /Build NYC\./.test(d) && /Ran 12 meetups/.test(d) && /5–10 hours a week/.test(d), "admin-cp", "details");
   ok(/Strong <i>fit<\/i>/.test(d), "admin-cp", "note escaped");
   ok(await page.getAttribute("#cp-d-mail", "href") === "mailto:nia@example.com?subject=Your%20AI%20Pitch%20%26%20Beyond%20City%20Partner%20application", "admin-cp", "mailto");
   ok(await page.locator('#cp-detail a[href="https://www.linkedin.com/in/nia"][rel~="noopener"]').count() === 1, "admin-cp", "LinkedIn link");
@@ -414,47 +511,82 @@ const ADMIN = { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_part
   ok(await page.locator('#cp-detail a[href^="javascript"]').count() === 0, "admin-cp", "unsafe link");
   ok(errors.length === 0, "admin-cp", errors.join(" | "));
 
-  // ---------- roadmap editor ----------
+  // ---------- roadmap editor (markets) ----------
+  const saves = () => rpc("admin_save_roadmap_market");
   const rm = await page.locator("#rm-table tbody tr").allInnerTexts();
-  ok(rm.length === 4 && /Hidden/.test(rm[3]), "admin-rm", `roadmap rows ${rm.length}`);
+  ok(rm.length === 5 && /Hidden/.test(rm[4]) && /Germany\s+Country target\tGermany\tEurope\tFebruary · Q1 Foundation/.test(rm[3]), "admin-rm", `roadmap rows ${JSON.stringify(rm)}`);
+  ok(await page.locator('[data-convert]').count() === 1 && await page.locator('[data-delete="c-bos"]').count() === 0 && await page.locator('[data-delete="c-de"]').count() === 1, "admin-rm", "row actions");
   ok(await page.isChecked("#rm-settings [name=visible]") && await page.inputValue("#rm-target") === "December 2027" && await page.inputValue("#rm-notify") === "team@example.org", "admin-rm", "settings loaded");
   await page.uncheck("#rm-settings [name=visible]"); await page.fill("#rm-notify", "");
   await page.click("#rm-settings button"); await page.waitForTimeout(150);
   ok(JSON.stringify(rpc("admin_set_roadmap_settings")[0]?.[2]) === JSON.stringify({ p_visible: false, p_target: "December 2027" })
      && rpc("admin_set_partner_notify_email")[0]?.[2].p_email === "", "admin-rm", "settings rpc");
   await page.click('[data-city="c-nyc"]');
-  ok(await page.inputValue("#rc-name") === "New York" && await page.inputValue("#rc-status") === "launching_soon" && await page.inputValue("#rc-date") === "2027-04-15", "admin-rm", "edit form");
+  ok(await page.inputValue("#rc-country") === "US" && await page.inputValue("#rc-name") === "New York" && await page.inputValue("#rc-status") === "launching_soon" && await page.inputValue("#rc-date") === "2027-04-15", "admin-rm", "edit form");
   await page.selectOption("#rc-status", "active");
   ok(await page.locator("#rc-confirm-wrap").isVisible(), "admin-rm", "Active confirmation not asked");
   await page.click("#rm-city-form button[type=submit]");
-  ok(rpc("admin_save_roadmap_city").length === 0, "admin-rm", "Active saved without confirmation");
+  ok(saves().length === 0, "admin-rm", "Active saved without confirmation");
   await page.check("#rm-city-form [name=confirm_active]");
   await page.click("#rm-city-form button[type=submit]"); await page.waitForTimeout(200);
-  const sv = rpc("admin_save_roadmap_city")[0]?.[2] || {};
-  ok(sv.p_id === "c-nyc" && sv.p_status === "active" && sv.p_confirm_active === true && sv.p_quarter === 2 && sv.p_launch_date === "2027-04-15", "admin-rm", `save ${JSON.stringify(sv)}`);
+  const sv = saves()[0]?.[2] || {};
+  ok(sv.p_id === "c-nyc" && sv.p_country === "US" && sv.p_city === "New York" && sv.p_status === "active" && sv.p_confirm_active === true && sv.p_quarter === 2
+     && sv.p_month === null && sv.p_launch_date === "2027-04-15", "admin-rm", `save ${JSON.stringify(sv)}`);
   ok(/No events or ticket sales were changed/.test(await page.locator("#rm-city-form .form-msg").innerText()), "admin-rm", "save message");
-  // add a city
-  await page.fill("#rc-name", "Atlanta"); await page.selectOption("#rc-q", "4"); await page.fill("#rc-lat", "33.749"); await page.fill("#rc-lon", "-84.388");
+  // add a US city with a planned month (the month sets the quarter)
+  await page.fill("#rc-name", "Atlanta"); await page.fill("#rc-lat", "33.749"); await page.fill("#rc-lon", "-84.388");
+  await page.selectOption("#rc-month", "11");
+  ok(await page.inputValue("#rc-q") === "4" && await page.locator("#rc-q").isDisabled(), "admin-rm", "month sets the quarter");
   await page.click("#rm-city-form button[type=submit]"); await page.waitForTimeout(200);
-  const add = rpc("admin_save_roadmap_city")[1]?.[2] || {};
-  ok(add.p_id === null && add.p_name === "Atlanta" && add.p_status === "planned" && add.p_confirm_active === false && add.p_show === true, "admin-rm", `add ${JSON.stringify(add)}`);
+  const add = saves()[1]?.[2] || {};
+  ok(add.p_id === null && add.p_country === "US" && add.p_city === "Atlanta" && add.p_month === 11 && add.p_quarter === 4 && add.p_status === "planned"
+     && add.p_confirm_active === false && add.p_show === true, "admin-rm", `add ${JSON.stringify(add)}`);
+  // add a country-level target: no city, no coordinates; Europe's coordinate range when a city is typed
+  await page.selectOption("#rc-country", "FR");
+  ok(await page.locator("#rc-lat-wrap").isHidden() && /Europe/.test(await page.locator("#rc-region").innerText()) && /highlights France/.test(await page.locator("#rc-region").innerText()), "admin-rm", "country target form");
+  await page.selectOption("#rc-q", "3");
+  await page.click("#rm-city-form button[type=submit]"); await page.waitForTimeout(200);
+  const fr = saves()[2]?.[2] || {};
+  ok(fr.p_country === "FR" && fr.p_city === "" && fr.p_latitude === null && fr.p_longitude === null && fr.p_quarter === 3 && fr.p_month === null, "admin-rm", `country target ${JSON.stringify(fr)}`);
+  // convert Germany into Berlin (same market: applications stay attached)
+  await page.click('[data-convert="c-de"]');
+  ok(/Convert Germany into a city/.test(await page.locator("#rc-title").innerText()) && await page.evaluate(() => document.activeElement.id) === "rc-name"
+     && await page.inputValue("#rc-country") === "DE" && await page.inputValue("#rc-month") === "2", "admin-rm", "convert form");
+  await page.fill("#rc-name", "Berlin");
+  ok(await page.getAttribute("#rc-lat", "min") === "34" && await page.getAttribute("#rc-lon", "max") === "45", "admin-rm", "Europe coordinate range");
+  await page.fill("#rc-lat", "52.52"); await page.fill("#rc-lon", "13.405");
+  await page.click("#rm-city-form button[type=submit]"); await page.waitForTimeout(200);
+  const cv = saves()[3]?.[2] || {};
+  ok(cv.p_id === "c-de" && cv.p_country === "DE" && cv.p_city === "Berlin" && cv.p_latitude === 52.52 && cv.p_longitude === 13.405 && cv.p_month === 2 && cv.p_quarter === 1, "admin-rm", `convert ${JSON.stringify(cv)}`);
   // reorder: Boston down → Boston 20, New York 10; everything else as stored, never a silent Active confirmation
-  let n0 = rpc("admin_save_roadmap_city").length;
+  let n0 = saves().length;
   ok(await page.locator('[data-move="-1"][data-id="c-bos"]').isDisabled() && await page.locator('[data-move="1"][data-id="c-hid"]').isDisabled(), "admin-rm", "ends not disabled");
   await page.click('[data-move="1"][data-id="c-bos"]'); await page.waitForTimeout(250);
-  const mv = rpc("admin_save_roadmap_city").slice(n0).map(c => [c[2].p_id, c[2].p_position, c[2].p_quarter, c[2].p_status, c[2].p_show, c[2].p_confirm_active]);
+  const mv = saves().slice(n0).map(c => [c[2].p_id, c[2].p_position, c[2].p_quarter, c[2].p_status, c[2].p_show, c[2].p_confirm_active]);
   ok(JSON.stringify(mv) === JSON.stringify([["c-nyc", 10, 2, "launching_soon", true, false], ["c-bos", 20, 1, "founding", true, false]]), "admin-rm", `reorder ${JSON.stringify(mv)}`);
-  // remove from / show on the roadmap (asks first; cancelling changes nothing)
-  n0 = rpc("admin_save_roadmap_city").length;
+  ok(saves().slice(n0).every(c => c[2].p_country === "US" && c[2].p_city), "admin-rm", "reorder keeps the country and city");
+  // hide / show on the roadmap (asks first; cancelling changes nothing)
+  n0 = saves().length;
   page.once("dialog", d => d.dismiss());
   await page.click('[data-toggle="c-den"]'); await page.waitForTimeout(150);
-  ok(rpc("admin_save_roadmap_city").length === n0, "admin-rm", "removed without confirmation");
+  ok(saves().length === n0, "admin-rm", "hidden without confirmation");
   page.once("dialog", d => d.accept());
   await page.click('[data-toggle="c-den"]'); await page.waitForTimeout(250);
-  const rmv = rpc("admin_save_roadmap_city").at(-1)?.[2] || {};
-  ok(rmv.p_id === "c-den" && rmv.p_show === false && rmv.p_quarter === 3 && rmv.p_name === "Denver<script>", "admin-rm", `remove ${JSON.stringify(rmv)}`);
+  const rmv = saves().at(-1)?.[2] || {};
+  ok(rmv.p_id === "c-den" && rmv.p_show === false && rmv.p_quarter === 3 && rmv.p_city === "Denver<script>", "admin-rm", `hide ${JSON.stringify(rmv)}`);
   await page.click('[data-toggle="c-hid"]'); await page.waitForTimeout(250);
-  ok(rpc("admin_save_roadmap_city").at(-1)?.[2].p_show === true && rpc("admin_save_roadmap_city").at(-1)?.[2].p_id === "c-hid", "admin-rm", "show again");
+  ok(saves().at(-1)?.[2].p_show === true && saves().at(-1)?.[2].p_id === "c-hid", "admin-rm", "show again");
+  // a country target hidden/reordered stays a country target (no city sent)
+  page.once("dialog", d => d.accept());
+  await page.click('[data-toggle="c-de"]'); await page.waitForTimeout(250);
+  ok(saves().at(-1)?.[2].p_id === "c-de" && saves().at(-1)?.[2].p_city === "" && saves().at(-1)?.[2].p_country === "DE", "admin-rm", "country target hidden as a country target");
+  // delete: asks first; the server decides (markets with events, roles or applications are refused)
+  page.once("dialog", d => d.dismiss());
+  await page.click('[data-delete="c-de"]'); await page.waitForTimeout(150);
+  ok(rpc("admin_delete_roadmap_market").length === 0, "admin-rm", "deleted without confirmation");
+  page.once("dialog", d => d.accept());
+  await page.click('[data-delete="c-de"]'); await page.waitForTimeout(250);
+  ok(JSON.stringify(rpc("admin_delete_roadmap_market")[0]?.[2]) === '{"p_id":"c-de"}' && /Germany deleted/.test(await page.locator("#rm-city-form .form-msg").innerText()), "admin-rm", "delete rpc");
   // applications by location: a city in the counts table filters the list
   await page.click('[data-city-apps="c-den"]');
   ok(await page.inputValue("#cp-f-city") === "c-den" && /1 of 3/.test(await page.locator("#cp-summary").innerText()), "admin-rm", "by-location filter");
@@ -465,9 +597,13 @@ const ADMIN = { session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_part
   await ctx.close();
 }
 { // database errors are shown, not hidden
-  const { page, ctx } = await open("admin/partners.html", { state: { ...ADMIN, rpcError: { admin_set_status: { message: "Status confirmed is not allowed here" } } } });
+  const { page, ctx } = await open("admin/partners.html", { state: { ...ADMIN, rpcError: { admin_set_status: { message: "Status confirmed is not allowed here" },
+    admin_delete_roadmap_market: { message: "Germany has events, roles or applications. Hide it from the roadmap instead; nothing is lost." } } } });
   await page.click('[data-open="i1"]'); await page.selectOption("#cp-d-status", "declined"); await page.click("#cp-d-save"); await page.waitForTimeout(150);
   ok(/not allowed/.test(await page.locator("#cp-d-msg").innerText()), "admin-cp-error", "error not shown");
+  page.once("dialog", d => d.accept());
+  await page.click('[data-delete="c-de"]'); await page.waitForTimeout(200);
+  ok(/Couldn't delete Germany: Germany has events, roles or applications/.test(await page.locator("#rm-city-form .form-msg").innerText()), "admin-cp-error", "delete refusal not shown");
   await ctx.close();
 }
 { // Records tab excludes City Partner applications

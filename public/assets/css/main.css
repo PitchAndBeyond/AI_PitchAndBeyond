@@ -441,14 +441,23 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .roadmap__head{max-width:var(--measure)}
 .roadmap__label{color:var(--gold-2);font-weight:600;margin:0 0 .25rem}
 .roadmap .tagline{font:italic 1.35rem/1.3 var(--serif);color:var(--gold-2)}
-.roadmap__goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin:var(--s3) 0;max-width:40rem}
+.roadmap__goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin:var(--s3) 0 .5rem;max-width:40rem}
+.roadmap__goals-note{font-size:.85rem;margin:0}
 .roadmap__goals div{display:flex;flex-direction:column-reverse;justify-content:flex-end;border-left:1px solid var(--border);padding-left:var(--s2)}
 .roadmap__goals dd{margin:0;font:400 2.4rem/1 var(--serif);color:var(--gold)}
 .roadmap__goals dt{color:var(--text-2);font-size:.9rem;margin-top:.35rem}
 .rm-map{position:relative;margin:var(--s3) auto 0;max-width:60rem}
-.rm-svg{display:block;width:100%;height:auto;overflow:visible}
-.rm-nation{fill:var(--bg-2);stroke:#3a3a3a;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.rm-states{fill:none;stroke:var(--border);stroke-width:.8;vector-effect:non-scaling-stroke}
+.rm-svg{display:block;width:100%;height:auto;overflow:hidden;border-radius:var(--r-md)}
+.rm-land{fill:var(--bg-2);stroke:#3a3a3a;stroke-width:.8;vector-effect:non-scaling-stroke}
+.rm-borders{fill:none;stroke:#2e2e2e;stroke-width:.6;vector-effect:non-scaling-stroke}
+.rm-states{fill:none;stroke:#262626;stroke-width:.5;vector-effect:non-scaling-stroke}
+/* European targets are highlighted by country until a city is confirmed */
+.rm-country{stroke:var(--gold-2);stroke-width:.9;vector-effect:non-scaling-stroke;transition:opacity .25s,fill .15s}
+.rm-country--planned{fill:rgba(212,175,55,.14);cursor:pointer}
+.rm-country--launching_soon{fill:rgba(212,175,55,.3);cursor:pointer}
+.rm-country--network{fill:rgba(212,175,55,.08);stroke-opacity:.5;pointer-events:none}
+.rm-country[data-i]:hover{fill:rgba(212,175,55,.32)}
+.rm-country.is-dim{opacity:.25}
 .rm-line,.rm-flow{fill:none;stroke:var(--gold);stroke-width:1.2;stroke-linecap:round;vector-effect:non-scaling-stroke;transition:opacity .25s}
 .rm-line{stroke-opacity:.3}
 .rm-flow{stroke-opacity:0}
@@ -461,12 +470,16 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .rm-halo{fill:none;stroke:var(--gold);stroke-opacity:.45;stroke-width:1.5;pointer-events:none}
 .rm-pin:hover .rm-pin__dot,.rm-pin.is-active .rm-pin__dot{stroke:#fff}
 .rm-pin:focus-visible .rm-pin__dot{stroke:#fff;stroke-width:3}
-.rm-pin__label{fill:var(--text-2);font:600 15px/1 var(--sans);pointer-events:none}
+.rm-pin__label{fill:var(--text-2);font:600 13px/1 var(--sans);pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.rm-svg--compact .rm-pin__label{display:none}   /* too small to keep names apart: the quarter cards list every market */
+.rm-pin--country .rm-pin__dot{fill:var(--bg);stroke:var(--gold-2)}
+.rm-pin--country.rm-pin--launching_soon .rm-pin__dot{fill:rgba(212,175,55,.35);stroke:var(--gold)}
 .rm-pin--planned .rm-pin__label{fill:#8f8f8f}
 .rm-pin--founding .rm-pin__label{fill:var(--gold)}
 .rm-pulse{fill:none;stroke:var(--gold);stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center;pointer-events:none}
 .rm-pin.is-dim,.rm-line.is-dim,.rm-flow.is-dim{opacity:.15}
-.rm-filter{display:flex;flex-wrap:wrap;gap:var(--s1);justify-content:center;margin:var(--s3) 0 0}
+.rm-filters{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);justify-content:center;margin:var(--s3) 0 0}
+.rm-filter{display:flex;flex-wrap:wrap;gap:var(--s1);justify-content:center}
 .rm-filter .chip{min-width:3.25rem}
 .rm-tip{position:absolute;z-index:2;transform:translate(-50%,calc(-100% - 14px));min-width:10rem;max-width:15rem;background:var(--card);border:1px solid var(--gold-2);border-radius:var(--r-sm);padding:.55rem .75rem;font-size:.88rem;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 .rm-tip:not(.is-open){pointer-events:none}
@@ -486,6 +499,8 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .rm-dot{display:inline-block;flex:none;width:.7rem;height:.7rem;border-radius:50%;border:2px solid #7a7a7a;background:#2c2c2c}
 .rm-dot--founding,.rm-dot--active{background:var(--gold);border-color:var(--gold)}
 .rm-dot--launching_soon{background:rgba(212,175,55,.35);border-color:var(--gold)}
+.rm-dot--country{border-radius:1px;transform:rotate(45deg) scale(.85);border-color:var(--gold-2);background:var(--bg)}
+.rm-dot--country.rm-dot--launching_soon{background:rgba(212,175,55,.35);border-color:var(--gold)}
 .rm-quarters{list-style:none;padding:0;margin:var(--s4) 0 var(--s3);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2)}
 .rm-q{background:var(--card);border:1px solid var(--border);border-top:2px solid var(--gold-2);border-radius:var(--r-md);padding:var(--s2);min-width:0;display:flex;flex-direction:column;transition:opacity .25s,border-color .25s}
 .rm-q.is-selected{border-color:var(--gold)}
@@ -496,18 +511,17 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .rm-bar__fill{fill:var(--gold)}
 .rm-q__when{margin:0;color:var(--gold);font-weight:600;font-size:.9rem}
 .rm-q__title{margin:.15rem 0 .6rem;font-size:1.1rem}
-.rm-q__cities{list-style:none;padding:0;margin:0}
+.rm-q__cities{list-style:none;padding:0;margin:0 0 .5rem}
+.rm-q__region{margin:.35rem 0 .15rem;color:var(--text-2);font-size:.78rem;font-weight:600}
 .rm-q__cities li{display:grid;grid-template-columns:auto 1fr;column-gap:.5rem;align-items:center;padding:.2rem 0}
 .rm-q__status{grid-column:2;color:var(--text-2);font-size:.8rem}
-@media (min-width:1100px){.rm-q__cities li{grid-template-columns:auto 1fr auto}.rm-q__status{grid-column:3;text-align:right}}
 .roadmap__target{margin:0 0 .25rem}
 .roadmap__note{font-size:.88rem;margin:0}
 .roadmap__cta{margin-top:var(--s4);padding-top:var(--s3);border-top:1px solid var(--border);max-width:var(--measure)}
 .roadmap__cta h3{margin:0 0 .25rem;font:400 1.5rem/1.25 var(--serif)}
 @media (max-width:900px){.rm-quarters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){
-  .rm-pin__label{display:none}            /* too small to read on phones: the quarter cards list every city */
-  .rm-pin__mark{transform-box:fill-box;transform-origin:center;transform:scale(2)}   /* keep markers tappable */
+  .rm-pin__mark{transform-box:fill-box;transform-origin:center;transform:scale(1.25)}   /* keep markers tappable */
   .roadmap__goals dd{font-size:1.9rem}
   .rm-tip{font-size:.82rem;min-width:8.5rem}
 }
