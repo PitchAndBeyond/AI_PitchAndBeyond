@@ -6,6 +6,8 @@ create temp table o as select
   (select id from events where slug='2027-01-ai-beyond-the-hype') jan,
   (select id from events where slug='2027-03-the-one-person-startup') mar;
 grant select on o to anon, authenticated;
+-- Stripe Tax performance location (migration 33): this file tests other readiness items, so give the event one.
+select set_event_tax_location(may, 'taxloc_test0090', '{"country":"US"}', false, null) from o;
 -- This file tests the "no general admission ticket type" checklist item: start the May event without ticket types
 -- (migration 27 creates them for regular Pitch Nights); E3 adds one back.
 delete from ticket_types where event_id = (select may from o);

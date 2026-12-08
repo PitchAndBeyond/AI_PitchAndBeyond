@@ -185,7 +185,8 @@ do $$ declare bad text; begin
   -- service-only functions are callable by service_role
   select string_agg(f, ', ') into bad from unnest(array['rate_limit_hit(text,int,int)','enqueue_email(text,text,text,jsonb)',
     'reserve_ticket(uuid,uuid)','confirm_checkout(text,text,text,int,int,int,text,text,text,boolean)','record_refund(text,text,int)',
-    'webhook_begin(text,text,boolean)','extend_hold_to_session(uuid,timestamptz)','queue_ticket_resend(text)','auth_user_exists(text)']) f
+    'webhook_begin(text,text,boolean)','extend_hold_to_session(uuid,timestamptz)','queue_ticket_resend(text)','auth_user_exists(text)',
+    'set_event_tax_location(uuid,text,jsonb,boolean,uuid)','checkout_tax_location(uuid)']) f
    where not has_function_privilege('service_role', ('public.' || f)::regprocedure, 'execute');
   assert bad is null, 'SR9f service role missing: ' || bad;
 end $$;

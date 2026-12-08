@@ -80,6 +80,17 @@ async function renderOverview(){
   act("email-waitlist", () => c.rpc("admin_email_waitlist", { p_event: ev.id }), n => `Emailed ${n} people on the waitlist.`);
 }
 
+// Stripe Tax performance location for the venue (created by the admin-tax-location Edge Function).
+function renderTaxLocation(){
+  const el = $("taxloc-state"); if (!el) return;
+  const a = ev.stripe_tax_location_address;
+  el.innerHTML = ev.stripe_tax_location_id
+    ? `Created: <code>${esc(ev.stripe_tax_location_id)}</code> for ${esc([a?.line1, a?.line2, a?.city, [a?.state, a?.postal_code].filter(Boolean).join(" "), a?.country].filter(Boolean).join(", "))}${ev.stripe_tax_location_livemode ? "" : " (Stripe test mode)"}.`
+    : "Not created yet. Ticket sales can't open until it is.";
+  const f = $("taxloc-form");
+  if (a) for (const k of ["line1", "line2", "city", "state", "postal_code", "country"]) f[k].value = a[k] || (k === "country" ? "US" : "");
+}
+
 async function fillDetails(){
   const f = $("details-form");
   f.starts.value = localInput(ev.starts_at); f.ends.value = localInput(ev.ends_at);
@@ -232,6 +243,19 @@ if (c && await loadEvent()) {
       if (error) return formMsg(f, "error", error.message);
       formMsg(f, "ok", data.missing.length ? `Saved. Still needed before sales can open: ${data.missing.join("; ")}.` : "Saved. Everything needed to open ticket sales is in place.");
       await loadEvent(); renderLogistics(); await renderOverview();
+    });
+  });
+
+  renderTaxLocation();
+  $("taxloc-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    busy(f.querySelector("button"), async () => {
+      try {
+        const r = await callFunction("admin-tax-location", { event_id: ev.id, line1: f.line1.value, line2: f.line2.value,
+          city: f.city.value, state: f.state.value, postal_code: f.postal_code.value, country: f.country.value });
+        formMsg(f, "ok", `Stripe Tax location ${r.location_id} saved for this event.`);
+        await loadEvent(); renderTaxLocation(); await renderOverview();
+      } catch (err) { formMsg(f, "error", err.message); }
     });
   });
 

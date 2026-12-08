@@ -4,6 +4,8 @@ create temp table u as select id ev from events where event_type = 'AI Pitch Nig
 -- (migration 27 already gives regular Pitch Nights a General Admission type; make sure one exists either way)
 insert into ticket_types(event_id, name, kind, price_cents) select ev, 'General Admission', 'general', 4900 from u on conflict (event_id, name) do nothing;
 grant select on u to anon, authenticated;
+-- Stripe Tax performance location (migration 33): this file tests other readiness items, so give the event one.
+select set_event_tax_location(ev, 'taxloc_test0057', '{"country":"US"}', false, null) from u;
 
 -- U1 admin sets details WITHOUT a capacity; readiness is complete; sales open
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';

@@ -381,6 +381,32 @@ const STAFF = { session: {}, aal: "aal2", rpc: { is_admin: false, has_role: true
   ok(errors.length === 0, "checkin", errors.join(" | "));
   await ctx.close();
 }
+{ // Stripe Tax location: none yet → says so; the form posts the address to admin-tax-location; existing one shown + prefilled
+  const base = { ...ADMIN, rpc: { is_admin: true, admin_event_overview: { ...OVERVIEW, capacity: null, missing: [] }, admin_event_attendees: [], admin_list_event_staff: [] } };
+  let { page, ctx, calls, errors } = await open(`admin/event.html?e=${EV.slug}`, { ...base,
+    tables: { events: [{ ...EV, venue_commercial_ok: true, capacity: null, stripe_tax_location_id: null }], public_settings: [] },
+    fn: { "admin-tax-location": { ok: true, location_id: "taxloc_new1" } } });
+  ok(/Not created yet/.test(await page.locator("#taxloc-state").innerText()), "admin-taxloc", "missing location stated");
+  ok(await page.locator("#tl-country").inputValue() === "US", "admin-taxloc", "country defaults to US");
+  await page.click("#taxloc-form button[type=submit]"); await page.waitForTimeout(100);
+  ok(!(await calls()).some(c => c[1] === "admin-tax-location"), "admin-taxloc", "empty form not sent");
+  await page.fill("#tl-line1", "1 City Hall Sq"); await page.fill("#tl-city", "Boston"); await page.fill("#tl-state", "MA"); await page.fill("#tl-zip", "02201");
+  await page.click("#taxloc-form button[type=submit]"); await page.waitForTimeout(200);
+  const sent = (await calls()).find(c => c[1] === "admin-tax-location")?.[2];
+  ok(JSON.stringify(sent) === JSON.stringify({ event_id: "e1", line1: "1 City Hall Sq", line2: "", city: "Boston", state: "MA", postal_code: "02201", country: "US" }),
+    "admin-taxloc", `payload ${JSON.stringify(sent)}`);
+  ok(/taxloc_new1 saved/.test(await page.locator("#taxloc-form .form-msg").innerText()), "admin-taxloc", "saved message");
+  ok(errors.length === 0, "admin-taxloc", errors.join(" | "));
+  await ctx.close();
+  ({ page, ctx, errors } = await open(`admin/event.html?e=${EV.slug}`, { ...base, tables: { events: [{ ...EV, venue_commercial_ok: true, capacity: null,
+    stripe_tax_location_id: "taxloc_abc123", stripe_tax_location_livemode: false,
+    stripe_tax_location_address: { line1: "1 City Hall Sq", city: "Boston", state: "MA", postal_code: "02201", country: "US" } }], public_settings: [] } }));
+  const st = await page.locator("#taxloc-state").innerText();
+  ok(/taxloc_abc123/.test(st) && /1 City Hall Sq, Boston, MA 02201, US/.test(st) && /test mode/.test(st), "admin-taxloc", `state: ${st}`);
+  ok(await page.locator("#tl-zip").inputValue() === "02201", "admin-taxloc", "form prefilled with the saved address");
+  ok(errors.length === 0, "admin-taxloc", errors.join(" | "));
+  await ctx.close();
+}
 {
   const { page, ctx } = await open(`admin/check-in.html`, { ...STAFF, rpc: { ...STAFF.rpc, my_checkin_events: [] } }, { width: 390, height: 844 });
   ok(/may have expired/.test(await page.locator("#admin-status").textContent()) && await page.locator("#app").isHidden(), "checkin", "expired staff message");
