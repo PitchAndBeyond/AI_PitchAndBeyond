@@ -71,7 +71,7 @@ const SESSION = { user: { id: "u1", email: "member@example.org", user_metadata: 
 const EV = (sales_state) => [{ id: "e1", slug: "2027-01-ai-beyond-the-hype", event_type: "AI Pitch Night", theme: "AI Beyond the Hype",
   planned_month: "2027-01-01", city_name: "Boston, Massachusetts", city_short: "Boston", starts_at: null, logistics_published: false,
   status: "coming_soon", registration_status: sales_state === "on_sale" ? "open" : "waitlist", sales_state, ticket_types: [] }];
-const ITEMS = ["Events", "VIP Club", "Media", "Partners", "Sign in", "Join the waitlist"];
+const ITEMS = ["Events", "VIP Club", "Media", "Partners", "2027 Vision", "Sign in", "Join the waitlist"];
 const items = page => page.$$eval("#site-nav .nav-list > li", lis => lis.map(li => li.innerText.trim()));
 const noHScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -98,6 +98,42 @@ for (const width of [320, 375, 390, 414, 768, 961, 1024, 1280]) {
     ok((await page.locator(".site-header").boundingBox()).height < 90, name, "header too tall");
   }
   ok(errors.length === 0, name, errors.join(" | "));
+  await ctx.close();
+}
+
+// ---------- "2027 Vision": the expansion roadmap section on the homepage ----------
+const ROADMAP_CITIES = [{ slug: "boston", name: "Boston", country_code: "US", market_level: "city", roadmap_quarter: 1,
+  public_status: "founding", latitude: 42.36, longitude: -71.06 }];
+{ // from another page: links to index.html#roadmap and lands on the section once it has loaded
+  const { page, ctx, errors } = await open("events.html", { tables: { public_events: EV("waitlist"), public_settings: [], cities: ROADMAP_CITIES } });
+  const v = page.locator("#site-nav a", { hasText: "2027 Vision" });
+  ok(await v.getAttribute("href") === "index.html#roadmap" && !(await v.getAttribute("aria-current")), "vision-events", `href ${await v.getAttribute("href")}`);
+  ok(!(await v.evaluate(a => a.classList.contains("btn"))), "vision-events", "plain menu link, not a button");
+  await Promise.all([page.waitForURL(/index\.html#roadmap$/), v.click()]);
+  await page.waitForTimeout(600);
+  const box = await page.locator("#roadmap-h").boundingBox(), hdr = await page.locator(".site-header").boundingBox();
+  ok(await page.locator("#roadmap").isVisible() && box && box.y >= hdr.y + hdr.height - 1 && box.y < 400, "vision-events", `roadmap heading not in view (${box?.y})`);
+  ok(errors.length === 0, "vision-events", errors.join(" | "));
+  await ctx.close();
+}
+{ // on the homepage (phone): same-page link, menu closes, page scrolls to the roadmap without reloading
+  const { page, ctx, errors } = await open("index.html", { tables: { public_events: EV("waitlist"), public_settings: [], cities: ROADMAP_CITIES } }, { width: 390, height: 844 });
+  await page.evaluate(() => { window.__noReload = true; });
+  await page.click(".nav-toggle");
+  const v = page.locator("#site-nav a", { hasText: "2027 Vision" });
+  ok(await v.getAttribute("href") === "#roadmap", "vision-home", `href ${await v.getAttribute("href")}`);
+  await v.click(); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => window.__noReload === true), "vision-home", "page reloaded");
+  ok(await page.locator(".nav-toggle").getAttribute("aria-expanded") === "false", "vision-home", "menu should close");
+  const box = await page.locator("#roadmap-h").boundingBox(), hdr = await page.locator(".site-header").boundingBox();
+  ok(box && box.y >= hdr.y + hdr.height - 1 && box.y < 400, "vision-home", `roadmap heading not in view (${box?.y})`);
+  ok(await page.locator("#nav-cta").evaluate(a => a.classList.contains("btn--primary")), "vision-home", "registration CTA still the gold button");
+  ok(errors.length === 0, "vision-home", errors.join(" | "));
+  await ctx.close();
+}
+{ // admin pages use ../
+  const { page, ctx } = await open("admin/index.html", { session: SESSION, aal: "aal2", rpc: { is_admin: true, my_vip: null }, tables: { public_events: EV("waitlist"), public_settings: [] } });
+  ok(await page.locator("#site-nav a", { hasText: "2027 Vision" }).getAttribute("href") === "../index.html#roadmap", "vision-admin", "relative link");
   await ctx.close();
 }
 
@@ -142,7 +178,7 @@ for (const path of ["index.html", "partners.html"]) {   // ticket sales open: re
     rpc: { my_vip: { access: "complimentary" }, is_admin: true, has_role: false } }, { width: 1280, height: 800 });
   await page.waitForTimeout(200);
   const t = await items(page);
-  ok(JSON.stringify(t) === JSON.stringify(["Events", "Beyond Network", "Media", "Partners", "My account", "Admin", "Sign out", "Join the waitlist"]), "admin", JSON.stringify(t));
+  ok(JSON.stringify(t) === JSON.stringify(["Events", "Beyond Network", "Media", "Partners", "2027 Vision", "My account", "Admin", "Sign out", "Join the waitlist"]), "admin", JSON.stringify(t));
   ok(await page.locator('#site-nav a[href="admin/index.html"]').isVisible(), "admin", "Admin link");
   const tops = await page.$$eval("#site-nav .nav-list > li", lis => lis.map(li => Math.round(li.getBoundingClientRect().top + li.getBoundingClientRect().height / 2)));
   ok(Math.max(...tops) - Math.min(...tops) <= 4, "admin", `nav wraps at 1280 with admin items: ${tops}`);
@@ -153,7 +189,7 @@ for (const path of ["index.html", "partners.html"]) {   // ticket sales open: re
     rpc: { my_vip: null, is_admin: false, has_role: true } }, { width: 375, height: 800 });
   await page.waitForTimeout(200); await page.click(".nav-toggle");
   const t = await items(page);
-  ok(JSON.stringify(t) === JSON.stringify(["Events", "VIP Club", "Media", "Partners", "My account", "Check-in", "Sign out", "Join the waitlist"]), "staff", JSON.stringify(t));
+  ok(JSON.stringify(t) === JSON.stringify(["Events", "VIP Club", "Media", "Partners", "2027 Vision", "My account", "Check-in", "Sign out", "Join the waitlist"]), "staff", JSON.stringify(t));
   await page.click("#sign-out"); await page.waitForTimeout(150);
   ok(calls().some(c => c[0] === "signOut"), "staff", "sign out works");
   await ctx.close();
