@@ -141,7 +141,10 @@ export async function handleEvent(event: StripeEvent, db: Db, stripe: StripeApi)
     case "charge.refunded": {
       if (!ours(o)) {
         // VIP membership payments are invoice charges without our metadata: record refunds made in the Stripe dashboard.
-        const inv = typeof o.invoice === "string" ? o.invoice : o.invoice?.id;
+        // Endpoints on API 2025-03-31.basil or later (e.g. 2026-11-18.endive) send charges without `invoice`:
+        // find it through the invoice's payments instead.
+        const pi = typeof o.payment_intent === "string" ? o.payment_intent : o.payment_intent?.id;
+        const inv = (typeof o.invoice === "string" ? o.invoice : o.invoice?.id) ?? (pi ? await stripe.invoiceForPaymentIntent(pi) : null);
         if (!inv) return "ignored";
         const r = await rpc(db, "vip_record_invoice_refund", { p_invoice: inv, p_amount_refunded: o.amount_refunded ?? 0 });
         return r.result === "recorded" ? "vip_refund_recorded" : "ignored";

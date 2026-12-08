@@ -131,8 +131,9 @@ listed price and the admin dashboard shows the fee separately.
 
 ### 6.2 API key → Supabase secret
 1. **Developers → API keys** (test mode): reveal and copy the **Secret key**, which starts with `sk_test_`.
-   (Optional, stricter: create a **restricted key** with write access to Checkout Sessions and Refunds and read
-   access to Payment Intents, Charges and Balance transactions. It starts with `rk_test_`.)
+   (Optional, stricter: create a **restricted key** with write access to Checkout Sessions, Refunds, Customers,
+   Subscriptions, Customer portal and Tax (for tax locations), and read access to Payment Intents, Charges,
+   Balance transactions, Invoices and Invoice payments. It starts with `rk_test_`.)
 2. Save it as a function secret:
    ```bash
    npx supabase secrets set STRIPE_SECRET_KEY="sk_test_…"     # or dashboard: Edge Functions → Secrets → Add new secret
@@ -143,6 +144,7 @@ listed price and the admin dashboard shows the fee separately.
 Only the webhook confirms a ticket; the "payment successful" page never does.
 1. **Developers → Webhooks → Add endpoint** (in newer dashboards: **Workbench → Webhooks → Create an event destination**, type *Webhook endpoint*, *Your account*).
 2. **Endpoint URL:** `https://YOUR-PROJECT-REF.supabase.co/functions/v1/stripe-webhook`
+   **API version:** `2026-11-18.endive` (the version the app's Stripe library uses; the webhook also understands older versions).
 3. **Events to send** — select exactly these thirteen (tickets + VIP membership + disputes):
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
@@ -169,6 +171,20 @@ Only the webhook confirms a ticket; the "payment successful" page never does.
 If something fails, Stripe shows each delivery and our reply under the endpoint. Our function answers an error on
 purpose when it can't finish yet (for example a refund arriving before its payment), and Stripe retries
 automatically for up to three days. Duplicate deliveries are recognised and ignored.
+
+### 6.3a Stripe Tax (admission tax by event location)
+Ticket and presenter payments calculate tax where the event takes place; VIP membership where the member lives.
+1. **Settings → Tax:** head office address, default tax behavior **Inclusive** (listed prices already include any
+   tax, so prices never change at checkout), default tax code `txcd_20030000` (General - Services).
+2. **Tax → Registrations:** add each registration you actually hold (the sandbox has Massachusetts state sales
+   tax). Stripe collects nothing in a place without a registration (`taxability_reason = not_collecting`).
+3. For each event, once the venue is confirmed: **Admin → Event → Stripe Tax location**, enter the venue's street
+   address and save. Ticket sales can't open, and presenter payment can't start, until it exists. Create it again
+   if the venue changes. Locations made with a test key don't exist in live mode: create them again after switching.
+4. Check the setup without paying anything: `STRIPE_SECRET_KEY=sk_test_… deno run --allow-net --allow-env --allow-read
+   scripts/stripe-sandbox-tax-check.ts` (test keys only; it expires the sessions it creates).
+5. **Cost:** calculations are free in test mode; in live mode Stripe Tax charges per transaction once a registration
+   exists. Check the current price on Stripe's pricing page before going live.
 
 ### 6.4 Test cards
 Use any future expiry date, any 3-digit CVC and any ZIP code.
@@ -239,7 +255,9 @@ verified domain. Also add `https://YOUR-DOMAIN/login.html` to **Authentication �
 ### 6.11 Switching to live mode (later — not part of this stage)
 Do this only once business registration, bank account, tax advice and legal review are done (spec §21/§29).
 1. In Stripe, complete **Activate payments** (business details, identity, bank account for payouts).
-2. Ask an accountant whether Massachusetts sales tax applies to your tickets; Stripe Tax can be added later if needed.
+2. Ask an accountant which tax registrations you need and whether the tax codes fit (tickets and presenter slots:
+   `txcd_50013001` Admission to Professional Events; VIP: the account default). Add the live registrations in
+   Stripe Tax and recreate each event's Stripe Tax location in live mode (6.3a).
 3. Switch the dashboard to live mode and repeat 6.2 and 6.3 with **live** keys: a new live webhook endpoint with
    the same five events has its own signing secret.
 4. Set the secrets, including the deliberate live switch:

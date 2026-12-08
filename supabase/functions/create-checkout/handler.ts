@@ -30,8 +30,13 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
   async save(d, db, deps, req) {
     const stripe = deps.stripe();   // fails fast (503) if payments aren't configured
     const site = deps.env("SITE_URL") ?? "";
-    const { data: ev } = await db.from("events").select("id, is_published").eq("slug", d.slug).maybeSingle();
+    const { data: ev } = await db.from("events").select("id, is_published, stripe_tax_location_id").eq("slug", d.slug).maybeSingle();
     if (!ev?.is_published) throw new Invalid(REASONS.not_found);
+    // Stripe Tax needs the venue's performance location; without it no ticket is sold (event_sales_readiness lists it).
+    if (!ev.stripe_tax_location_id) {
+      console.error(`create-checkout: event ${ev.id} has no Stripe Tax performance location`);
+      throw new Invalid(REASONS.not_open);
+    }
     const { data: r, error } = await db.rpc("reserve_ticket", { p_event: ev.id, p_type: d.ticketTypeId });
     if (error) throw error;
     if (!r.ok) throw new Invalid(REASONS[r.reason] ?? REASONS.not_found);
@@ -55,6 +60,7 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
         cancelPath: `/checkout-cancel.html?e=${encodeURIComponent(r.event_slug)}`,
         // VIP: the member's verified email is fixed in Stripe, and promotion codes can't be stacked on the VIP price.
         allowPromotionCodes: !vip.applied, collectAttendeeName: true, customerEmail: vip.applied ? vip.email : undefined,
+        taxLocationId: ev.stripe_tax_location_id,
       }), `checkout:${r.reservation_id}`);
       const { error: attachErr } = await db.rpc("attach_checkout_session", { p_reservation: r.reservation_id, p_session: session.id,
         ...(vip.applied ? { p_email: vip.email } : {}) });

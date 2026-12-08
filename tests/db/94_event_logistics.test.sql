@@ -7,6 +7,8 @@ begin perform set_config('request.jwt.claim.sub', uid, false); perform set_confi
 insert into auth.users(id, email, email_confirmed_at) values ('00000000-0000-0000-0000-000000000071','guest@logistics.test', now());
 create temp table x as select id ev from events where slug = '2027-08-the-ai-creator-economy';
 grant select on x to anon, authenticated;
+-- Stripe Tax performance location (migration 33): this file tests other readiness items, so give the event one.
+select set_event_tax_location(ev, 'taxloc_test0094', '{"country":"US"}', false, null) from x;
 insert into tickets(event_id, kind, source, attendee_name, email) values ((select ev from x), 'investor', 'complimentary', 'Guest', 'guest@logistics.test');
 create temp table tk as select token from tickets where email = 'guest@logistics.test';
 grant select on tk to anon, authenticated;

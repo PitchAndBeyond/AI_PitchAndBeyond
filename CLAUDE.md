@@ -80,6 +80,9 @@ If the spec conflicts with these conventions, these conventions win; ask the own
 - Emails: queue with `queueEmail()` (unique dedupe key); add the template to `_shared/email-templates.ts` AND the
   `email_outbox.template` CHECK list (new migration).
 - Stripe: TEST mode only (`assertTestModeKey`); prices always from the database; Checkout via `checkoutParams()`.
+  SDK `npm:stripe@23.2.0`, API `2026-11-18.endive`. Stripe Tax: `automatic_tax` on every Checkout, prices tax-inclusive
+  (`TAX`); admission line items carry `tax_details` (event tax code + the event's `stripe_tax_location_id`, created only
+  by `admin-tax-location` → `set_event_tax_location()`); no location = no sale.
   Webhook handlers must stay idempotent and throw (non-2xx) when they can't finish, so Stripe retries.
 - Third-party browser libraries are vendored and pinned in `public/assets/vendor/` (see its README), not loaded from CDNs.
 - Test: `scripts/test-functions.sh` (Deno) and `scripts/test-browser.sh` (Playwright).

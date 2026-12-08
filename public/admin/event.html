@@ -63,6 +63,20 @@
         <p class="form-msg" role="status" aria-live="polite" hidden></p>
       </form>
 
+      <h2 class="admin-h">Stripe Tax location</h2>
+      <p class="muted">Admission tax is based on where the event takes place. Enter the venue's street address; Stripe checks it and creates a tax location for this event. Ticket and presenter payments can't start until it exists. Create it again if the venue changes.</p>
+      <p id="taxloc-state"></p>
+      <form class="form form--wide" id="taxloc-form" novalidate>
+        <div class="field"><label for="tl-line1">Street address</label><input id="tl-line1" name="line1" maxlength="200" required autocomplete="off"></div>
+        <div class="field"><label for="tl-line2">Address line 2 <span class="hint">(optional)</span></label><input id="tl-line2" name="line2" maxlength="200" autocomplete="off"></div>
+        <div class="field"><label for="tl-city">City</label><input id="tl-city" name="city" maxlength="100" required autocomplete="off"></div>
+        <div class="field"><label for="tl-state">State <span class="hint">(two letters, e.g. MA)</span></label><input id="tl-state" name="state" maxlength="60" autocomplete="off"></div>
+        <div class="field"><label for="tl-zip">ZIP / postal code</label><input id="tl-zip" name="postal_code" maxlength="20" required autocomplete="off"></div>
+        <div class="field"><label for="tl-country">Country <span class="hint">(two-letter code)</span></label><input id="tl-country" name="country" maxlength="2" required value="US" autocomplete="off"></div>
+        <button class="btn btn--primary" type="submit">Create Stripe Tax location</button>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
       <h2 class="admin-h">Publish date, time and venue</h2>
       <p class="muted">The public site shows only the month and city ("Exact date, time and venue to be announced") until you publish. Publish only confirmed details; ticket sales need them published.</p>
       <p id="logistics-state"></p>

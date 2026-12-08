@@ -46,6 +46,8 @@ verify_jwt = false   # public; same response whether or not tickets exist
 verify_jwt = false   # called by Stripe; authenticated by the Stripe-Signature header
 [functions.admin-invite-staff]
 verify_jwt = true    # signed-in admins only; is_admin() (with MFA) is re-checked inside
+[functions.admin-tax-location]
+verify_jwt = true    # signed-in admins only; is_admin() (with MFA) is re-checked inside; creates the Stripe Tax performance location
 
 # VIP Club (signed-in members; the caller is resolved from their own session inside each function)
 [functions.vip-checkout]
