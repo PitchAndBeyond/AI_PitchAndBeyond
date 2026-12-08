@@ -315,6 +315,11 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | CI: `.github/workflows/tests.yml` runs the database, function and browser suites on pull requests and `main` (no secrets, no deploys) | Written; **runs only once pushed to GitHub** — see the pull request's checks |
 | `scripts/check-production.mjs`: CORS check no longer counts `latest-video` (public by design); new Operations checks | Completed |
 
+### Main menu: "2027 Vision" ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| "2027 Vision" menu item (after Partners) links to the homepage expansion roadmap (`#roadmap`; same-page on the homepage, `index.html#roadmap` elsewhere); arriving from another page scrolls to the section once it has loaded; the gold registration/waitlist button stays the primary call to action | Completed, tested (browser: 320–1280 px, phone menu, admin pages) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
