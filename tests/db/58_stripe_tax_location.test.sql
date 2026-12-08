@@ -1,4 +1,4 @@
--- Stripe Tax performance location on events (migration 33). Only set_event_tax_location() (service role, called by
+-- Stripe Tax performance location on events (migration 34). Only set_event_tax_location() (service role, called by
 -- the admin-tax-location Edge Function after its admin + MFA check) can set it; nobody can type an ID in directly.
 -- Negative tests: anonymous, standard user, city manager of another city, Boston city manager, admin without MFA,
 -- admin with MFA (direct update). Uses the users created in 10_launch_forms.test.sql.

@@ -319,11 +319,16 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | Item | Status |
 |---|---|
 | `npm:stripe@23.2.0` pinned to API `2026-11-18.endive`; duplicate-VIP refund uses `invoice.payments` (the old `invoice.payment_intent` no longer exists); webhook finds a VIP refund's invoice through its payments when the charge has no `invoice` (endive) and still reads the older shapes | Completed, tested (functions; webhook signatures with the real 23.2.0 SDK) |
-| Events store their venue's Stripe Tax performance location (`stripe_tax_location_id`, address, test/live; migration 33); created only by `admin-tax-location` (admin + MFA, Stripe Tax Locations API with the app's key) via `set_event_tax_location()` (service role, audited); direct writes blocked by a trigger; sales readiness lists a missing location; Admin → Event → "Stripe Tax location" form | Completed, tested (DB + functions + browser) — **requires the deployed function and Stripe keys** |
+| Events store their venue's Stripe Tax performance location (`stripe_tax_location_id`, address, test/live; migration 34); created only by `admin-tax-location` (admin + MFA, Stripe Tax Locations API with the app's key) via `set_event_tax_location()` (service role, audited); direct writes blocked by a trigger; sales readiness lists a missing location; Admin → Event → "Stripe Tax location" form | Completed, tested (DB + functions + browser) — **requires the deployed function and Stripe keys** |
 | Ticket and presenter Checkout: `automatic_tax`, line item `tax_details` (`txcd_50013001` Admission to Professional Events + the event's performance location), tax-inclusive prices (listed price = price paid); no location → no sale | Completed, tested (functions) and **run against the Stripe sandbox** (`scripts/stripe-sandbox-tax-check.ts`: Massachusetts `taxability_reason = product_exempt`, not `not_collecting`; total stays $29.00) |
 | VIP Checkout: `automatic_tax` + `customer_update.address = auto` (taxed where the member lives) | Completed, tested (functions); sandbox accepted the session |
 | `integration_identifier` on every Checkout Session (`aipb_ticket`, `aipb_presenter`, `aipb_vip`) | Completed, tested (functions + sandbox) |
 | Sponsor invoices with `automatic_tax` | **Not built: the app has no sponsor invoicing** (sponsors only send an inquiry). Create sponsor invoices in the Stripe dashboard with automatic tax on, or ask for an invoicing feature |
+
+### Main menu: "2027 Vision" ✅ (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| "2027 Vision" menu item (after Partners) links to the homepage expansion roadmap (`#roadmap`; same-page on the homepage, `index.html#roadmap` elsewhere); arriving from another page scrolls to the section once it has loaded; the gold registration/waitlist button stays the primary call to action | Completed, tested (browser: 320–1280 px, phone menu, admin pages) |
 
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
