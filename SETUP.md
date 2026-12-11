@@ -536,3 +536,32 @@ Choosing *Always the fallback video* in Admin → Media shows just that one vide
   notification goes to the address in **Admin → Partners → 2027 expansion roadmap → Email new City Partner
   applications to** (private, empty by default = no notification). Applications are saved even when email isn't
   configured.
+
+## 14. Passkeys (optional: Face ID, Touch ID, Android, Windows Hello)
+
+Members can add a passkey in **My account → Account settings → Passkeys** and then use **Sign in with a passkey** on the
+sign-in page. A passkey is another way into the same account: email, password and LinkedIn sign-in keep working, and
+roles, VIP membership and tickets don't change. Supabase Auth stores only the public key; fingerprints and faces never
+leave the device.
+
+**A passkey is never admin MFA.** Admins, city managers and door staff still enter their authenticator-app code after a
+passkey sign-in: the database only accepts the TOTP code (`has_mfa()`, migration 35), whatever level Supabase gives a
+passkey session.
+
+Passkeys are **off** until you do both steps (Supabase lists the feature as experimental; check your plan's billing
+page first. No paid add-on was found when this was built):
+
+1. **Supabase → Authentication → Sign In / Providers → Passkeys**: turn it on and set
+   - Relying party ID: `aipitchandbeyond.com`
+   - Relying party origins: `https://aipitchandbeyond.com`, `https://www.aipitchandbeyond.com`
+   - Display name: `AI Pitch & Beyond`
+
+   Passkeys are tied to this domain: they don't work on the `*.pages.dev` preview addresses.
+2. In `public/config/site.config.js` set `passkeys: true` (a small pull request). This shows the button and the settings.
+
+### Test it by hand (needs both steps; can't be tested locally)
+1. Sign in with email on an iPhone (Safari), add a passkey in My account, sign out, then use **Sign in with a passkey**.
+2. Repeat on Android (Chrome) and on Windows (Edge or Chrome with Windows Hello).
+3. As an admin: sign in with a passkey and confirm the page still asks for the authenticator code before opening Admin.
+4. Rename and remove a passkey; after removing it, delete it from the device's password manager too.
+5. Run `node tests/browser/production.test.mjs`: its note line should say `Passkeys on the auth server: ON`.

@@ -4,6 +4,7 @@ import { callFunction, getClient, isConfigured } from "./supabase.js";
 import { listEvents } from "./data.js";
 import { esc, monthLabel } from "./util.js";
 import { SITE } from "../../config/site.config.js";
+import { renderPasskeys } from "./passkeys.js";
 import { avatar, guidelinesBox, hydratePhotos, initials, suggestionWhy, wireGuidelines, wireReports } from "./vip-common.js";
 import { continueWithLinkedIn } from "./vip-common.js";
 import { checkedValues, connectLinkedIn, linkedinEnabled, linkedinErrorText, linkedinReturnError, loadCategories, memberCard, priceLabel, tagPicker, validLinkedIn } from "./vip-common.js";
@@ -55,6 +56,7 @@ async function main(c, session){
   renderTickets(c);
   wireAccount(c);
   renderLinkedIn(c, me);
+  renderPasskeys(c, $("pk-box")).catch(e => console.warn("passkeys", e));
   if (params.get("vip") === "subscribed") waitForSubscription(c);
 }
 

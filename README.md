@@ -337,6 +337,13 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | Sign-in page and admin pages use the same rule (`totpVerified()`): a passkey session is still asked for the authenticator code | Completed, tested (browser, stand-in client; the new tests fail with the old check) |
 | Browser library supabase-js 2.45.4 → 2.120.0 (vendored, pinned, sha256 in `public/assets/vendor/README.md`); single UMD file, no `eval`/dynamic code, so the CSP is unchanged; adds the passkey API (`signInWithPasskey`, `registerPasskey`, `auth.passkey.*`) for the next step. No passkey UI yet, and passkeys stay off in Supabase until the owner turns them on | Completed, tested: all browser suites (stand-in client) + `production.test.mjs` with the REAL library on the live origin (real CSP + real Supabase, read-only): pages, sign-in redirects, passkey API present, server answers `passkey_disabled` |
 
+### Optional passkeys: dashboard settings + "Sign in with a passkey" (built and tested locally; OFF until turned on)
+| Item | Status |
+|---|---|
+| My account → Account settings → **Passkeys**: add (Face ID, Touch ID, Android, Windows Hello, security key), list with added / last-used dates, rename, remove (with confirmation); explains when a device can't create passkeys; hidden when Supabase reports passkeys off | Completed, tested (browser, stand-in client: add/rename/cancel/remove, errors, escaped names, phone width) |
+| Sign-in page: **Sign in with a passkey** (only on devices that support it); members go to their dashboard; admins, city managers and door staff still get the authenticator-code step (a passkey session is never admin MFA, even if Supabase calls it aal2) | Completed, tested (browser, stand-in client) |
+| Switched off by `SITE.passkeys = false` until the owner turns passkeys on in Supabase (SETUP.md §14) | **Requires the owner's Supabase setting; real-device sign-in can't be tested locally** |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
