@@ -219,7 +219,7 @@ if (SITE) {
   const conf = await (await fetch(`${origin}/config/site.config.js`)).text();
   conf.includes(SUPA) ? out("PASS", "website", "deployed site is connected to the Supabase project")
     : out("WARN", "website", "deployed site is still in preview mode (no Supabase URL)", "Merge the latest pull request; Cloudflare redeploys main");
-  const lib = await fetch(`${origin}/assets/vendor/supabase-js-2.45.4/supabase.js`);
+  const lib = await fetch(`${origin}/assets/vendor/supabase-js-2.120.0/supabase.js`);
   lib.ok ? out("PASS", "website", "vendored supabase-js is served") : out("WARN", "website", "vendored supabase-js not deployed yet", "Merge the latest pull request");
   const t = await fetch(`${origin}/ticket.html`, { redirect: "manual" });
   /no-referrer/.test(t.headers.get("referrer-policy") || "") && /noindex/.test(t.headers.get("x-robots-tag") || "")

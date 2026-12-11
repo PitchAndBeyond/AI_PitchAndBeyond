@@ -62,7 +62,7 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   const ctx = await browser.newContext({ viewport, acceptDownloads: true });
   const recorded = [];
   await ctx.exposeBinding("__record", (_s, c) => { recorded.push(c); });
-  await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
+  await ctx.route("**/assets/vendor/supabase-js-2.120.0/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
   // Supabase public Auth settings (decides whether "Continue with LinkedIn" is shown): provider off unless a test turns it on.
   await ctx.route("**/auth/v1/settings", r => r.fulfill({ status: 200, contentType: "application/json",
     body: JSON.stringify({ external: { email: true, linkedin_oidc: Boolean(state?.linkedin) } }) }));

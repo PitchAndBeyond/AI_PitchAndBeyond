@@ -1,9 +1,9 @@
-// Single Supabase client. supabase-js 2.45.4 is vendored (public/assets/vendor/, pinned, MIT) and served from our own
+// Single Supabase client. supabase-js 2.120.0 is vendored (public/assets/vendor/, pinned, MIT) and served from our own
 // domain: no CDN at runtime, and the CSP allows scripts from 'self' only (plus Cloudflare Turnstile).
 import { SITE } from "../../config/site.config.js";
 let client = null;
 export const isConfigured = () => Boolean(SITE.supabase.url && SITE.supabase.publishableKey);
-const LIB = new URL("../vendor/supabase-js-2.45.4/supabase.js", import.meta.url).href;
+const LIB = new URL("../vendor/supabase-js-2.120.0/supabase.js", import.meta.url).href;
 let loading = null;
 function loadSupabaseJs(){
   if (globalThis.supabase?.createClient) return Promise.resolve(globalThis.supabase);

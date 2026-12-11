@@ -65,7 +65,7 @@ async function open(path, { preview = false, viewport = { width: 1280, height: 9
   if (preview) await ctx.addCookies([{ name: "mode", value: "preview", url: BASE }]);
   const recorded = [];
   await ctx.exposeBinding("__record", (_s, c) => { recorded.push(c); });
-  await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
+  await ctx.route("**/assets/vendor/supabase-js-2.120.0/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
   await ctx.addInitScript(s => { window.__fake = s; }, { rpc: {}, tables: { public_events: [], public_settings: [] }, session: null, ...state });
   const page = await ctx.newPage();
   const errors = [];

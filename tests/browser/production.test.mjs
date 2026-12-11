@@ -82,6 +82,31 @@ async function open(path){
 // Sign-in page is connected (not preview), admin + check-in send you to sign-in
 {
   const { page, errors } = await open("login.html");
+  // The REAL vendored supabase-js (not a stand-in) under the real CSP: version, passkey API present, signed-out state.
+  // The passkey call asks the real auth server for sign-in options; with passkeys off it answers passkey_disabled
+  // (nothing is created). Once the owner turns passkeys on it returns options instead: both are fine here.
+  const before = errors.length;
+  const lib = await page.evaluate(async () => {
+    const { getClient } = await import("./assets/js/supabase.js");
+    const c = await getClient();
+    const src = [...document.scripts].map(s => s.src).find(u => /supabase-js-/.test(u)) || "";
+    const { data: aal } = await c.auth.mfa.getAuthenticatorAssuranceLevel();
+    let passkey;
+    try { const r = await c.auth.passkey.startAuthentication(); passkey = r.error ? (r.error.code || r.error.message) : "options"; }
+    catch (e) { passkey = "threw " + e.message; }
+    return { src, fns: ["signInWithPasskey", "registerPasskey"].map(f => typeof c.auth[f]),
+      api: ["list", "update", "delete"].map(f => typeof c.auth.passkey?.[f]), level: aal?.currentLevel ?? null,
+      methods: Array.isArray(aal?.currentAuthenticationMethods), passkey };
+  });
+  ok(/\/supabase-js-2\.120\.0\/supabase\.js$/.test(lib.src), "supabase-js", `vendored 2.120.0 should load, got ${lib.src}`);
+  ok(lib.fns.every(t => t === "function") && lib.api.every(t => t === "function"), "supabase-js", `passkey API missing: ${JSON.stringify(lib)}`);
+  ok(lib.level === null && lib.methods, "supabase-js", `signed-out assurance level: ${JSON.stringify(lib)}`);
+  ok(["passkey_disabled", "options"].includes(lib.passkey), "supabase-js", `passkey endpoint: ${lib.passkey}`);
+  notes.push(`Passkeys on the auth server: ${lib.passkey === "options" ? "ON" : lib.passkey}`);
+  // the disabled passkey endpoint answers 404, which the browser logs once: that one expected entry is not a page error
+  if (lib.passkey === "passkey_disabled") {
+    const i = errors.findIndex((e, n) => n >= before && /status of 404/.test(e)); if (i >= 0) errors.splice(i, 1);
+  }
   ok(await page.locator("#signin-form").isVisible() && await page.locator("#login-status").isHidden(), "login", "sign-in form should be shown (connected)");
   ok(errors.length === 0, "login", errors.join(" | "));
   await page.close();

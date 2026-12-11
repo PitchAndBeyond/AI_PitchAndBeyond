@@ -99,7 +99,7 @@ const browser = await chromium.launch();
 async function open(path, state){
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
   // Stand in for the vendored supabase-js (a classic script that defines window.supabase).
-  await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
+  await ctx.route("**/assets/vendor/supabase-js-2.120.0/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
     body: FAKE_SUPABASE.replace("export function createClient()", "window.supabase = { createClient }; function createClient()") }));
   // Supabase public Auth settings (decides whether "Continue with LinkedIn" is shown): provider off unless a test turns it on.
   await ctx.route("**/auth/v1/settings", r => r.fulfill({ status: 200, contentType: "application/json",
