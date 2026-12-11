@@ -3,7 +3,7 @@
 -- here: auth.identities rows are inserted the way Supabase Auth writes them, and the database rules are tested.
 \set ON_ERROR_STOP 1
 create function pg_temp.as_user(uid text, aal text default 'aal1') returns void language plpgsql as $$
-begin perform set_config('request.jwt.claim.sub', uid, false); perform set_config('request.jwt.claims', format('{"aal":"%s"}', aal), false); end $$;
+begin perform set_config('request.jwt.claim.sub', uid, false); perform set_config('request.jwt.claims', case when aal = 'aal2' then '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}' else format('{"aal":"%s"}', aal) end, false); end $$;
 
 -- Complimentary period 60 days ahead (98_vip moved it into the past), so everyone who joins here has access.
 update platform_settings set value = value || jsonb_build_object('complimentary_until', to_char((now() at time zone 'America/New_York') + interval '60 days', 'YYYY-MM-DD'))

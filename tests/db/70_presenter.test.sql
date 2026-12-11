@@ -10,7 +10,7 @@ create temp table apps as select id, startup_name from startup_applications wher
 grant select on apps to anon, authenticated;
 
 -- R1 only an MFA admin can approve for payment
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin perform admin_approve_presenter((select id from apps where startup_name='Beacon AI'), (select ev from pr));
         raise exception 'R1a city manager approved'; exception when insufficient_privilege then null; end;
@@ -26,7 +26,7 @@ end $$;
 reset role;
 
 -- R2 admin approves: payment_pending, deadline, seat held until deadline, email with link, audit
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare before int; r jsonb; begin
   r := admin_approve_presenter((select id from apps where startup_name='Beacon AI'), (select ev from pr));
   assert (r->>'ok')::bool and (r->>'price_cents')::int = 5900, 'R2a ' || r::text;
@@ -105,7 +105,7 @@ do $$ declare j jsonb; tok text := (select payment_token from startup_applicatio
 end $$;
 
 -- R7 rejecting a payment-pending application releases its seat
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 select admin_set_status('startup_applications', (select id from apps where startup_name='Dial AI'), 'rejected');
 -- …and an expired one can be approved again (new token, new hold)
 select admin_approve_presenter((select id from apps where startup_name='Cypher AI'), (select ev from pr));

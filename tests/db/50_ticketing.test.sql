@@ -133,7 +133,7 @@ do $$ declare tok text := (select token from tickets where email = 'sam@test.dev
 end $$;
 
 -- K10 standard user, wrong-city manager, admin
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert (select count(*) from tickets) = 0 and (select count(*) from payments) = 0, 'K10a user reads tickets';
   begin update tickets set status = 'valid'; raise exception 'K10b0 user updated tickets';
@@ -143,16 +143,16 @@ do $$ begin
 end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 do $$ begin assert (select status from tickets where email='hal@test.dev') = 'cancelled', 'K10c user updated ticket'; end $$;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000014'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000014'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin assert (select count(*) from tickets) = 0 and (select count(*) from ticket_reservations) = 0, 'K10d wrong-city manager'; end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert (select count(*) from tickets) >= 2, 'K10e boston manager reads tickets';
   assert (select count(*) from payments) = 0, 'K10f manager reads payments (admin only)';
 end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert (select count(*) from tickets) >= 2, 'K10g admin reads tickets';
   begin perform (select token from tickets limit 1); raise exception 'K10h admin read token column';

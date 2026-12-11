@@ -330,6 +330,13 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 |---|---|
 | "2027 Vision" menu item (after Partners) links to the homepage expansion roadmap (`#roadmap`; same-page on the homepage, `index.html#roadmap` elsewhere); arriving from another page scrolls to the section once it has loaded; the gold registration/waitlist button stays the primary call to action | Completed, tested (browser: 320–1280 px, phone menu, admin pages) |
 
+### Privileged MFA = authenticator code; supabase-js update (passkey groundwork) (built and tested locally; not yet in production)
+| Item | Status |
+|---|---|
+| Migration 35: `has_mfa()` requires `aal2` AND a `totp` method record in the session (JWT `amr`, `totp` or `mfa/totp`), so passkeys or any other sign-in method never unlock admin, city manager or door-staff permissions; standard users, VIP members, founders and investors unaffected | Completed, tested (DB: passkey, WebAuthn, OAuth, empty, malformed and aal1 sessions refused for admin, city manager and door staff; the new tests fail without the migration) — **requires deployed Supabase: the owner should sign in to Admin right after deploy to confirm** |
+| Sign-in page and admin pages use the same rule (`totpVerified()`): a passkey session is still asked for the authenticator code | Completed, tested (browser, stand-in client; the new tests fail with the old check) |
+| Browser library supabase-js 2.45.4 → 2.120.0 (vendored, pinned, sha256 in `public/assets/vendor/README.md`); single UMD file, no `eval`/dynamic code, so the CSP is unchanged; adds the passkey API (`signInWithPasskey`, `registerPasskey`, `auth.passkey.*`) for the next step. No passkey UI yet, and passkeys stay off in Supabase until the owner turns them on | Completed, tested: all browser suites (stand-in client) + `production.test.mjs` with the REAL library on the live origin (real CSP + real Supabase, read-only): pages, sign-in redirects, passkey API present, server answers `passkey_disabled` |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.

@@ -3,7 +3,7 @@
 -- Negative tests: anonymous, standard user, city manager, admin without MFA.
 \set ON_ERROR_STOP 1
 create function pg_temp.as_user(uid text, aal text default 'aal1') returns void language plpgsql as $$
-begin perform set_config('request.jwt.claim.sub', uid, false); perform set_config('request.jwt.claims', format('{"aal":"%s"}', aal), false); end $$;
+begin perform set_config('request.jwt.claim.sub', uid, false); perform set_config('request.jwt.claims', case when aal = 'aal2' then '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}' else format('{"aal":"%s"}', aal) end, false); end $$;
 insert into auth.users(id, email, email_confirmed_at) values ('00000000-0000-0000-0000-000000000071','guest@logistics.test', now());
 create temp table x as select id ev from events where slug = '2027-08-the-ai-creator-economy';
 grant select on x to anon, authenticated;

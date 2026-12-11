@@ -49,7 +49,7 @@ do $$ begin assert (select company from profiles where email='owner@test.dev') i
 
 -- T5 super admin grants admin; admin cannot grant admin but can grant event_staff
 -- (privileged actions need an MFA-verified session: aal2, see migration 04)
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 insert into user_roles(user_id,role) values ('00000000-0000-0000-0000-00000000000c','admin');
 reset role;

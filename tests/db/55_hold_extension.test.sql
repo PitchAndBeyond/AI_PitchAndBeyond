@@ -23,7 +23,7 @@ do $$ begin
         exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin perform extend_hold_to_session(gen_random_uuid(), now()); raise exception 'H7 admin called service-only function';
         exception when insufficient_privilege then null; end;

@@ -23,7 +23,7 @@ do $$ begin
 end $$;
 reset role;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert (select count(*) from email_outbox)=0, 'E2e user reads outbox';
   begin perform mark_email_sent((select gen_random_uuid()),'x'); raise exception 'E2f user mark sent';
@@ -32,11 +32,11 @@ end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 -- wrong-city manager cannot read it either (outbox is admin-only)
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000014';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin assert (select count(*) from email_outbox)=0, 'E2g city manager reads outbox'; end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin assert (select count(*) from email_outbox)=1, 'E2h admin reads delivery log'; end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 

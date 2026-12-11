@@ -34,7 +34,8 @@ window.supabase = { createClient(){ return {
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
     signUp: async (a) => { S.calls.push(["signUp", a]); return { data: { user: { id: "u1" }, session: null }, error: null }; },
     updateUser: async (a) => { S.calls.push(["updateUser", a]); return { data: {}, error: null }; },
-    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1" } }) } },
+    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1",
+      currentAuthenticationMethods: S.amr ?? [{ method: (S.aal || "aal1") === "aal2" ? "totp" : "password", timestamp: 1 }] } }) } },
   rpc: async (name, args) => { S.calls.push(["rpc", name, args]);
     const e = (S.rpcError || {})[name]; if (e) return { data: null, error: e };
     return { data: next(S.rpc, name) ?? null, error: null }; },
@@ -53,7 +54,7 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   const ctx = await browser.newContext({ viewport, acceptDownloads: true });
   const recorded = [];
   await ctx.exposeBinding("__record", (_s, c) => { recorded.push(c); });
-  await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
+  await ctx.route("**/assets/vendor/supabase-js-2.120.0/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
   await ctx.route("https://www.youtube-nocookie.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>YouTube player stand-in</title>" }));
   await ctx.route("https://checkout.stripe.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>Stripe</title>" }));
   await ctx.route("https://billing.stripe.com/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "<title>Portal</title>" }));

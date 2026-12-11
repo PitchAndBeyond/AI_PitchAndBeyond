@@ -18,13 +18,13 @@ update tickets set status = 'refunded' where email = 'ray@test.dev';
 update tickets set status = 'cancelled' where email = 'cat@test.dev';
 
 -- S1 only an MFA admin grants door staff; default expiry = end of the day after the event; audited
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin perform admin_grant_event_staff('door@test.dev', (select jan from c)); raise exception 'S1a city manager granted';
         exception when insufficient_privilege then null; end;
 end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare r jsonb; begin
   r := admin_grant_event_staff('DOOR@test.dev', (select jan from c));
   assert (r->>'expires_at')::timestamptz = (((select starts_at at time zone timezone from events where id = (select jan from c))::date + 2)::timestamp at time zone 'America/New_York'), 'S1b default expiry: ' || r::text;
@@ -51,8 +51,19 @@ do $$ begin
 end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 
+-- S2c door staff with a passkey-only aal2 session (migration 35): nothing either
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"passkey","timestamp":1}]}';
+do $$ begin
+  assert not staffs_event((select jan from c)), 'S2c passkey staff staffs event';
+  begin perform check_in_ticket((select jan from c), repeat('V', 32)); raise exception 'S2d passkey check-in';
+        exception when insufficient_privilege then null; end;
+  assert (select count(*) from my_checkin_events()) = 0, 'S2e passkey staff sees events';
+end $$;
+reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
+
 -- S3 door staff with MFA: three results, name + type only, never email
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare r jsonb; begin
   assert (select array_agg(slug) from my_checkin_events()) = array['2027-01-ai-beyond-the-hype'], 'S3a only assigned event';
   r := check_in_ticket((select jan from c), repeat('V', 32));
@@ -103,7 +114,7 @@ end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 
 -- S5 expired grant is refused server-side
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000023'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000023'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin perform check_in_ticket((select jan from c), repeat('X', 32)); raise exception 'S5 expired staff';
         exception when insufficient_privilege then null; end;
@@ -118,7 +129,7 @@ select dblink_connect('door_b', format('dbname=%s host=%s port=%s user=%s', curr
 do $$ declare a jsonb; b jsonb; q text := format('select check_in_ticket(%L, %L)', (select jan from c), repeat('X', 32)); s text; begin
   foreach s in array array['door_a','door_b'] loop
     perform dblink_exec(s, $q$set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021'$q$);
-    perform dblink_exec(s, $q$set request.jwt.claims = '{"aal":"aal2"}'$q$);
+    perform dblink_exec(s, $q$set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}'$q$);
     perform dblink_exec(s, 'set role authenticated');
   end loop;
   perform dblink_exec('door_a', 'begin');
@@ -132,11 +143,11 @@ end $$;
 select dblink_disconnect('door_a'); select dblink_disconnect('door_b');
 
 -- S7 revoke removes access immediately; admin can always check in
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 select admin_revoke_event_staff((select role_id from admin_list_event_staff((select jan from c)) where email = 'door@test.dev'));
 do $$ begin assert check_in_ticket((select feb from c), repeat('F', 32))->>'result' = 'ok', 'S7a admin check-in'; end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000021'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin perform staff_counts((select jan from c)); raise exception 'S7b revoked staff still works';
         exception when insufficient_privilege then null; end;

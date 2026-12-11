@@ -39,7 +39,7 @@ reset role;
 
 -- IQ3 standard user (even with an aal2 session): no read, no insert, no update
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000085a1';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare n int; begin
   assert (select count(*) from investor_interests)=0, 'IQ3a user reads investors';
   begin insert into investor_interests(name,email,investor_confirmed) values ('U','u@iq.dev',true);
@@ -51,7 +51,7 @@ reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 
 -- IQ4 wrong-city manager: can't read the Boston event's investor
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000085a2';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert not exists (select 1 from investor_interests where email='quinn@iq.dev'), 'IQ4a wrong-city manager reads investor';
 end $$;
@@ -59,7 +59,7 @@ reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 
 -- IQ5 admin with MFA reads it (and the new column); without MFA, nothing
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000085a3';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert (select investor_confirmed from investor_interests where email='quinn@iq.dev'), 'IQ5a admin reads quick registration';
 end $$;

@@ -38,7 +38,8 @@ function query(t){ const q = { select(){return q}, order(){return q}, eq(){retur
 export function createClient(){ return {
   auth: { getSession: async () => ({ data: { session: S.session } }), signOut: async () => ({}),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
-    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal } }) } },
+    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal,
+      currentAuthenticationMethods: S.amr ?? [{ method: (S.aal) === "aal2" ? "totp" : "password", timestamp: 1 }] } }) } },
   rpc: async (name, args) => { S.calls.push(["rpc", name, args]);
     if (S.offline) throw new TypeError("Failed to fetch");
     const err = (S.rpcError || {})[name]; if (err) return { data: null, error: { message: err } };
@@ -79,7 +80,7 @@ async function open(path, state, viewport = { width: 1280, height: 900 }){
   const recorded = [];
   await ctx.exposeBinding("__record", (_src, c) => { recorded.push(c); });
   // Stand in for the vendored supabase-js (a classic script that defines window.supabase).
-  await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
+  await ctx.route("**/assets/vendor/supabase-js-2.120.0/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript",
     body: FAKE.replace("export function createClient()", "window.supabase = { createClient }; function createClient()") }));
 
   // Supabase public Auth settings (decides whether "Continue with LinkedIn" is shown): provider off unless a test turns it on.

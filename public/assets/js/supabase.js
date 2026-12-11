@@ -1,9 +1,9 @@
-// Single Supabase client. supabase-js 2.45.4 is vendored (public/assets/vendor/, pinned, MIT) and served from our own
+// Single Supabase client. supabase-js 2.120.0 is vendored (public/assets/vendor/, pinned, MIT) and served from our own
 // domain: no CDN at runtime, and the CSP allows scripts from 'self' only (plus Cloudflare Turnstile).
 import { SITE } from "../../config/site.config.js";
 let client = null;
 export const isConfigured = () => Boolean(SITE.supabase.url && SITE.supabase.publishableKey);
-const LIB = new URL("../vendor/supabase-js-2.45.4/supabase.js", import.meta.url).href;
+const LIB = new URL("../vendor/supabase-js-2.120.0/supabase.js", import.meta.url).href;
 let loading = null;
 function loadSupabaseJs(){
   if (globalThis.supabase?.createClient) return Promise.resolve(globalThis.supabase);
@@ -24,6 +24,11 @@ export async function getClient(){
   });
   return client;
 }
+// Privileged MFA = the authenticator-app code (TOTP) in THIS session: aal2 plus a "totp" method record, the same rule as
+// the database's has_mfa() (migration 35). A passkey or any other method never counts, whatever level Supabase gives it.
+const TOTP_METHODS = ["totp", "mfa/totp"];
+export const totpVerified = aal => aal?.currentLevel === "aal2" &&
+  (aal.currentAuthenticationMethods || []).some(m => TOTP_METHODS.includes(typeof m === "string" ? m : m?.method));
 export async function getSession(){
   const c = await getClient(); if (!c) return null;
   const { data } = await c.auth.getSession(); return data.session;

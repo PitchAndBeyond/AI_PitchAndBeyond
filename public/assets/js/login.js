@@ -1,8 +1,9 @@
 // Sign-in with Supabase Auth (email + password, or "Continue with LinkedIn" when that provider is on), then MFA (TOTP)
 // for admins. LinkedIn sign-in only proves who the person is (aal1): admins still need their authenticator code.
-// The database requires an MFA-verified session (aal2) for every admin permission, so this page only
+// The database requires the authenticator code in this session (aal2 + "totp", migration 35) for every privileged
+// permission (admins, city managers, door staff), so this page only
 // makes that step convenient; skipping it in the browser gains nothing.
-import { getClient } from "./supabase.js";
+import { getClient, totpVerified } from "./supabase.js";
 import { continueWithLinkedIn, linkedinButtonState, linkedinErrorText, linkedinReturnError } from "./vip-common.js";
 
 // Read before the Supabase client starts: it consumes the reset-link tokens from the URL hash.
@@ -54,7 +55,7 @@ if (!c) {
       return;
     }
     const { data: aal } = await c.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.currentLevel === "aal2") { location.href = NEXT; return; }
+    if (totpVerified(aal)) { location.href = NEXT; return; }   // a passkey session still needs the code
 
     const { data: factors, error } = await c.auth.mfa.listFactors();
     if (error) { pageStatus("error", error.message); return; }

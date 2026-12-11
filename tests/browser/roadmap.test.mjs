@@ -46,7 +46,8 @@ function query(t){ const f = []; const rows = () => (S.tables[t] || []).filter(r
 window.supabase = { createClient(){ return {
   auth: { getSession: async () => ({ data: { session: S.session } }), signOut: async () => ({}),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
-    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1" } }) } },
+    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1",
+      currentAuthenticationMethods: S.amr ?? [{ method: (S.aal || "aal1") === "aal2" ? "totp" : "password", timestamp: 1 }] } }) } },
   rpc: async (name, args) => { S.calls.push(["rpc", name, args]);
     const e = (S.rpcError || {})[name]; if (e) return { data: null, error: e };
     return { data: (S.rpc || {})[name] ?? null, error: null }; },
@@ -64,7 +65,7 @@ async function open(path, { preview = false, viewport = { width: 1280, height: 9
   if (preview) await ctx.addCookies([{ name: "mode", value: "preview", url: BASE }]);
   const recorded = [];
   await ctx.exposeBinding("__record", (_s, c) => { recorded.push(c); });
-  await ctx.route("**/assets/vendor/supabase-js-2.45.4/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
+  await ctx.route("**/assets/vendor/supabase-js-2.120.0/supabase.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE }));
   await ctx.addInitScript(s => { window.__fake = s; }, { rpc: {}, tables: { public_events: [], public_settings: [] }, session: null, ...state });
   const page = await ctx.newPage();
   const errors = [];

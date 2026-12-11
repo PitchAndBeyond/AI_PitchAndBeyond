@@ -2,7 +2,7 @@
 -- one discount per member per event, recording on payment + ticket, admin price/theme editing, Smart Connections.
 \set ON_ERROR_STOP 1
 create function pg_temp.as_user(uid text, aal text default 'aal1') returns void language plpgsql as $$
-begin perform set_config('request.jwt.claim.sub', uid, false); perform set_config('request.jwt.claims', format('{"aal":"%s"}', aal), false); end $$;
+begin perform set_config('request.jwt.claim.sub', uid, false); perform set_config('request.jwt.claims', case when aal = 'aal2' then '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}' else format('{"aal":"%s"}', aal) end, false); end $$;
 
 -- P1 prices, themes, content (exact counts on a fresh database: scripts/test-db.sh production-like apply; earlier test
 -- files here edit the May and June Pitch Nights' ticket types, so those two are skipped)

@@ -149,7 +149,7 @@ do $$ begin
   assert (select count(*) from stripe_webhook_events) = 0, 'W10d anon reads webhook log';
 end $$;
 reset role;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin perform fail_checkout('cs_test_ok', 'expired'); raise exception 'W10e admin called fail_checkout';
         exception when insufficient_privilege then null; end;

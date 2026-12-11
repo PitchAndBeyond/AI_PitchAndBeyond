@@ -5,7 +5,7 @@
 \set ON_ERROR_STOP 1
 begin;
 create function pg_temp.as_user(uid text, aal text default 'aal1') returns void language plpgsql as $$
-begin perform set_config('request.jwt.claim.sub', uid, false); perform set_config('request.jwt.claims', format('{"aal":"%s"}', aal), false); end $$;
+begin perform set_config('request.jwt.claim.sub', uid, false); perform set_config('request.jwt.claims', case when aal = 'aal2' then '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}' else format('{"aal":"%s"}', aal) end, false); end $$;
 insert into auth.users(id, email, email_confirmed_at) values
  ('00000000-0000-0000-0000-0000000086b1','ir-member@test.dev', now()),
  ('00000000-0000-0000-0000-0000000086b2','ir-nyc-manager@test.dev', now());

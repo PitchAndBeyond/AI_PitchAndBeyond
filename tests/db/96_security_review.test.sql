@@ -13,7 +13,7 @@ insert into user_roles(user_id, role, city_id, event_id, expires_at)
 update profiles set status = 'suspended' where id = '00000000-0000-0000-0000-000000000031';
 
 -- ===== Item 3: profiles — suspended users can't reactivate or edit; admin-controlled fields are protected =====
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000031'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin update profiles set company = 'Sneaky Co' where id = '00000000-0000-0000-0000-000000000031';
   exception when insufficient_privilege then null; end;   -- refused or zero rows: either way no change
@@ -27,7 +27,7 @@ do $$ begin
 end $$;
 -- Defence in depth: even if a column grant were widened by mistake, the trigger blocks admin-controlled fields.
 grant update (status, email) on profiles to authenticated;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin update profiles set status = 'suspended' where id = '00000000-0000-0000-0000-000000000011';
         raise exception 'SR3c user changed own status'; exception when insufficient_privilege then null; end;
@@ -43,7 +43,7 @@ insert into auth.users(id, email, email_confirmed_at) values ('00000000-0000-000
 do $$ begin assert exists (select 1 from profiles where id = '00000000-0000-0000-0000-000000000039'), 'SR3f signup without email'; end $$;
 
 -- ===== Item 4: role trigger — ordinary admins can't touch super-admin grants by updating them =====
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin update user_roles set role = 'event_staff', event_id = (select id from events limit 1)
           where role = 'super_admin';
@@ -64,7 +64,7 @@ do $$ begin
   assert (select role from user_roles where user_id = '00000000-0000-0000-0000-000000000033') = 'city_manager', 'SR4f manager intact';
 end $$;
 -- A super admin can manage admin roles, but can't remove the last super admin.
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin delete from user_roles where role = 'super_admin' and user_id = '00000000-0000-0000-0000-00000000000a';
         raise exception 'SR4g last super admin removed'; exception when others then if sqlerrm like 'SR4g%' then raise; end if; end;
@@ -81,7 +81,7 @@ create temp table investor_types_before as select count(*) n from ticket_types w
 do $$ declare who text; begin
   foreach who in array array['00000000-0000-0000-0000-000000000033', '00000000-0000-0000-0000-000000000034'] loop
     perform set_config('request.jwt.claim.sub', who, true);
-    perform set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+    perform set_config('request.jwt.claims', '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}', true);
     set local role authenticated;
     update ticket_types set price_cents = 1 where kind = 'general';
     update events set registration_status = 'waitlist', theme = theme || ' (edited)' where slug = '2027-02-ai-agents-the-digital-workforce';
@@ -101,10 +101,10 @@ do $$ begin
 end $$;
 -- …but city managers can still READ their city's events (including unpublished) and door staff can still check in.
 update events set is_published = false where slug = '2027-11-the-future-of-work';
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000033'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin assert exists (select 1 from events where slug = '2027-11-the-future-of-work'), 'SR5f manager reads unpublished event'; end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000034'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000034'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert not exists (select 1 from events where slug = '2027-11-the-future-of-work'), 'SR5g door staff read unpublished event';
   assert (staff_counts((select id from public_events where slug = '2027-02-ai-agents-the-digital-workforce')) ? 'sold'), 'SR5h staff check-in still works';
@@ -112,7 +112,7 @@ end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 update events set is_published = true where slug = '2027-11-the-future-of-work';
 -- Admins (MFA) can still manage events and prices.
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 update ticket_types set price_cents = price_cents where kind = 'general';
 do $$ begin assert (select count(*) from ticket_types where kind = 'general') > 0, 'SR5i admin sees ticket types'; end $$;
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
@@ -132,7 +132,7 @@ do $$ begin
   begin perform rate_limit_hit('x', 1, 60); raise exception 'SR6c anon rate_limit_hit'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000032'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   begin perform rate_limit_hit('x', 1, 60); raise exception 'SR6d admin rate_limit_hit'; exception when insufficient_privilege then null; end;
 end $$;

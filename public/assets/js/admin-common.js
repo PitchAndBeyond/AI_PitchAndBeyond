@@ -1,6 +1,6 @@
 // Shared by admin pages. Browser checks are convenience only: the database re-checks is_admin() (with MFA)
 // or staffs_event() on every call.
-import { getClient } from "./supabase.js";
+import { getClient, totpVerified } from "./supabase.js";
 import { esc, monthLabel } from "./util.js";
 
 export const $ = id => document.getElementById(id);
@@ -21,7 +21,7 @@ export async function guard(mode, next){
   const { data: s } = await c.auth.getSession();
   if (!s.session) { toLogin(next); return null; }
   const { data: aal } = await c.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.currentLevel !== "aal2") { toLogin(next); return null; }
+  if (!totpVerified(aal)) { toLogin(next); return null; }
   if (mode === "admin") {
     const { data: ok } = await c.rpc("is_admin");
     if (ok !== true) { say("error", "This account doesn't have admin access. Ask a super administrator to grant it."); return null; }
