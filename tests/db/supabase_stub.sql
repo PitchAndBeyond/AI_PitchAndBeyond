@@ -12,7 +12,7 @@ alter default privileges in schema public grant select, insert, update, delete o
 alter default privileges in schema public grant usage, select on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated;
--- Mirrors Supabase's auth.jwt(): the request's JWT claims (tests set request.jwt.claims = '{"aal":"aal2"}').
+-- Mirrors Supabase's auth.jwt(): the request's JWT claims (tests set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}').
 create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim', true), ''),
                   nullif(current_setting('request.jwt.claims', true), ''))::jsonb $$;

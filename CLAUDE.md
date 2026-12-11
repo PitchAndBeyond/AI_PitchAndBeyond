@@ -20,8 +20,10 @@ If the spec conflicts with these conventions, these conventions win; ask the own
 - Run tests after every migration: start a local Postgres, then
   `PGHOST=/tmp PGPORT=5499 PGUSER=postgres scripts/test-db.sh`.
   `security.test.sql` runs first (it checks fresh-database counts); new test files are `tests/db/NN_name.test.sql`.
-- Privileged permissions require MFA: `is_admin()` / `manages_city()` need `auth.jwt()->>'aal' = 'aal2'`.
-  Tests simulate it with `set request.jwt.claims = '{"aal":"aal2"}'`.
+- Privileged permissions require MFA with the authenticator code: `has_mfa()` (used by `is_admin()`, `manages_city()`,
+  `staffs_event()`) needs `aal = 'aal2'` AND a `totp` entry in the JWT `amr` (migration 35). Passkeys or any other method
+  never satisfy it, whatever level Supabase gives them; the browser mirrors this with `totpVerified()` in `supabase.js`.
+  Tests simulate it with `set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}'`.
 - Status changes go through `admin_set_status()` (allow-list + audit log). Don't add UPDATE policies for status.
 - Payments: only the Stripe webhook confirms tickets (`confirm_checkout()`); never from a redirect or the browser.
   Seat decisions lock the event row (`reserve_ticket()`, `confirm_checkout()`, comp/presenter functions) and count

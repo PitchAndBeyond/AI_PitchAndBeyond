@@ -35,7 +35,8 @@ window.supabase = { createClient(){ return {
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
     signUp: async (a) => { S.calls.push(["signUp", a]); return { data: { user: { id: "u1" }, session: null }, error: null }; },
     updateUser: async (a) => { S.calls.push(["updateUser", a]); return { data: {}, error: null }; },
-    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1" } }) } },
+    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1",
+      currentAuthenticationMethods: S.amr ?? [{ method: (S.aal || "aal1") === "aal2" ? "totp" : "password", timestamp: 1 }] } }) } },
   rpc: async (name, args) => { S.calls.push(["rpc", name, args]);
     const e = (S.rpcError || {})[name]; if (e) return { data: null, error: e };
     return { data: next(S.rpc, name) ?? null, error: null }; },

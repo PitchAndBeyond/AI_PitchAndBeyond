@@ -15,7 +15,7 @@ insert into event_waitlist(event_id, name, email, category) select may, 'Wes', '
 insert into event_waitlist(event_id, name, email, category) select may, 'Wyn', 'wyn@test.dev', 'founder' from o;
 
 -- E1 standard user / city manager / anon can't run admin operations
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare f text; begin
   foreach f in array array[
     format('select admin_open_sales(%L)', (select may from o)),
@@ -36,7 +36,7 @@ do $$ begin
 end $$;
 reset role;
 
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 
 -- E2 readiness checklist lists what's missing; open sales refuses until it's empty
 do $$ declare m text[]; begin
@@ -75,7 +75,7 @@ do $$ declare e record; begin
 end $$;
 
 -- E4 open sales, email the waitlist once, capacity can't drop below sold
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare n int; begin
   begin perform admin_email_waitlist((select may from o)); raise exception 'E4a emailed before on sale';
         exception when invalid_parameter_value then null; end;
@@ -93,7 +93,7 @@ do $$ begin
   assert (select count(*) from email_outbox where template = 'waitlist_tickets_on_sale') = 2, 'E4f two emails';
   assert (select count(*) from event_waitlist where event_id = (select may from o) and status = 'notified' and notified_at is not null) = 2, 'E4g marked';
 end $$;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert admin_email_waitlist((select may from o)) = 1, 'E4h only the new person';
 end $$;
@@ -131,7 +131,7 @@ do $$ begin
 end $$;
 
 -- E6 resend: admin button and public form (same outcome either way, only that address, once per hour)
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 select admin_resend_ticket((select id from tickets where email = 'helen@test.dev'));
 reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 do $$ begin
@@ -144,7 +144,7 @@ do $$ begin
 end $$;
 
 -- E7 overview: capacity, presenter holds shown separately, COLLECTED revenue only
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare v jsonb := admin_event_overview((select mar from o)); begin
   assert (v->>'presenter_held')::int = 1, 'E7a presenter held separately ' || v::text;
   assert (v->>'sold_presenter')::int = 1 and (v->>'sold_comp')::int = 1, 'E7b breakdown ' || v::text;

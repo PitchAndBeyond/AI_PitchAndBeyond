@@ -24,6 +24,11 @@ export async function getClient(){
   });
   return client;
 }
+// Privileged MFA = the authenticator-app code (TOTP) in THIS session: aal2 plus a "totp" method record, the same rule as
+// the database's has_mfa() (migration 35). A passkey or any other method never counts, whatever level Supabase gives it.
+const TOTP_METHODS = ["totp", "mfa/totp"];
+export const totpVerified = aal => aal?.currentLevel === "aal2" &&
+  (aal.currentAuthenticationMethods || []).some(m => TOTP_METHODS.includes(typeof m === "string" ? m : m?.method));
 export async function getSession(){
   const c = await getClient(); if (!c) return null;
   const { data } = await c.auth.getSession(); return data.session;

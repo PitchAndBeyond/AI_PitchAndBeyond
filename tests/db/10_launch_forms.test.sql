@@ -45,7 +45,7 @@ reset role;
 
 -- F3 standard user: same — no reads, no writes, no status changes, cannot self-approve
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare t text; n int; begin
   foreach t in array array['startup_applications','investor_interests','partner_inquiries','contact_messages','vip_interest'] loop
     execute format('select count(*) from %I', t) into n;
@@ -64,7 +64,7 @@ do $$ begin assert (select count(*) from investor_interests where status='approv
 
 -- F4 manager of a different city: sees nothing from Boston, cannot change status
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000014';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare t text; n int; begin
   foreach t in array array['startup_applications','investor_interests','partner_inquiries','contact_messages','vip_interest','event_waitlist'] loop
     execute format('select count(*) from %I', t) into n;
@@ -80,7 +80,7 @@ reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000014';
 do $$ declare cid uuid := (select id from contact_messages limit 1); begin
   set local role authenticated;
-  perform set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+  perform set_config('request.jwt.claims', '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}', true);
   begin perform admin_set_status('contact_messages', cid, 'closed');
         raise exception 'F4c wrong-city manager set status (real id)'; exception when insufficient_privilege then null; end;
 end $$;
@@ -88,7 +88,7 @@ reset request.jwt.claim.sub;
 
 -- F5 Boston manager: can read Boston rows, but status changes are admin-only at this stage
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000013';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert (select count(*) from startup_applications)=1, 'F5a boston manager sees application';
   -- Contact messages, VIP-interest sign-ups and sponsor inquiries belong to no city (migration 31): admins only.
@@ -103,7 +103,7 @@ reset role; reset request.jwt.claim.sub; reset request.jwt.claims;
 
 -- F6 admin: reads all, status allow-list enforced, changes audited, injection-proof entity name
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012';
-set request.jwt.claims = '{"aal":"aal2"}';
+set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare sa uuid := (select id from startup_applications limit 1); begin
   assert (select count(*) from vip_interest)=1, 'F6a admin reads vip';
   assert admin_set_status('startup_applications', sa, 'under_review', 'first look') = 'under_review', 'F6b set status';

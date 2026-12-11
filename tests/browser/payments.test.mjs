@@ -38,7 +38,8 @@ function query(t){ const q = { select(){return q}, order(){return q}, eq(){retur
 export function createClient(){ return {
   auth: { getSession: async () => ({ data: { session: S.session } }), signOut: async () => ({}),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
-    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal } }) } },
+    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal,
+      currentAuthenticationMethods: S.amr ?? [{ method: (S.aal) === "aal2" ? "totp" : "password", timestamp: 1 }] } }) } },
   rpc: async (name, args) => { S.calls.push(["rpc", name, args]);
     if (S.offline) throw new TypeError("Failed to fetch");
     const err = (S.rpcError || {})[name]; if (err) return { data: null, error: { message: err } };

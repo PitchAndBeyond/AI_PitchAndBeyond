@@ -46,7 +46,8 @@ export function createClient(){ return {
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
     resetPasswordForEmail: async () => ({}), updateUser: async () => ({}),
     mfa: {
-      getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal } }),
+      getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal,
+      currentAuthenticationMethods: S.amr ?? [{ method: (S.aal) === "aal2" ? "totp" : "password", timestamp: 1 }] } }),
       listFactors: async () => ({ data: { totp: S.factors, all: S.factors } }),
       unenroll: async () => ({}),
       enroll: async () => ({ data: { id: "factor-1", totp: { secret: "JBSWY3DPEHPK3PXP",
@@ -54,13 +55,13 @@ export function createClient(){ return {
       challengeAndVerify: async ({ code }) => {
         S.calls.push(["verify", code]);
         if (code !== "123456") return { error: { message: "Invalid TOTP code" } };
-        S.aal = "aal2"; return { data: {} };
+        S.aal = "aal2"; if (S.amr) S.amr = [...S.amr, { method: "totp", timestamp: 2 }]; return { data: {} };
       },
     },
   },
   rpc: async (name, args) => {
     S.calls.push(["rpc", name, args]);
-    if (name === "is_admin") return { data: S.admin && S.aal === "aal2" };
+    if (name === "is_admin") return { data: S.admin && S.aal === "aal2" && (S.amr ?? [{ method: "totp" }]).some(m => m.method === "totp") };
     if (name === "has_role") return { data: S.admin };
     if (name === "admin_set_status") return S.rejectStatus === args.p_status
       ? { error: { message: "Status rejected is not allowed here" } } : { data: args.p_status };
@@ -121,6 +122,11 @@ async function open(path, state){
 {
   const { page, ctx } = await open("admin/index.html", { session: {}, admin: true, aal: "aal1" });
   ok(page.url().includes("login.html"), "admin-guard", "aal1 admin should be sent to login for MFA");
+  await ctx.close();
+}
+{ // migration 35: a passkey (or any non-authenticator) session is not MFA for admin pages, whatever its level
+  const { page, ctx } = await open("admin/index.html", { session: {}, admin: true, aal: "aal2", amr: [{ method: "passkey", timestamp: 1 }] });
+  ok(page.url().includes("login.html"), "admin-guard", `aal2 passkey-only admin should be sent to login for the code, got ${page.url()}`);
   await ctx.close();
 }
 {
@@ -200,6 +206,17 @@ async function open(path, state){
   await page.click("#signin-form button[type=submit]");
   await page.locator("#verify-form").waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
   ok(await page.locator("#verify-form").isVisible() && await page.locator("#enroll-form").isHidden(), "login", "admin with a factor should get the code prompt");
+  await ctx.close();
+}
+{ // an admin arriving with a passkey-only aal2 session still gets the authenticator-code prompt, then goes to admin
+  const { page, ctx, errors } = await open("login.html", { session: {}, admin: true, aal: "aal2", amr: [{ method: "passkey", timestamp: 1 }],
+    factors: [{ id: "f9", status: "verified" }] });
+  await page.locator("#verify-form").waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
+  ok(await page.locator("#verify-form").isVisible() && !/admin\//.test(page.url()), "login", `passkey session skipped the code prompt: ${page.url()}`);
+  const wentToAdmin = page.waitForRequest(r => /\/admin\/index\.html$/.test(r.url()) && r.isNavigationRequest(), { timeout: 5000 }).then(() => true, () => false);
+  await page.fill("#vf-code", "123456"); await page.click("#verify-form button[type=submit]");
+  ok(await wentToAdmin, "login", "should go to admin after the code");
+  ok(errors.length === 0, "login", errors.join(" | "));
   await ctx.close();
 }
 {

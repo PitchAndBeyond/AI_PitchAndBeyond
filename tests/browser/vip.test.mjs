@@ -37,7 +37,8 @@ window.supabase = { createClient(){ return {
     linkIdentity: async (a) => { S.calls.push(["linkIdentity", a]); return { data: {}, error: S.linkError || null }; },
     unlinkIdentity: async (i) => { S.calls.push(["unlinkIdentity", i]); return { data: {}, error: null }; },
     getUserIdentities: async () => ({ data: { identities: S.identities || [{ provider: "email", id: "e1" }] }, error: null }),
-    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1" } }),
+    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1",
+      currentAuthenticationMethods: S.amr ?? [{ method: (S.aal || "aal1") === "aal2" ? "totp" : "password", timestamp: 1 }] } }),
       listFactors: async () => ({ data: { totp: S.factors || [], all: S.factors || [] }, error: null }) } },
   rpc: async (name, args) => { S.calls.push(["rpc", name, args]);
     const e = (S.rpcError || {})[name]; if (e) return { data: null, error: e };

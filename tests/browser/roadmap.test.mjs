@@ -46,7 +46,8 @@ function query(t){ const f = []; const rows = () => (S.tables[t] || []).filter(r
 window.supabase = { createClient(){ return {
   auth: { getSession: async () => ({ data: { session: S.session } }), signOut: async () => ({}),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
-    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1" } }) } },
+    mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: S.aal || "aal1",
+      currentAuthenticationMethods: S.amr ?? [{ method: (S.aal || "aal1") === "aal2" ? "totp" : "password", timestamp: 1 }] } }) } },
   rpc: async (name, args) => { S.calls.push(["rpc", name, args]);
     const e = (S.rpcError || {})[name]; if (e) return { data: null, error: e };
     return { data: (S.rpc || {})[name] ?? null, error: null }; },

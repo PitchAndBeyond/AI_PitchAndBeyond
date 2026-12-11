@@ -8,7 +8,7 @@ grant select on u to anon, authenticated;
 select set_event_tax_location(ev, 'taxloc_test0057', '{"country":"US"}', false, null) from u;
 
 -- U1 admin sets details WITHOUT a capacity; readiness is complete; sales open
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare r jsonb; begin
   r := admin_update_event_details((select ev from u), to_char(now() + interval '60 days', 'YYYY-MM-DD"T"18:00'), null,
          'Open Hall', null, true, null, null);
@@ -50,7 +50,7 @@ end $$;
 reset role;
 
 -- U3 comps and presenters aren't blocked by a missing capacity
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ begin
   assert (admin_issue_comp_ticket((select ev from u), 'Sam Speaker', 'sam3@test.dev', 'speaker')->>'ok')::bool, 'U3a comp';
   assert (admin_event_overview((select ev from u))->>'capacity') is null, 'U3b overview capacity null';
@@ -70,7 +70,7 @@ end $$;
 create temp table u5 as select seats_taken(ev) taken,
   (select to_char(starts_at at time zone timezone, 'YYYY-MM-DD"T"HH24:MI') from events where id = u.ev) s from u;
 grant select on u5 to authenticated;
-set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2"}';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012'; set request.jwt.claims = '{"aal":"aal2","amr":[{"method":"totp","timestamp":1}]}';
 do $$ declare taken int := (select taken from u5); s text := (select u5.s from u5); begin
   begin perform admin_update_event_details((select ev from u), s, null, 'Open Hall', null, true, taken - 1, null);
         raise exception 'U5a capacity below seats taken'; exception when invalid_parameter_value then null; end;
