@@ -29,7 +29,7 @@ function show(id){
   $(id)?.querySelector("input")?.focus();
 }
 function say(form, kind, text){
-  const m = $(form).querySelector(".form-msg:not(#li-login-status)");   // the form's own message, not the LinkedIn status
+  const m = $(form).querySelector(".form-msg:not(#li-login-status):not(#pk-login-status)");   // the form's own message, not the LinkedIn / passkey status
   m.dataset.kind = kind; m.textContent = text; m.hidden = false;
 }
 function pageStatus(kind, text){ status.dataset.kind = kind; status.textContent = text; status.hidden = false; }

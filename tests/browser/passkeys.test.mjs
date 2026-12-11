@@ -39,6 +39,7 @@ window.supabase = { createClient(){ return {
   auth: { getSession: async () => ({ data: { session: S.session } }), signOut: async () => ({}),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }),
     updateUser: async () => ({ data: {}, error: null }),
+    signInWithPassword: async () => ({ data: {}, error: { message: "Invalid login credentials" } }),
     getUserIdentities: async () => ({ data: { identities: [{ provider: "email", id: "e1" }] }, error: null }),
     registerPasskey: async () => { rec(["registerPasskey"]);
       if (S.registerError) return { data: null, error: err(S.registerError) };
@@ -222,6 +223,14 @@ for (const [error, re, label] of [
   await l.page.click("#pk-login-btn");
   await l.page.locator("#verify-form").waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
   ok(await l.page.locator("#verify-form").isVisible(), "login-staff", "door staff passkey session skipped the code");
+  await l.ctx.close();
+}
+{ // with passkeys on, email/password messages still go to the email form's own line, not the passkey status
+  const l = await open("on/login.html");
+  await l.page.fill("#li-email", "ann@example.org"); await l.page.fill("#li-pass", "wrong");
+  await l.page.click("#signin-form button[type=submit]"); await l.page.waitForTimeout(150);
+  ok(await l.page.locator("#pk-login-status").isHidden(), "login-email", "password error shown in the passkey status");
+  ok(/don't match/.test(await l.page.locator("#signin-form > .form-msg").textContent()), "login-email", "password error missing from the form");
   await l.ctx.close();
 }
 { // cancelled / failed passkey sign-in: message, stays on the page, other methods still there
