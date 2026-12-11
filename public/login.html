@@ -32,6 +32,10 @@
         <p class="form-msg" id="li-login-status" role="status" aria-live="polite" hidden></p>
         <p class="form-note li-consent">With your permission, LinkedIn shares your name, email address and profile photo when you sign in with LinkedIn or sync. We use them for your account and, if you choose, show your photo to other VIP members; we never post to LinkedIn. We keep them until you disconnect LinkedIn or delete your account, which you can do anytime in My account, or ask us to delete them. <a href="privacy.html">Privacy Policy</a></p>
         <p class="form-note">Uses the email on your LinkedIn account. Joined with a different email? Sign in with your password below, then connect LinkedIn in My account, so you don't end up with two accounts.</p>
+        <div class="oauth" id="pk-login" hidden>
+          <button class="btn btn--ghost" type="button" id="pk-login-btn">Sign in with a passkey</button>
+          <p class="form-msg" id="pk-login-status" role="status" aria-live="polite" hidden></p>
+        </div>
         <p class="or-divider">or sign in with email</p>
       </div>
       <div class="field"><label for="li-email">Email</label><input id="li-email" name="email" type="email" autocomplete="username" required maxlength="254"></div>

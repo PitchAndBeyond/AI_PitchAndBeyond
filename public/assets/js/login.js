@@ -5,6 +5,7 @@
 // makes that step convenient; skipping it in the browser gains nothing.
 import { getClient, totpVerified } from "./supabase.js";
 import { continueWithLinkedIn, linkedinButtonState, linkedinErrorText, linkedinReturnError } from "./vip-common.js";
+import { passkeyErrorText, passkeysOn, passkeySupported } from "./passkeys.js";
 
 // Read before the Supabase client starts: it consumes the reset-link tokens from the URL hash.
 // Invitation links (door staff, new admins) land here too: they also need to choose a password first.
@@ -28,7 +29,7 @@ function show(id){
   $(id)?.querySelector("input")?.focus();
 }
 function say(form, kind, text){
-  const m = $(form).querySelector(".form-msg:not(#li-login-status)");   // the form's own message, not the LinkedIn status
+  const m = $(form).querySelector(".form-msg:not(#li-login-status):not(#pk-login-status)");   // the form's own message, not the LinkedIn / passkey status
   m.dataset.kind = kind; m.textContent = text; m.hidden = false;
 }
 function pageStatus(kind, text){ status.dataset.kind = kind; status.textContent = text; status.hidden = false; }
@@ -93,6 +94,21 @@ if (!c) {
     });
   }
 
+  if (passkeysOn() && passkeySupported() && c.auth.signInWithPasskey) {
+    // Passkey = another way into the same account. Privileged roles still get the authenticator-code step in
+    // afterSignIn(): a passkey never counts as admin MFA (totpVerified / has_mfa()).
+    const box = $("pk-login"), btn = $("pk-login-btn"), msg = $("pk-login-status");
+    box.hidden = false;
+    btn.addEventListener("click", async () => {
+      msg.hidden = true; btn.disabled = true;
+      try {
+        const { data, error } = await c.auth.signInWithPasskey();
+        if (error || !data?.session) { msg.dataset.kind = "error"; msg.textContent = passkeyErrorText(error, "sign-in"); msg.hidden = false; return; }
+        await afterSignIn();
+      } catch (err) { msg.dataset.kind = "error"; msg.textContent = passkeyErrorText(err, "sign-in"); msg.hidden = false; }
+      finally { btn.disabled = false; }
+    });
+  }
 
   c.auth.onAuthStateChange(event => { if (event === "PASSWORD_RECOVERY") show("recovery-form"); });
 

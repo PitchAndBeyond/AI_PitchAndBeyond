@@ -83,6 +83,14 @@
             <div class="actions"><button class="btn btn--ghost" type="button" id="li-connect" hidden>Connect LinkedIn Account</button><button class="btn btn--ghost" type="button" id="li-sync" hidden>Sync LinkedIn profile</button><button class="btn btn--ghost" type="button" id="li-disconnect" hidden>Disconnect LinkedIn</button></div>
             <p class="form-msg" id="li-msg" role="status" aria-live="polite" hidden></p>
           </div>
+          <div class="passkey-box" id="pk-box" hidden>
+            <h3 class="dash-h">Passkeys</h3>
+            <p class="muted">Sign in with Face ID, Touch ID, your fingerprint, Windows Hello or your device PIN instead of typing a password. Optional: your email and LinkedIn sign-in keep working.</p>
+            <ul class="ruled pk-list" id="pk-list"><li class="muted">Loading…</li></ul>
+            <div class="actions"><button class="btn btn--ghost" type="button" id="pk-add">Add a passkey</button></div>
+            <p class="form-note">A passkey stays on your devices (for example in iCloud Keychain or Google Password Manager); we never see your fingerprint or face. Admin and door-staff access still needs your authenticator code.</p>
+            <p class="form-msg" id="pk-msg" role="status" aria-live="polite" hidden></p>
+          </div>
           <form class="form" id="pw-form" novalidate>
             <div class="field"><label for="pw-new">New password <span class="hint">(at least 10 characters)</span></label><input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></div>
             <button class="btn btn--ghost" type="submit">Change password</button>

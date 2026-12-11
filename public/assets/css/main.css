@@ -360,6 +360,13 @@ table.data details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-w
 .dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));gap:var(--s4);margin-top:var(--s3)}
 .dash-h{font-size:1.5rem;margin-top:var(--s3)}
 .membership-card .ticket__theme{font-size:clamp(1.6rem,3.5vw,2.4rem)}
+.passkey-box{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0}
+.pk-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1rem}
+.pk-item__name{font-weight:600}
+.pk-item__actions{display:flex;gap:1rem;margin-left:auto}
+.pk-item__remove{color:var(--danger)}
+.pk-rename{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;width:100%}
+.pk-rename input{flex:1 1 12rem;min-width:0}
 .danger-zone{margin-top:var(--s3);border:1px solid var(--border);border-radius:var(--r-sm);padding:.75rem 1rem}
 .danger-zone summary{cursor:pointer;color:var(--danger)}
 /* Confirmed partners and sponsors (partners.html, admin/partners.html) */
