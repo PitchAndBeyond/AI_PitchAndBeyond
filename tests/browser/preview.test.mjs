@@ -111,6 +111,10 @@ for (const p of pages) {
     ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "privacy policy still has a template notice or [placeholder]");
     ok(/until you disconnect LinkedIn or delete your account/.test(text) && /never refresh it in the background/.test(text), p, "LinkedIn retention and refresh");
     ok(/ACI Ventures, LLC/.test(text) && /30 Lake Shore Ct, Boston, MA 02135/.test(text) && /Effective January 1, 2027/.test(text), p, "privacy policy business details");
+    // passkeys: what Supabase stores, no biometrics, deleted with the account, not admin MFA
+    ok(/Passkeys \(optional\)/.test(text) && /fingerprint, face or PIN never leaves your device/.test(text)
+       && /public key and ID/.test(text) && /your login \(including any passkeys\)/.test(text)
+       && /doesn't replace the authenticator app/.test(text), p, "passkey statements");
   }
   for (const h of info.links) {
     if (/^(https?:|mailto:|#)/.test(h)) continue;

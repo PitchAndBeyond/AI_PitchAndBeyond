@@ -43,6 +43,7 @@
       <li><strong>VIP Club interest list:</strong> name, email, LinkedIn URL, professional title, interests, and whether you want emails about upcoming events.</li>
       <li><strong>Contact form:</strong> name, email, topic and message.</li>
       <li><strong>Your account:</strong> your email address and password, and any profile details you choose to add. Passwords are handled by our authentication provider (Supabase), which stores only a hash, not the password itself. Team members with administrative or event roles also set up an authenticator app for multi-factor sign-in.</li>
+      <li><strong>Passkeys (optional):</strong> if you add a passkey to sign in with Face ID, Touch ID, your fingerprint, Windows Hello or your device PIN, your device creates it and keeps the private part. Your fingerprint, face or PIN never leaves your device and we never receive it. Our authentication provider (Supabase) stores what's needed to check sign-ins: the passkey's public key and ID, the type of authenticator (for example a phone's built-in passkey manager or a security key), whether it's synced across your devices, the name you give it, and when it was added and last used. You can see, rename and remove your passkeys on your account page. A passkey is another way to sign in to the same account; it doesn't replace the authenticator app that team members use for multi-factor sign-in.</li>
     </ul>
     <h3>VIP Club and networking profile</h3>
     <p>If you join the VIP Club, we keep your membership details: when you joined, your subscription status, renewal date and invoice amounts once paid membership is active, your acceptance of the Community Guidelines, and any warning or suspension.</p>
@@ -137,7 +138,7 @@
     <p>You can delete your account yourself from your account page. When you do:</p>
     <ul>
       <li>any active VIP subscription is cancelled first, so you aren't charged again;</li>
-      <li>your login, profile, VIP membership, networking profile and roles are deleted.</li>
+      <li>your login (including any passkeys), profile, VIP membership, networking profile and roles are deleted.</li>
     </ul>
     <p>We keep, without the link to your deleted account:</p>
     <ul>
@@ -188,6 +189,7 @@
       <li>encrypted connections (HTTPS);</li>
       <li>database access rules that limit each role to the records it needs;</li>
       <li>multi-factor authentication for every team role (administrators, city managers and door staff);</li>
+      <li>optional passkeys, which can't be reused on other websites or given away to a fake site;</li>
       <li>a private storage area for member photos, shown to members only through short-lived links;</li>
       <li>secret ticket codes;</li>
       <li>audit logs of staff actions.</li>
