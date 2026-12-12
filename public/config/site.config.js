@@ -20,7 +20,7 @@ export const SITE = {
   // Optional passkeys (Face ID, Touch ID, Windows Hello…) through Supabase Auth. Keep false until passkeys are turned
   // on in Supabase (Authentication → Sign In / Providers → Passkeys, relying party aipitchandbeyond.com): it shows the
   // "Sign in with a passkey" button and the Passkeys settings on the dashboard. See SETUP.md.
-  passkeys: false,
+  passkeys: true,
   // Optional Cloudflare Turnstile site key (public). Set together with the TURNSTILE_SECRET function secret.
   turnstileSiteKey: "",
   social: {

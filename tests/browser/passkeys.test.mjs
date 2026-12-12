@@ -12,15 +12,17 @@ const { chromium } = require("playwright");
 const PUBLIC = fileURLToPath(new URL("../../public/", import.meta.url));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const CSP = (await readFile(join(PUBLIC, "_headers"), "utf8")).match(/Content-Security-Policy: (.+)/)[1];
-// /on/… serves the site with SITE.passkeys = true; anything else serves the committed config (passkeys off).
+// /on/… serves the site with SITE.passkeys = true, /off/… with false; anything else serves the committed config.
 const server = createServer(async (req, res) => {
   let path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^\/+/, "") || "index.html";
-  const on = path.startsWith("on/"); if (on) path = path.slice(3) || "index.html";
+  const on = path.startsWith("on/"), off = path.startsWith("off/");
+  if (on) path = path.slice(3) || "index.html"; if (off) path = path.slice(4) || "index.html";
   try {
     let body = await readFile(join(PUBLIC, path));
     if (path === "config/site.config.js") {
       body = String(body).replace(/url: "[^"]*",/, 'url: "https://fake.supabase.co",').replace(/publishableKey: "[^"]*"/, 'publishableKey: "fake-key"');
       if (on) body = body.replace("passkeys: false,", "passkeys: true,");
+      if (off) body = body.replace("passkeys: true,", "passkeys: false,");
     }
     res.writeHead(200, { "Content-Type": TYPES[extname(path)] || "application/octet-stream", "Content-Security-Policy": CSP }); res.end(body);
   } catch { res.writeHead(404); res.end("not found"); }
@@ -96,14 +98,14 @@ async function open(path, state = {}, { viewport = { width: 1280, height: 900 },
 const SESSION = { user: { id: "u1", email: "ann@example.org", user_metadata: {} } };
 const PK = [{ id: "pk-1", friendly_name: "iPhone", created_at: "2026-12-01T10:00:00Z", last_used_at: "2026-12-10T10:00:00Z" }];
 
-// ---------- switched off (committed config): nothing visible, no passkey calls ----------
+// ---------- switched off (SITE.passkeys = false): nothing visible, no passkey calls ----------
 {
-  const d = await open("dashboard.html", { session: SESSION, passkeys: PK });
+  const d = await open("off/dashboard.html", { session: SESSION, passkeys: PK });
   ok(await d.page.locator("#pk-box").isHidden(), "off", "dashboard Passkeys section shown while SITE.passkeys is false");
   ok(d.did("passkey.list").length === 0, "off", "passkey API called while off");
   ok(d.errors.length === 0, "off", d.errors.join(" | "));
   await d.ctx.close();
-  const l = await open("login.html");
+  const l = await open("off/login.html");
   ok(await l.page.locator("#pk-login").isHidden(), "off", "passkey sign-in button shown while off");
   ok(await l.page.locator("#li-email").isVisible(), "off", "email sign-in still there");
   await l.ctx.close();

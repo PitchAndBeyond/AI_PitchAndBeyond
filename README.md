@@ -342,7 +342,7 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 |---|---|
 | My account → Account settings → **Passkeys**: add (Face ID, Touch ID, Android, Windows Hello, security key), list with added / last-used dates, rename, remove (with confirmation); explains when a device can't create passkeys; hidden when Supabase reports passkeys off | Completed, tested (browser, stand-in client: add/rename/cancel/remove, errors, escaped names, phone width) |
 | Sign-in page: **Sign in with a passkey** (only on devices that support it); members go to their dashboard; admins, city managers and door staff still get the authenticator-code step (a passkey session is never admin MFA, even if Supabase calls it aal2) | Completed, tested (browser, stand-in client) |
-| Switched off by `SITE.passkeys = false` until the owner turns passkeys on in Supabase (SETUP.md §14) | **Requires the owner's Supabase setting; real-device sign-in can't be tested locally** |
+| Switched on by `SITE.passkeys = true` in the go-live PR, which must merge only AFTER the owner turns passkeys on in Supabase (SETUP.md §14); until then the site shows nothing broken (dashboard hides the section, the sign-in button explains passkeys aren't available) | **Requires the owner's Supabase setting; real-device sign-in can't be tested locally** |
 | Privacy Policy: passkeys (section 2: what Supabase stores, no biometrics leave the device, not admin MFA; section 7: deleted with the account; section 12: security) | Completed, tested (preview suite pins the statements) — **publish together with turning passkeys on; "Last updated" date to be set by the owner** |
 
 ### Later stages (not built)
