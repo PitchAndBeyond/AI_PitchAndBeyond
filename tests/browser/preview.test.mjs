@@ -110,7 +110,7 @@ for (const p of pages) {
     const text = await page.locator("main").innerText();
     ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "privacy policy still has a template notice or [placeholder]");
     ok(/until you disconnect LinkedIn or delete your account/.test(text) && /never refresh it in the background/.test(text), p, "LinkedIn retention and refresh");
-    ok(/ACI Ventures, LLC/.test(text) && /30 Lake Shore Ct, Boston, MA 02135/.test(text) && /Effective January 1, 2027/.test(text), p, "privacy policy business details");
+    ok(/ACI Ventures, LLC/.test(text) && /30 Lake Shore Ct, Boston, MA 02135/.test(text) && /Effective January 1, 2027/.test(text) && /Last updated December 12, 2026/.test(text), p, "privacy policy business details");
     // passkeys: what Supabase stores, no biometrics, deleted with the account, not admin MFA
     ok(/Passkeys \(optional\)/.test(text) && /fingerprint, face or PIN never leaves your device/.test(text)
        && /public key and ID/.test(text) && /your login \(including any passkeys\)/.test(text)
