@@ -1,6 +1,6 @@
-# Legal documents: decisions to approve (December 15, 2026 drafts)
+# Legal documents: approved decisions (effective December 15, 2026)
 
-All seven legal pages were rewritten on December 15, 2026 from the platform's verified behaviour. The audit is in the
+All seven legal pages were rewritten on December 13, 2026 (effective December 15, 2026) from the platform's verified behaviour. The audit is in the
 owner's copy of the legal readiness audit (questions Q1–Q55). Where the owner hadn't answered yet, the drafts use the
 audit's recommended answer. **The owner approved every decision below on December 13, 2026.** Every page also still needs review by a qualified lawyer, especially the rows marked ⚖.
 
