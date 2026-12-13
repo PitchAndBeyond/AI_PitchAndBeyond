@@ -99,8 +99,13 @@ for (const p of pages) {
     ok(info.og.length > 0, p, "missing og:title");
     ok(!/noindex/.test(info.robots), p, "public page is noindex");
   }
-  if (["terms", "refunds", "membership-terms", "community-guidelines", "presenter-terms", "accessibility"].some(n => p === `${n}.html`))
-    ok(/Template, requires legal review before launch/.test(info.notice), p, "legal template notice missing");
+  if (["privacy", "terms", "refunds", "membership-terms", "community-guidelines", "presenter-terms", "accessibility"].some(n => p === `${n}.html`)) {
+    // completed legal documents: no template notice, no unfilled [placeholders], one shared date
+    const text = await page.locator("main").innerText();
+    ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "legal page still has a template notice or [placeholder]");
+    ok(/Effective December 15, 2026 · Last updated December 15, 2026/.test(text), p, "legal page date");
+    ok(!/Legal business name|requires legal review/i.test(text), p, "template wording left");
+  }
   if (["login.html", "vip.html", "dashboard.html"].includes(p)) {   // LinkedIn API Terms 5.2: notice before LinkedIn sign-in
     const li = await page.locator(".li-consent").first().textContent().catch(() => "");
     ok(/LinkedIn shares your name, email address and profile photo/.test(li) && /disconnect LinkedIn or delete your account/.test(li)
@@ -110,11 +115,23 @@ for (const p of pages) {
     const text = await page.locator("main").innerText();
     ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "privacy policy still has a template notice or [placeholder]");
     ok(/until you disconnect LinkedIn or delete your account/.test(text) && /never refresh it in the background/.test(text), p, "LinkedIn retention and refresh");
-    ok(/ACI Ventures, LLC/.test(text) && /30 Lake Shore Ct, Boston, MA 02135/.test(text) && /Effective January 1, 2027/.test(text) && /Last updated December 12, 2026/.test(text), p, "privacy policy business details");
+    ok(/ACI Ventures, LLC/.test(text) && /30 Lake Shore Ct, Boston, MA 02135/.test(text) && /Effective December 15, 2026/.test(text), p, "privacy policy business details");
     // passkeys: what Supabase stores, no biometrics, deleted with the account, not admin MFA
     ok(/Passkeys \(optional\)/.test(text) && /fingerprint, face or PIN never leaves your device/.test(text)
        && /public key and ID/.test(text) && /your login \(including any passkeys\)/.test(text)
        && /doesn't replace the authenticator app/.test(text), p, "passkey statements");
+    ok(/Your explicit consent, given by sending the request/.test(text) && /Pitch applications: 24 months after our decision/.test(text)
+       && /Ticket, payment and invoice records: 7 years/.test(text), p, "health data basis and retention periods");
+  }
+  if (p === "terms.html") {
+    const text = await page.locator("main").innerText();
+    ok(/ACI Ventures, LLC/.test(text) && /18 or older/.test(text) && /can't be transferred, resold/.test(text)
+       && /Suffolk County, Massachusetts/.test(text) && /greater of the amount you paid us in the 12 months/.test(text), p, "terms essentials");
+  }
+  if (p === "membership-terms.html") {
+    const text = await page.locator("main").innerText();
+    ok(/continues for 7 days after the end of your paid month/.test(text) && /cancels your subscription straight away/.test(text)
+       && /we cancel your subscription/.test(text) && /One VIP-priced ticket per member per event/.test(text), p, "VIP terms match the platform");
   }
   for (const h of info.links) {
     if (/^(https?:|mailto:|#)/.test(h)) continue;

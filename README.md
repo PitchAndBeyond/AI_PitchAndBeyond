@@ -142,7 +142,7 @@ Legend: **Completed, tested** = built, and automated tests ran and passed **loca
 | `send-emails` worker (Resend, Idempotency-Key, plain text + branded HTML) | Completed, tested with fake Resend — **requires external account** (Resend) + deployed Supabase |
 | Confirmation emails: waitlist, startup application, investor interest, partner inquiry | Completed, tested (templates + queueing) — **requires external account** |
 | Every-minute email schedule (pg_cron + pg_net + Vault) | Documented (DEPLOYMENT.md step 11) — **requires deployed Supabase** |
-| Legal templates: privacy, terms, refunds, membership-terms, community-guidelines, presenter-terms, accessibility | Completed (each shows "Template, requires legal review before launch") — **requires legal review** |
+| Legal documents: privacy, terms, refunds, membership-terms, community-guidelines, presenter-terms, accessibility | Drafted in full (effective December 15, 2026) from the verified platform behaviour; the business decisions (approved by the owner on December 13, 2026) are listed in `docs/legal/LEGAL_DOCS_DECISIONS.md`; the ⚖ items are recommended for legal review |
 | `login.html`: email/password, TOTP enrolment/verification, password reset | Completed, tested with a stand-in Supabase client — **requires deployed Supabase** |
 | `admin/index.html`: 6 tabs, search, status filter, audited status change, CSV export | Completed, tested with a stand-in Supabase client — **requires deployed Supabase** |
 | SEO: sitemap.xml, titles/descriptions/canonical/OG per page, noindex on admin + login | Completed, tested (browser checks) |
