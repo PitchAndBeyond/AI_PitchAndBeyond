@@ -70,10 +70,11 @@
       <p class="muted">Measured from the database against the limits below. Nothing is upgraded automatically: when a limit gets close, you decide what to do.</p>
       <div class="ops-meters" id="ops-usage"></div>
 
-      <h2 class="admin-h">Alerts and limits</h2>
+      <h2 class="admin-h">Notifications, alerts and limits</h2>
       <form class="form form--wide" id="ops-settings" novalidate>
         <div class="field"><label for="os-email">Send operations alerts to <span class="hint">(one address; at most one email a day for the same problems; leave empty for none)</span></label><input id="os-email" name="alert_email" type="email" maxlength="254" autocomplete="off"></div>
         <label class="check"><input type="checkbox" name="alerts_enabled"> Email alerts are on</label>
+        <div class="field"><label for="os-team">Send new-submission notices to <span class="hint">(pitch applications, investor registrations, partner inquiries, contact messages and member reports; a short summary only, details stay here in Admin; leave empty for none)</span></label><input id="os-team" name="team_email" type="email" maxlength="254" autocomplete="off"></div>
         <fieldset><legend>Plan limits used for the warnings above</legend>
           <div class="ops-limits">
             <div class="field"><label for="os-ed">Emails per day</label><input id="os-ed" name="email_daily" type="number" min="1" step="1" required></div>
@@ -84,7 +85,7 @@
             <div class="field"><label for="os-ec">Edge Function calls per month</label><input id="os-ec" name="edge_calls_monthly" type="number" min="1" step="1" required></div>
           </div>
         </fieldset>
-        <button class="btn btn--primary" type="submit">Save alerts and limits</button>
+        <button class="btn btn--primary" type="submit">Save notifications, alerts and limits</button>
         <p class="form-msg" role="status" aria-live="polite" hidden></p>
       </form>
     </div>

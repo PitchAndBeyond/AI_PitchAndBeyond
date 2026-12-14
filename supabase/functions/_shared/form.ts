@@ -99,6 +99,13 @@ export async function queueEmail(db: Db, dedupeKey: string, to: string, template
   if (error) console.error("enqueue_email failed", dedupeKey, error); // the submission itself is already saved
 }
 
+// Tell the team about a new submission (address set in Admin → Operations; none set = nothing queued).
+// The payload is a short summary only: contact details and message text stay in the admin dashboard.
+export async function notifyTeam(db: Db, dedupeKey: string, payload: Record<string, unknown>) {
+  const { error } = await db.rpc("queue_team_notification", { p_dedupe_key: dedupeKey, p_payload: payload });
+  if (error) console.error("queue_team_notification failed", dedupeKey, error); // the submission itself is already saved
+}
+
 // Consent history is evidence: a failed write is logged (the submission itself is already saved).
 export async function recordConsent(db: Db, rows: Record<string, unknown> | Record<string, unknown>[]) {
   const res = await db.from("consent_records").insert(rows) as { error?: unknown } | undefined;

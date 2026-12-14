@@ -231,7 +231,7 @@ Object.assign(TEMPLATES, {
     heading: `Please update your payment method, ${s(p.name, 80)}.`,
     paragraphs: [
       `Your ${money(p.price_cents)} membership payment didn't go through. Stripe will retry automatically over the next few days.`,
-      "Update your card from your dashboard (Manage subscription) to keep access. Access pauses if the payment still fails after the retries.",
+      "Update your card from your dashboard (Manage subscription) to keep access. Your access continues for 7 days after the end of your paid month while the payment is retried; if it still fails, your access ends until you pay or subscribe again.",
     ],
     cta: { label: "Manage subscription", path: dash(p) },
   }),
@@ -245,6 +245,66 @@ Object.assign(TEMPLATES, {
     ],
     cta: { label: "Read the community guidelines", path: "/community-guidelines.html" },
   }),
+} satisfies Record<string, (p: P) => Body>);
+
+// ---------- Contact confirmations and team notifications (migration 36) ----------
+// The confirmation never repeats the message (the form can't be used to send text to someone else's inbox).
+// Team emails carry a short summary only: contact details and message text stay in the admin dashboard.
+const CONTACT_TOPIC_LABEL: Record<string, string> = {
+  general: "General question", events: "Events and tickets", pitching: "Pitching", investors: "Investors", vip: "VIP Club",
+  partnerships: "Partnerships and sponsorship", media: "Media and press", accessibility: "Accessibility",
+  privacy: "Privacy and my data", other: "Something else",
+};
+const REPORT_REASON_LABEL: Record<string, string> = { spam: "Spam", harassment: "Harassment", fake: "Fake profile", other: "Other" };
+const topicLabel = (v: unknown) => CONTACT_TOPIC_LABEL[String(v)] ?? s(v, 60);
+
+const TEAM: Record<string, (p: P) => { subject: string; heading: string; lines: string[]; path: string; where: string }> = {
+  startup_application: p => ({
+    subject: `New pitch application: ${s(p.startup_name, 80)}`, heading: "A new pitch application arrived.",
+    lines: [`Startup: ${s(p.startup_name, 120)}`, `Founder: ${s(p.name, 120)}`, `Event: ${s(p.event_label, 160)}`],
+    path: "/admin/index.html", where: "Admin → Startup applications",
+  }),
+  investor_interest: p => ({
+    subject: "New investor registration", heading: "A new investor registration arrived.",
+    lines: [`Name: ${s(p.name, 120)}`, `Event: ${s(p.event_label, 160)}`],
+    path: "/admin/index.html", where: "Admin → Investor interest",
+  }),
+  partner_inquiry: p => ({
+    subject: `New partner inquiry: ${s(p.company, 80)}`, heading: "A new partnership inquiry arrived.",
+    lines: [`Name: ${s(p.name, 120)}`, `Company: ${s(p.company, 160)}`, `Interest: ${s(p.interest, 80).replace(/_/g, " ")}`],
+    path: "/admin/index.html", where: "Admin → Partner inquiries",
+  }),
+  contact_message: p => ({
+    subject: `New contact message: ${topicLabel(p.topic)}`, heading: "A new contact message arrived.",
+    lines: [`From: ${s(p.name, 120)}`, `Topic: ${topicLabel(p.topic)}`],
+    path: "/admin/index.html", where: "Admin → Contact messages",
+  }),
+  member_report: p => ({
+    subject: "New member report", heading: "A member was reported in the Beyond Network.",
+    lines: [`Reason: ${REPORT_REASON_LABEL[String(p.reason)] ?? s(p.reason, 40)}`],
+    path: "/admin/vip.html", where: "Admin → VIP (Reports)",
+  }),
+};
+
+Object.assign(TEMPLATES, {
+  contact_message_received: (p: P) => ({
+    subject: "We received your message",
+    heading: `Thanks, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `We received your message about "${topicLabel(p.topic)}". Someone from our team will reply to this email address.`,
+      "You don't need to send it again. If you have more to add, reply to this email.",
+    ],
+  }),
+  team_new_submission: (p: P) => {
+    const k = TEAM[String(p.kind)];
+    if (!k) throw new Error(`Unknown team notification: ${String(p.kind)}`);
+    const t = k(p);
+    return {
+      subject: t.subject, heading: t.heading,
+      paragraphs: [...t.lines, `Contact details and the full submission are in ${t.where}.`],
+      cta: { label: `Open ${t.where.split(" (")[0]}`, path: t.path },
+    };
+  },
 } satisfies Record<string, (p: P) => Body>);
 
 // ---------- Operations (Phase A) ----------
@@ -274,6 +334,7 @@ export function footerReason(template: string): string {
     return "You're receiving this because of a ticket or presenter booking made with this email address.";
   }
   if (template === "city_partner_application_admin") return "You're receiving this because this address receives City Partner notifications.";
+  if (template === "team_new_submission") return "You're receiving this because this address is set for team notifications in the admin dashboard.";
   return "You're receiving this because you submitted a form on our website.";
 }
 

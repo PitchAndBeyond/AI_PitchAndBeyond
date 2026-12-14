@@ -315,6 +315,13 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | CI: `.github/workflows/tests.yml` runs the database, function and browser suites on pull requests and `main` (no secrets, no deploys) | Written; **runs only once pushed to GitHub** — see the pull request's checks |
 | `scripts/check-production.mjs`: CORS check no longer counts `latest-video` (public by design); new Operations checks | Completed |
 
+### Email notifications (migration 36) — built and tested locally; not yet in production
+| Item | Status |
+|---|---|
+| Contact form: confirmation email to the sender (`contact_message_received`, never repeats the message) | Completed, tested (functions + DB) — **requires Resend** to see delivered |
+| Team notices (`team_new_submission`) for new pitch applications, investor registrations, partner inquiries, contact messages and member reports: summary only, contact details stay in the dashboard; address set in Admin → Operations (`team_notify_email`, empty = no notices, admins with MFA only) | Completed, tested (DB + functions + browser) — **requires Resend** and the address set after deploy |
+| `vip_payment_failed` wording: 7-day retry window after the paid month, then access ends until payment | Completed, tested (functions) |
+
 ### Stripe API 2026-11-18.endive + Stripe Tax for event admission ✅ (built and tested locally + Stripe sandbox; not yet in production)
 | Item | Status |
 |---|---|

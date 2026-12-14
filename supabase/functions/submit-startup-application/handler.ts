@@ -1,5 +1,5 @@
 // Pitch Your Startup application (spec §16). No payment at this stage; the database sets status 'submitted'.
-import { eventLabel, findEvent, type FormSpec, insertOnce, queueEmail, recordConsent } from "../_shared/form.ts";
+import { eventLabel, findEvent, type FormSpec, insertOnce, notifyTeam, queueEmail, recordConsent } from "../_shared/form.ts";
 import { email, httpsUrl, Invalid, linkedin, many, oneOf, text, yes } from "../_shared/validate.ts";
 
 import { LOOKING_FOR, STAGES } from "../_shared/options.ts";
@@ -44,6 +44,8 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
     ]);
     await queueEmail(db, `startup_application:${id}`, d.email, "startup_application_received",
       { name: d.founder_name, startup_name: d.startup_name, event_label: eventLabel(ev) });
+    await notifyTeam(db, `team_startup:${id}`,
+      { kind: "startup_application", name: d.founder_name, startup_name: d.startup_name, event_label: eventLabel(ev) });
     return {};
   },
 };

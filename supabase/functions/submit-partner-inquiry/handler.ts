@@ -1,7 +1,7 @@
 // Partnership inquiry (spec §24) and City Partner applications (2027 expansion roadmap).
 // One form endpoint, one table: a City Partner application is a partner_inquiries row with
 // partnership_interest = 'city_partner'. Status, notes and roles are never taken from the browser.
-import { type Db, type FormSpec, insertOnce, queueEmail } from "../_shared/form.ts";
+import { type Db, type FormSpec, insertOnce, notifyTeam, queueEmail } from "../_shared/form.ts";
 import { email, Invalid, linkedin, many, oneOf, text } from "../_shared/validate.ts";
 
 import { CONTRIBUTIONS, COUNTRIES, COUNTRY_CODES, PARTNER_INTERESTS as INTERESTS, WEEKLY_AVAILABILITY } from "../_shared/options.ts";
@@ -120,6 +120,8 @@ export const spec: FormSpec<Data> = {
     const id = await insertOnce(db, "partner_inquiries", row);
     if (!id) return { already: true };
     await queueEmail(db, `partner_inquiry:${id}`, d.email, "partner_inquiry_received", { name: d.name, company: d.company });
+    await notifyTeam(db, `team_partner:${id}`,
+      { kind: "partner_inquiry", name: d.name, company: d.company, interest: d.partnership_interest });
     return {};
   },
 };

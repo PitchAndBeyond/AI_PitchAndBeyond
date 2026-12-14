@@ -348,12 +348,83 @@ Deno.test("City Partner emails never promise acceptance, pay or equity", () => {
   assertStringIncludes(b.text, "/admin/partners.html");
 });
 
-Deno.test("Contact: saved, no email; message required", async () => {
+Deno.test("Contact: saved, confirmation to the sender, summary-only team notice; message required", async () => {
   const r = await run(contact, { name: "Cal", email: "cal@x.dev", topic: "accessibility", message: "Is the venue step-free?" });
   assertEquals(r.status, 200);
   assertEquals(r.db.inserted("contact_messages").length, 1);
-  assertEquals(r.db.emails().length, 0);
+  const [mail] = r.db.emails();
+  assertEquals([mail.p_template, mail.p_to, mail.p_dedupe_key], ["contact_message_received", "cal@x.dev", "contact:contact_messages-id"]);
+  assertFalse(JSON.stringify(mail.p_payload).includes("step-free"), "the message is never echoed");
+  const team = r.db.rpcs.filter(([n]) => n === "queue_team_notification").map(([, a]) => a);
+  assertEquals(team, [{ p_dedupe_key: "team_contact:contact_messages-id", p_payload: { kind: "contact_message", name: "Cal", topic: "accessibility" } }]);
+  assertFalse(JSON.stringify(team).includes("cal@x.dev"), "no contact details in the team notice");
+  const c = renderEmail("contact_message_received", { name: "Cal", topic: "accessibility" }, "https://a.test");
+  assertEquals(c.subject, "We received your message");
+  // a duplicate submission sends nothing again
+  const db = new FakeDb(); db.duplicateTables.add("contact_messages");
+  const d = await run(contact, { name: "Cal", email: "cal@x.dev", topic: "general", message: "hi" }, { db });
+  assertEquals(d.status, 200);
+  assertEquals(db.emails().length, 0);
+  assertEquals(db.rpcs.filter(([n]) => n === "queue_team_notification").length, 0);
   assertEquals((await run(contact, { name: "Cal", email: "cal@x.dev", topic: "general", message: "" })).status, 400);
+});
+
+const goodInvestor = { name: "Ivy", email: "ivy@fund.vc", investor_confirmed: true, event_slug: "2027-02-ai-agents" };
+const goodPartner = { name: "Pat", company: "Venue Co", email: "pat@venue.co", partnership_interest: "founding_venue",
+  contributions: ["venue"], city: "Boston", message: "We have a space." };
+
+Deno.test("Team notices: each public form queues one summary-only notice; a queue failure never fails the form", async () => {
+  const team = (db: FakeDb) => db.rpcs.filter(([n]) => n === "queue_team_notification").map(([, a]) => a as Row);
+  let r = await run(startup, goodStartup);
+  assertEquals(r.status, 200);
+  let [t] = team(r.db);
+  assertMatch(String(t.p_dedupe_key), /^team_startup:/);
+  assertEquals((t.p_payload as Row).kind, "startup_application");
+  assertFalse(JSON.stringify(t.p_payload).includes(String(goodStartup.email)));
+  r = await run(investor, goodInvestor);
+  [t] = team(r.db);
+  assertEquals([(t.p_payload as Row).kind, String(t.p_dedupe_key).startsWith("team_investor:")], ["investor_interest", true]);
+  assertFalse(JSON.stringify(t.p_payload).includes(String(goodInvestor.email)));
+  r = await run(partner, goodPartner);
+  [t] = team(r.db);
+  assertEquals([(t.p_payload as Row).kind, String(t.p_dedupe_key).startsWith("team_partner:")], ["partner_inquiry", true]);
+  assertFalse(JSON.stringify(t.p_payload).includes(String(goodPartner.email)));
+  // City Partner applications keep their own admin email, not a second notice
+  r = await run(partner, goodCityPartner);
+  assertEquals(team(r.db).length, 0);
+  // the notice is best-effort
+  const db = new FakeDb();
+  const orig = db.rpc.bind(db);
+  db.rpc = (name: string, args: Row = {}) => name === "queue_team_notification"
+    ? (db.rpcs.push([name, args]), Promise.resolve({ data: null, error: { message: "down" } })) : orig(name, args);
+  const quiet = console.error; console.error = () => {};
+  try { assertEquals((await run(contact, { name: "A", email: "a@a.dev", topic: "general", message: "hi" }, { db })).status, 200); }
+  finally { console.error = quiet; }
+});
+
+Deno.test("team_new_submission renders every kind with the right admin page and no unknown kinds", () => {
+  const cases: [Row, string, string][] = [
+    [{ kind: "startup_application", name: "Ann", startup_name: "Acme", event_label: "E" }, "New pitch application: Acme", "/admin/index.html"],
+    [{ kind: "investor_interest", name: "Ivo", event_label: "E" }, "New investor registration", "/admin/index.html"],
+    [{ kind: "partner_inquiry", name: "Pat", company: "Co", interest: "event_sponsor" }, "New partner inquiry: Co", "/admin/index.html"],
+    [{ kind: "contact_message", name: "Cal", topic: "accessibility" }, "New contact message", "/admin/index.html"],
+    [{ kind: "member_report", reason: "harassment" }, "New member report", "/admin/vip.html"],
+  ];
+  for (const [p, subject, path] of cases) {
+    const r = renderEmail("team_new_submission", p, "https://a.test");
+    assertStringIncludes(r.subject, subject);
+    assertStringIncludes(r.text, `https://a.test${path}`);
+    assertStringIncludes(r.text, "team notifications");
+  }
+  assertThrows(() => renderEmail("team_new_submission", { kind: "nope" }, "https://a.test"));
+  const x = renderEmail("team_new_submission", { kind: "contact_message", name: "<b>x</b>", topic: "general" }, "https://a.test");
+  assertFalse(x.html.includes("<b>x</b>"));
+});
+
+Deno.test("vip_payment_failed states the 7-day grace and what happens after", () => {
+  const r = renderEmail("vip_payment_failed", {}, "https://a.test");
+  assertStringIncludes(r.text, "7 days after the end of your paid month");
+  assertStringIncludes(r.text, "your access ends until you pay or subscribe again");
 });
 
 Deno.test("VIP list: interest only, consent recorded, no trial fields", async () => {
@@ -391,7 +462,8 @@ Deno.test("Templates: every template renders, payload is escaped, text has no HT
     const payload: Record<string, unknown> = Object.fromEntries(fields.map(f => [f, X]));
     Object.assign(payload, { ticket_path: "/ticket.html?t=abc", pay_path: "/presenter-pay.html?p=abc", event_path: "/event.html?e=x",
       amount_cents: 2900, price_cents: 5900, currency: "usd", reason: t === "ticket_cancelled" ? "event_cancelled" : undefined, paid: true,
-      days_left: 7, access: "complimentary", ends: "period_end", dashboard_path: "/dashboard.html", issues: [{ level: "error", text: X }] });
+      days_left: 7, access: "complimentary", ends: "period_end", dashboard_path: "/dashboard.html", issues: [{ level: "error", text: X }],
+      kind: t === "team_new_submission" ? "partner_inquiry" : undefined, topic: "general", interest: X });
     const r = renderEmail(t, payload, "https://aipitch.test/");
     assert(r.subject.length > 0 && !r.subject.includes("\n"), t);
     assertFalse(r.html.includes("<script>x"), t);
