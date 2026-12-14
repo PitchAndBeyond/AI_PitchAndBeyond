@@ -1,7 +1,7 @@
 // Investor registration: a quick check (name, email, "I'm an investor"), no questionnaire and no accreditation
 // question. Investors attend with a General Admission ticket; complimentary admission is a private admin decision.
 // Fields from the old, longer form are ignored (never trusted from the browser).
-import { eventLabel, findEvent, type FormSpec, insertOnce, queueEmail } from "../_shared/form.ts";
+import { eventLabel, findEvent, type FormSpec, insertOnce, notifyTeam, queueEmail } from "../_shared/form.ts";
 import { email, Invalid, text, yes } from "../_shared/validate.ts";
 
 const validate = (b: Record<string, unknown>) => {
@@ -23,6 +23,7 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
     if (!id) return { already: true };
     await queueEmail(db, `investor_interest:${id}`, d.email, "investor_interest_received",
       { name: d.name, event_label: eventLabel(ev) });
+    await notifyTeam(db, `team_investor:${id}`, { kind: "investor_interest", name: d.name, event_label: eventLabel(ev) });
     return {};
   },
 };

@@ -81,10 +81,15 @@ SETUP.md §6.3): `charge.dispute.created`, `charge.dispute.updated`, `charge.dis
 (Stripe's sample dispute isn't linked to any of our payments; Admin → Operations then shows one open dispute.
 It's test data: it disappears from the open count when you send `charge.dispute.closed`, or you can leave it).
 
-### 1.6 Operations alert address
-Admin → **Operations → Alerts and limits** → enter the address that should receive alerts → **Save alerts and
-limits**. The hourly check emails it at most once a day for the same set of problems. Empty = no alert emails
-(the page still shows everything).
+### 1.6 Operations alert address and team notices
+Admin → **Operations → Notifications, alerts and limits** → enter the address that should receive alerts →
+**Save notifications, alerts and limits**. The hourly check emails it at most once a day for the same set of
+problems. Empty = no alert emails (the page still shows everything).
+
+**Send new-submission notices to** (same form, migration 36): one short email per new pitch application,
+investor registration, partner inquiry, contact message or member report. It names the submission only; contact
+details and the full text stay in the admin dashboard. Empty = no notices. City Partner applications keep their
+own `partner_notify_email` notice.
 
 ### 1.7 Cloudflare Turnstile (optional, free) (*Requires external account*)
 Cloudflare → **Turnstile → Add widget** → your site's domains → copy the site key into

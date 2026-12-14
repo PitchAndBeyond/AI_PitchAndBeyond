@@ -315,6 +315,13 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | CI: `.github/workflows/tests.yml` runs the database, function and browser suites on pull requests and `main` (no secrets, no deploys) | Written; **runs only once pushed to GitHub** — see the pull request's checks |
 | `scripts/check-production.mjs`: CORS check no longer counts `latest-video` (public by design); new Operations checks | Completed |
 
+### Email notifications (migration 36) — built and tested locally; not yet in production
+| Item | Status |
+|---|---|
+| Contact form: confirmation email to the sender (`contact_message_received`, never repeats the message) | Completed, tested (functions + DB) — **requires Resend** to see delivered |
+| Team notices (`team_new_submission`) for new pitch applications, investor registrations, partner inquiries, contact messages and member reports: summary only, contact details stay in the dashboard; address set in Admin → Operations (`team_notify_email`, empty = no notices, admins with MFA only) | Completed, tested (DB + functions + browser) — **requires Resend** and the address set after deploy |
+| `vip_payment_failed` wording: 7-day retry window after the paid month, then access ends until payment | Completed, tested (functions) |
+
 ### Stripe API 2026-11-18.endive + Stripe Tax for event admission ✅ (built and tested locally + Stripe sandbox; not yet in production)
 | Item | Status |
 |---|---|
@@ -356,7 +363,7 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 |---|---|
 | `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (25 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (69 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (499) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin, Upcoming Events grouping (249) + header navigation (102) + Admin → Operations (52) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (499) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin, Upcoming Events grouping (249) + header navigation (102) + Admin → Operations (55) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 

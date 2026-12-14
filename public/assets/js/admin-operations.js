@@ -116,6 +116,8 @@ async function loadHealth(){
   if (error) { say("error", error.message); return; }
   health = data;
   renderIssues(data); renderEmail(data); renderCron(data); renderPayments(data); renderUsage(data); fillSettings(data);
+  const team = await c.rpc("admin_team_notify_email");
+  if (!team.error) $("ops-settings").team_email.value = team.data || "";
 }
 
 // ---------- delivery log ----------
@@ -176,7 +178,8 @@ if (c) {
     if (!f.checkValidity()) { f.reportValidity(); return; }
     const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
     const limits = Object.fromEntries(["email_daily", "email_monthly", "db_mb", "storage_mb", "auth_users", "edge_calls_monthly"].map(k => [k, Number(f[k].value)]));
-    const { error } = await c.rpc("admin_set_ops_settings", { p_alert_email: f.alert_email.value.trim(), p_alerts_enabled: f.alerts_enabled.checked, p_limits: limits });
+    let { error } = await c.rpc("admin_set_ops_settings", { p_alert_email: f.alert_email.value.trim(), p_alerts_enabled: f.alerts_enabled.checked, p_limits: limits });
+    if (!error) ({ error } = await c.rpc("admin_set_team_notify_email", { p_email: f.team_email.value.trim() }));
     btn.disabled = false; msg.hidden = false; msg.dataset.kind = error ? "error" : "ok";
     msg.textContent = error ? error.message : "Saved. The next hourly check uses these settings.";
     if (!error) await loadHealth();

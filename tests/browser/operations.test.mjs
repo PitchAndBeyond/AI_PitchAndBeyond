@@ -95,7 +95,8 @@ const ROW = (i, o = {}) => ({ id: `00000000-0000-0000-0000-00000000000${i}`, to_
 const OUTBOX = { total: 75, rows: [ROW(1), ROW(2, { to_email: '<img src=x onerror="window.__xss=1">@test.dev', status: "pending", attempts: 0 }),
   ROW(3, { status: "sent", sent_at: NOW, last_error: null, scrubbed: true })] };
 const ADMIN = (rpc = {}) => ({ session: SESSION, aal: "aal2", rpc: { is_admin: true, admin_ops_health: HEALTH, admin_email_outbox: OUTBOX,
-  admin_email_action: 1, admin_set_ops_settings: { ok: true }, ...rpc } });
+  admin_email_action: 1, admin_set_ops_settings: { ok: true }, admin_team_notify_email: "team@test.dev",
+  admin_set_team_notify_email: { ok: true }, ...rpc } });
 
 { // not an administrator: nothing loads
   const { page, ctx, rpc } = await open("admin/operations.html", { session: SESSION, aal: "aal2", rpc: { is_admin: false } });
@@ -157,10 +158,13 @@ const ADMIN = (rpc = {}) => ({ session: SESSION, aal: "aal2", rpc: { is_admin: t
   ok(!(await calls()).some(c => JSON.stringify(c).includes("payload")), "outbox", "payload never requested");
 
   // settings
+  ok(await page.inputValue("#os-team") === "team@test.dev", "settings", "team notice address loaded");
+  await page.fill("#os-team", " contact@test.dev ");
   await page.fill("#os-email", "alerts@test.dev"); await page.fill("#os-ed", "90");
   await page.click("#ops-settings button[type=submit]"); await page.waitForTimeout(150);
   const s = rpc("admin_set_ops_settings")[0]?.[2];
   ok(s?.p_alert_email === "alerts@test.dev" && s.p_alerts_enabled === true && s.p_limits.email_daily === 90 && s.p_limits.edge_calls_monthly === 500000, "settings", JSON.stringify(s));
+  ok(rpc("admin_set_team_notify_email")[0]?.[2].p_email === "contact@test.dev", "settings", "team notice address saved after the settings");
   ok(/Saved/.test(await page.locator("#ops-settings .form-msg").innerText()), "settings", "saved message");
   await page.fill("#os-ed", ""); await page.click("#ops-settings button[type=submit]"); await page.waitForTimeout(100);
   ok(rpc("admin_set_ops_settings").length === 1, "settings", "empty limit not sent");
@@ -171,7 +175,7 @@ const ADMIN = (rpc = {}) => ({ session: SESSION, aal: "aal2", rpc: { is_admin: t
 
 { // all clear, pg_cron not enabled yet, settings error shown
   const clear = { ...HEALTH, issues: [], cron: { available: false, jobs: [] }, webhooks: { ...HEALTH.webhooks, failing: 0, recent_failures: [] } };
-  const { page, ctx, errors } = await open("admin/operations.html", { session: SESSION, aal: "aal2",
+  const { page, ctx, errors, rpc } = await open("admin/operations.html", { session: SESSION, aal: "aal2",
     rpc: { is_admin: true, admin_ops_health: clear, admin_email_outbox: { total: 0, rows: [] } },
     rpcError: { admin_set_ops_settings: { message: "Enter a valid email address for alerts, or leave it empty." } } });
   ok(/No problems found/.test(await page.locator("#ops-issues").innerText()), "clear", "all clear message");
@@ -180,6 +184,7 @@ const ADMIN = (rpc = {}) => ({ session: SESSION, aal: "aal2", rpc: { is_admin: t
   ok(await page.locator("#ops-webhooks").innerText() === "", "clear", "no failure table");
   await page.click("#ops-settings button[type=submit]"); await page.waitForTimeout(150);
   ok(/valid email address/.test(await page.locator("#ops-settings .form-msg").innerText()), "clear", "database error shown");
+  ok(rpc("admin_set_team_notify_email").length === 0, "clear", "team address not saved when the settings fail");
   ok(errors.length === 0, "clear", errors.join(" | "));
   await ctx.close();
 }
