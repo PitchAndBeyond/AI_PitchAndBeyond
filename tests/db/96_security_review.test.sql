@@ -175,7 +175,10 @@ do $$ declare bad text; begin
                            'vip_set_photo','vip_accept_guidelines','my_vip_extras','report_member','my_member_folder','can_view_member_photos',
                            -- storage-policy helper (migration 31): only says whether a folder belongs to a listed member showing a photo
                            'member_photo_visible',
-                           'vip_set_event_matching')
+                           'vip_set_event_matching',
+                           -- Affiliate Program (migration 37): each checks the caller's own affiliate record (tests/db/94_affiliates.test.sql)
+                           'is_super_admin','my_affiliate','affiliate_create_link','affiliate_set_link_active','affiliate_set_notifications',
+                           'affiliate_portal_stats','affiliate_portal_transactions','affiliate_portal_payouts')
      and p.proname not like 'admin\_%';
   assert bad is null, 'SR9d authenticated can call: ' || bad;
   -- every admin_* function really checks is_admin() in its body
@@ -187,7 +190,8 @@ do $$ declare bad text; begin
     'reserve_ticket(uuid,uuid)','confirm_checkout(text,text,text,int,int,int,text,text,text,boolean)','record_refund(text,text,int)',
     'webhook_begin(text,text,boolean)','extend_hold_to_session(uuid,timestamptz)','queue_ticket_resend(text)','auth_user_exists(text)',
     'set_event_tax_location(uuid,text,jsonb,boolean,uuid)','checkout_tax_location(uuid)',
-    'queue_team_notification(text,jsonb)']) f
+    'queue_team_notification(text,jsonb)',
+    'affiliate_record_click(text,boolean,text)','affiliate_attach(text,uuid,uuid,uuid)','record_payment_tax(text,int)','affiliate_jobs()']) f
    where not has_function_privilege('service_role', ('public.' || f)::regprocedure, 'execute');
   assert bad is null, 'SR9f service role missing: ' || bad;
 end $$;
