@@ -91,7 +91,7 @@ for (const p of pages) {
   ok(info.overflow <= 0, p, `horizontal scroll at 375px (${info.overflow}px)`);
   ok(info.eyebrowCaps === 0, p, "uppercase text found");
   ok(info.styleAttrs === 0, p, "inline style attribute (blocked by CSP)");
-  const NOINDEX = ["login.html", "404.html", "ticket.html", "presenter-pay.html", "checkout-success.html", "checkout-cancel.html", "dashboard.html", "network.html"];
+  const NOINDEX = ["login.html", "404.html", "ticket.html", "presenter-pay.html", "checkout-success.html", "checkout-cancel.html", "dashboard.html", "network.html", "affiliate.html"];
   if (p.startsWith("admin/") || NOINDEX.includes(p)) ok(/noindex/.test(info.robots), p, "should be noindex");
   else {
     ok(info.desc.length > 30, p, "missing meta description");
@@ -103,7 +103,9 @@ for (const p of pages) {
     // completed legal documents: no template notice, no unfilled [placeholders], one shared date
     const text = await page.locator("main").innerText();
     ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "legal page still has a template notice or [placeholder]");
-    ok(/Effective December 15, 2026 · Last updated December 15, 2026/.test(text), p, "legal page date");
+    // privacy and terms were revised for the affiliate program (December 16, 2026); the others are unchanged
+    const updated = ["privacy.html", "terms.html"].includes(p) ? "December 16, 2026" : "December 15, 2026";
+    ok(text.includes(`Effective December 15, 2026 · Last updated ${updated}`), p, "legal page date");
     ok(!/Legal business name|requires legal review/i.test(text), p, "template wording left");
   }
   if (["login.html", "vip.html", "dashboard.html"].includes(p)) {   // LinkedIn API Terms 5.2: notice before LinkedIn sign-in
@@ -122,6 +124,18 @@ for (const p of pages) {
        && /doesn't replace the authenticator app/.test(text), p, "passkey statements");
     ok(/Your explicit consent, given by sending the request/.test(text) && /Pitch applications: 24 months after our decision/.test(text)
        && /Ticket, payment and invoice records: 7 years/.test(text), p, "health data basis and retention periods");
+  }
+  if (p === "affiliate-terms.html") {   // affiliate program: disclosure, 15-day consented cookie, rates, reversals, payouts
+    const text = await page.locator("main").innerText();
+    ok(/ACI Ventures, LLC/.test(text) && /Effective December 16, 2026/.test(text) && /earn a commission/.test(text)
+       && /Endorsement Guides/.test(text) && /\$5 per General Admission ticket and \$10 per presenter ticket/.test(text)
+       && /only if they allow it/i.test(text) && /first referral wins/i.test(text) && /30 days have passed/.test(text)
+       && /no commission on complimentary tickets/i.test(text) && /never receive the names, contact or payment details/.test(text), p, "affiliate terms essentials");
+  }
+  if (p === "privacy.html") {
+    const text = await page.locator("main").innerText();
+    ok(await page.locator("h2#cookies").count() === 1 && /aipb_ref/.test(text) && /If you choose "No thanks", no cookie is set/.test(text)
+       && /keyed hash of your IP address/.test(text) && /never see a buyer's name, email address/.test(text), p, "affiliate privacy statements");
   }
   if (p === "terms.html") {
     const text = await page.locator("main").innerText();

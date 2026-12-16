@@ -22,7 +22,7 @@
 <main id="main">
   <section class="hero hero--page"><div class="wrap">
     <h1>Privacy Policy</h1>
-    <p class="muted">Effective December 15, 2026 · Last updated December 15, 2026</p>
+    <p class="muted">Effective December 15, 2026 · Last updated December 16, 2026</p>
   </div></section>
   <section class="section--tight"><div class="wrap prose">
     <p>This policy explains how ACI Ventures, LLC ("AI Pitch &amp; Beyond", "we", "us") collects, uses and shares personal information when you use aipitchandbeyond.com, create an account, join the VIP Club, apply, register or get a ticket for one of our events, or contact us.</p>
@@ -50,6 +50,8 @@
     <p>If you choose to create a networking profile, you can add your name, a professional headline, your LinkedIn profile link, what you're looking for and what you can help with, an optional note, and a photo (one you upload, or your LinkedIn photo if you've connected LinkedIn). You choose whether you appear in the member directory, whether your photo is shown, whether you receive membership reminder emails, and whether we may suggest you to members attending the same events.</p>
     <h3>Sign in with LinkedIn (optional)</h3>
     <p>Where we offer it, if you choose "Continue with LinkedIn" or connect LinkedIn to your account, LinkedIn shares your name, your email address and whether it's verified, and a link to your profile photo. We don't receive your LinkedIn headline, connections or messages, we don't call LinkedIn's API, and we never post on your behalf. LinkedIn shares this information each time you sign in with LinkedIn or choose "Sync LinkedIn profile"; we never refresh it in the background. We keep it, as part of your account, until you disconnect LinkedIn or delete your account. You can disconnect LinkedIn from your account page at any time, which removes the LinkedIn connection and your LinkedIn photo from your profile; deleting your account removes it too (section 7). You can also ask us to delete your LinkedIn data (section 8). If you chose a name from LinkedIn for your networking profile, it stays until you change it or delete your profile.</p>
+    <h3>Affiliate program</h3>
+    <p>If we make your account an affiliate account, we keep your affiliate status and the reason for any change, your commission rates, the referral links and campaign names you create, the visits and purchases credited to your links, your commissions and their status, any adjustments, and the payouts we record (date, amount and the reference you or we give, plus internal notes by our team). Payment and tax details for payouts are arranged with you directly; we don't collect them through the website.</p>
     <h3>Tickets and payments</h3>
     <p>When you get a ticket, we keep the attendee's name and email address, the ticket type and status, the price paid and any VIP discount, and whether the ticket was checked in at the door. Each ticket has a secret code, shown as a QR code, that works as your ticket, so please don't share it.</p>
     <p>Payments are processed by Stripe on Stripe's own checkout pages. We never receive or store your full card number. Stripe sends us the payment status, the amount, currency and any refunds, your email address and Stripe reference numbers, and, for VIP subscriptions, the subscription status and renewal date. Stripe may ask you for the billing details it needs to process the payment.</p>
@@ -59,6 +61,7 @@
     <ul>
       <li><strong>IP address, for abuse prevention:</strong> when you submit a form, we use your IP address to limit repeated submissions. This record is deleted automatically after 2 days.</li>
       <li><strong>Server logs:</strong> our hosting and database providers (Cloudflare and Supabase) keep technical logs of requests, such as IP address, browser type and time, to run and secure their services.</li>
+      <li><strong>Referral visits:</strong> when you open an affiliate's referral link, we record which link it was, the time, and a keyed hash of your IP address (not the address itself), to count the visit and detect abuse such as repeated automated visits. The hash is deleted after 30 days. If you allow the referral cookie (section 9), we also record a random token that lets us credit a ticket you buy within 15 days to that affiliate, and we note the referral on your ticket reservation, payment or pitch application.</li>
       <li><strong>Information on your device:</strong> see section 9.</li>
     </ul>
     <p>We do not use analytics, advertising pixels or tracking tools.</p>
@@ -86,6 +89,9 @@
         <tr><td data-label="Purpose">Photos and video of our events, posted on our website and social media to show and promote our events</td><td data-label="Legal basis (Europe and the UK)">Our legitimate interests in documenting and promoting our events. You can object (section 11).</td></tr>
         <tr><td data-label="Purpose">Close-up photos or recordings of a presenter's pitch, only if the presenter gave media consent</td><td data-label="Legal basis (Europe and the UK)">Consent</td></tr>
         <tr><td data-label="Purpose">Arranging accessibility adjustments you ask for, including any health information you share</td><td data-label="Legal basis (Europe and the UK)">Your explicit consent, given by sending the request. You can withdraw it at any time</td></tr>
+        <tr><td data-label="Purpose">Running the affiliate program: affiliate accounts, links, commissions, payouts and fraud checks</td><td data-label="Legal basis (Europe and the UK)">Performance of a contract with the affiliate; our legitimate interests in preventing fraud</td></tr>
+        <tr><td data-label="Purpose">Counting visits through referral links</td><td data-label="Legal basis (Europe and the UK)">Our legitimate interests in measuring and paying for referrals and preventing abuse</td></tr>
+        <tr><td data-label="Purpose">Keeping a referral cookie and crediting your purchase to the affiliate who referred you</td><td data-label="Legal basis (Europe and the UK)">Consent: you choose "Allow referral cookie". You can delete the cookie at any time</td></tr>
         <tr><td data-label="Purpose">Security and abuse prevention</td><td data-label="Legal basis (Europe and the UK)">Our legitimate interests in protecting the platform and our users</td></tr>
         <tr><td data-label="Purpose">Accounting, tax and legal obligations</td><td data-label="Legal basis (Europe and the UK)">Legal obligation</td></tr>
       </tbody>
@@ -98,6 +104,7 @@
       <li><strong>Administrators</strong> can see the information needed to run the platform. They must sign in with multi-factor authentication.</li>
       <li><strong>City managers</strong> can see only the information for their city: pitch applications and investor registrations for events in their city, partner inquiries filed under their city (not City Partner applications), and waitlists and tickets for events in their city. They must sign in with multi-factor authentication.</li>
       <li><strong>Door staff</strong> are assigned to a single event for a limited time and must sign in with multi-factor authentication. They can see attendee names and ticket status for that event only, never email addresses.</li>
+      <li><strong>Affiliates</strong> see only totals and per-ticket details for purchases made through their own links: the event, city, date, ticket type, commission and its status. They never see a buyer's name, email address, payment details or account.</li>
       <li><strong>City Partner applicants</strong> get no access to personal information. If an approved City Partner is later given a city manager role, the city manager rules above apply.</li>
     </ul>
     <p>Actions that change records, such as status changes, role changes and moderation, are recorded in an internal audit log.</p>
@@ -132,6 +139,7 @@
       <li>IP addresses used for rate limiting are deleted after 2 days.</li>
       <li>The content of sent emails is removed from our email queue 30 days after sending (90 days if sending failed). The recipient address and email type are kept.</li>
       <li>Payment-provider event logs are deleted after 180 days.</li>
+      <li>The IP address hash recorded with a referral visit is deleted after 30 days, and the referral token one day after its 15 days end.</li>
     </ul>
     <p>We keep other information for these periods:</p>
     <ul>
@@ -141,6 +149,7 @@
       <li>Contact form messages: 24 months after our last reply. Health information in accessibility requests: as described in section 2.</li>
       <li>Reports about members and moderation records: 3 years after the report is closed.</li>
       <li>Ticket, payment and invoice records: 7 years, for tax and accounting.</li>
+      <li>Affiliate commission, adjustment and payout records: 7 years, for tax and accounting.</li>
       <li>Your account, VIP membership and networking profile: until you delete your account.</li>
     </ul>
     <p>We review the information we hold and delete or anonymize it when it's no longer needed, or sooner if you ask us to and we aren't required to keep it. If you delete your account, see section 7.</p>
@@ -173,9 +182,10 @@
     <p><strong>United States.</strong> Depending on where you live, you may have additional rights under state law. Contact us and we'll respond as the law where you live requires.</p>
     <p>We won't treat you differently for exercising your rights.</p>
 
-    <h2>9. Cookies, local storage and embedded content</h2>
+    <h2 id="cookies">9. Cookies, local storage and embedded content</h2>
     <ul>
-      <li><strong>Our own code sets no cookies.</strong> If you sign in, your session is kept in your browser's local storage so you stay signed in, and it's removed when you sign out. During sign-in, the page you came from is kept in session storage so we can return you there.</li>
+      <li><strong>Referral cookie, only if you allow it:</strong> if you open an affiliate's referral link, we ask whether you allow a referral cookie. If you choose "Allow referral cookie", we set one first-party cookie, <code>aipb_ref</code>, for 15 days. It holds a random token, not your name or email, and is used only to credit a ticket you buy on this site to the affiliate who referred you. It isn't used for advertising or to follow you on other sites. If you choose "No thanks", no cookie is set, and we don't ask again during that visit (we remember the choice in session storage). You can delete the cookie at any time in your browser settings. This is the only cookie our own code sets.</li>
+      <li><strong>Sign-in:</strong> if you sign in, your session is kept in your browser's local storage so you stay signed in, and it's removed when you sign out. During sign-in, the page you came from is kept in session storage so we can return you there.</li>
       <li><strong>Cloudflare</strong> hosts the site. It doesn't set cookies on our pages in normal use, but it may set a strictly necessary security cookie if it needs to check for automated traffic. If we turn on Cloudflare Turnstile spam protection, it runs only on pages with forms.</li>
       <li><strong>YouTube:</strong> our Media page embeds videos through YouTube's privacy-enhanced mode (youtube-nocookie.com). The player is provided by Google. When the Media page loads, your browser connects to Google's servers, and the player may store or read information on your device.</li>
       <li><strong>No analytics or advertising tracking:</strong> we don't use analytics, advertising cookies or tracking pixels. If that changes, we'll update this policy first and ask for your consent where the law requires it.</li>

@@ -85,7 +85,7 @@ const CATEGORY = { venue: "Venue", catering: "Catering", av_equipment: "AV equip
   travel: "Travel", insurance: "Insurance", other: "Other" };
 async function renderFinance(){
   const { data: f, error } = await c.rpc("admin_event_finance", { p_event: ev.id });
-  if (error) { $("finance").innerHTML = ""; $("finance-notes").textContent = error.message; return; }
+  if (error || !f) { $("finance").innerHTML = ""; $("finance-notes").textContent = error ? error.message : "Event finances aren't available."; $("expenses").innerHTML = ""; return; }
   $("finance").innerHTML = [
     ["Ticket revenue", usd(f.ticket_revenue_cents), `${f.paid_tickets} paid tickets · after refunds and sales tax`],
     ["Affiliate-generated revenue", usd(f.affiliate_revenue_cents), "Already included in ticket revenue"],

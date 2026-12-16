@@ -352,6 +352,21 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | Switched on by `SITE.passkeys = true` in the go-live PR, which must merge only AFTER the owner turns passkeys on in Supabase (SETUP.md §14); until then the site shows nothing broken (dashboard hides the section, the sign-in button explains passkeys aren't available) | **Requires the owner's Supabase setting; real-device sign-in can't be tested locally** |
 | Privacy Policy: passkeys (section 2: what Supabase stores, no biometrics leave the device, not admin MFA; section 7: deleted with the account; section 12: security) | Completed, tested (preview suite pins the statements) — **publish together with turning passkeys on; "Last updated" date to be set by the owner** |
 
+### Affiliate program (migration 37) — built and tested locally; not yet in production
+| Item | Status |
+|---|---|
+| Affiliate role (super admins only assign/revoke; affiliates keep their membership; no admin access); statuses active/suspended/deactivated; per-affiliate rate overrides | Completed, tested (DB) |
+| Referral links (site / event / city, optional campaign), random 10-character codes that reveal nothing about the affiliate; visits counted server-side with a keyed IP hash (deleted after 30 days) | Completed, tested (DB + functions + browser) |
+| Consent prompt only for visitors who arrive through a referral link; the 15-day first-party cookie `aipb_ref` is set only after "Allow referral cookie"; first referral wins; token checked server-side at checkout and pitch application (expiry, active affiliate, self-referral) and copied to the payment record | Completed, tested (DB + functions + browser) |
+| Commissions: $5 per paid General Admission ticket, $10 per paid presenter ticket (per ticket; prospective rate changes; capped at the amount paid); none for complimentary, unpaid, failed, VIP or refunded; created only when the Stripe webhook confirms the payment; one per ticket even with repeated webhooks | Completed, tested (DB + functions) |
+| Lifecycle pending → available (event completed + 30-day hold, daily `affiliate-jobs`) → paid; automatic reversal on full refund, ticket/event cancellation and chargebacks; paid-then-reversed becomes a deduction; append-only ledger | Completed, tested (DB) — **requires the scheduled job after deploy** |
+| Affiliate portal (`affiliate.html`): earnings, performance, by event/city/campaign, links with copy, transactions without buyer data, CSV, payouts, email preference | Completed, tested (browser, stand-in client) |
+| Admin → Affiliates: overview, rates, assign/revoke, status, links, commissions (reverse/reinstate), payouts (external, recorded; stale-balance and duplicate-reference checks), suspicious-activity flags, CSV exports, audit log | Completed, tested (DB + browser) |
+| Admin event page → Event finances: ticket revenue (after refunds and recorded sales tax), affiliate revenue and commissions, Stripe fees, other expenses (admin-entered), net before partner shares | Completed, tested (DB + browser). Partner shares **not built** (no agreements yet) |
+| Emails: activation, commission earned, commissions available, payout recorded, status changed (optional ones respect the affiliate's preference) | Completed, tested (functions + DB) — **requires Resend**; none sent |
+| Affiliate Program Terms page; Privacy Policy (referral cookie, visits, affiliate data, retention) and Terms of Service updated | Written — **needs the owner's approval and professional review before publishing** (merging publishes them) |
+| Eventbrite purchases | No integration exists; no commissions (see the PR report) |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -361,9 +376,9 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (25 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
-| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (69 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (499) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin, Upcoming Events grouping (249) + header navigation (102) + Admin → Operations (55) |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (30 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (84 tests) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (499) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin, Upcoming Events grouping (249) + header navigation (102) + Admin → Operations (55) + affiliate program: referral consent, portal, admin, event finances (81) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 
