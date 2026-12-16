@@ -1,9 +1,9 @@
-// POST { event_slug, ticket_type_id, website (honeypot), turnstile_token? } → { ok, url, vip }
+// POST { event_slug, ticket_type_id, ref_token?, website (honeypot), turnstile_token? } → { ok, url, vip }
 // Price, availability and sales window come from the database. One ticket per checkout.
 // VIP price: automatic for a signed-in member with access. The caller is identified from their OWN access token
 // (Authorization header), and apply_vip_price() re-checks membership in the database. Nothing in the request body
 // (price, member flag, email) is ever used for pricing.
-import { type FormSpec } from "../_shared/form.ts";
+import { attachReferral, type FormSpec, refToken } from "../_shared/form.ts";
 import { Invalid, text } from "../_shared/validate.ts";
 import { checkoutParams, sessionExpiry } from "../_shared/stripe.ts";
 import { callerId, userDbFromEnv } from "../_shared/auth.ts";
@@ -20,7 +20,7 @@ const validate = (b: Record<string, unknown>) => {
   const slug = text(b, "event_slug", "an event", 120)!;
   const tt = text(b, "ticket_type_id", "a ticket", 40)!;
   if (!UUID.test(tt)) throw new Invalid(REASONS.not_found);
-  return { slug, ticketTypeId: tt };
+  return { slug, ticketTypeId: tt, ref: refToken(b) };
 };
 
 export const spec: FormSpec<ReturnType<typeof validate>> = {
@@ -48,6 +48,8 @@ export const spec: FormSpec<ReturnType<typeof validate>> = {
       if (vErr) { await db.rpc("release_reservation", { p_reservation: r.reservation_id }); throw vErr; }
       if (v?.applied) vip = v;
     }
+    // Affiliate referral (validated in the database: real click, within 15 days, active affiliate, not their own purchase).
+    await attachReferral(db, d.ref, { reservation: r.reservation_id }, caller?.id ?? null);
     const priceCents = vip.applied ? vip.price_cents! : r.price_cents;
     // Stripe needs ≥30 min; sessionExpiry() asks for 31. The hold is then extended past it (below).
     const expiresAt = sessionExpiry(new Date(Date.now() + r.hold_minutes * 60_000));

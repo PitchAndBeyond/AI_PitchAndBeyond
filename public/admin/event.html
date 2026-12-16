@@ -27,6 +27,30 @@
       <p class="muted">From Stripe payment records only: money actually received, minus refunds and Stripe fees. Never projected.</p>
       <dl class="stats" id="revenue"></dl>
 
+      <h2 class="admin-h">Event finances</h2>
+      <p class="muted">Ticket revenue after refunds and sales tax, minus Stripe fees, affiliate commissions and the expenses entered below.
+        Affiliate commissions are deducted as an event expense before any city host or regional partner share. Partner shares
+        aren't calculated here: no partner agreements are set up in the platform yet.</p>
+      <dl class="stats" id="finance"></dl>
+      <p class="muted" id="finance-notes"></p>
+      <h3>Other event expenses</h3>
+      <div class="table-wrap" id="expenses"></div>
+      <form class="form form--wide" id="expense-form" novalidate>
+        <div class="admin-bar">
+          <div class="field"><label for="x-cat">Category</label>
+            <select id="x-cat" name="category" required>
+              <option value="venue">Venue</option><option value="catering">Catering</option><option value="av_equipment">AV equipment</option>
+              <option value="marketing">Marketing</option><option value="staff">Staff</option><option value="travel">Travel</option>
+              <option value="insurance">Insurance</option><option value="other">Other</option>
+            </select></div>
+          <div class="field"><label for="x-desc">Description</label><input id="x-desc" name="description" required maxlength="200"></div>
+          <div class="field"><label for="x-amt">Amount (USD)</label><input id="x-amt" name="amount" type="number" min="0.01" step="0.01" required inputmode="decimal"></div>
+          <div class="field"><label for="x-date">Date <span class="hint">(optional)</span></label><input id="x-date" name="incurred_on" type="date"></div>
+          <button class="btn btn--ghost" type="submit">Add expense</button>
+        </div>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
       <h2 class="admin-h" id="sales-h">Ticket sales</h2>
       <div class="split split--admin">
         <div id="readiness"></div>

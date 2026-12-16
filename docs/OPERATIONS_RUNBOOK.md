@@ -101,6 +101,26 @@ GitHub → repository → **Settings → Branches → Add branch ruleset** (or *
 require a pull request and require the status checks **database**, **functions** and **browser** (from
 `.github/workflows/tests.yml`). The workflow uses GitHub-hosted runners and no secrets.
 
+### 1.9 Affiliate program (migration 37) (*Requires deployed Supabase*)
+Nothing to buy and no new secret. After the PR is merged and deployed:
+1. **Deploy the `affiliate-click` function** if the GitHub integration didn't (it's listed in `config.toml` with
+   `verify_jwt = false`, like the other public forms). *Check:* opening `https://aipitchandbeyond.com/?ref=AAAAAAAAAA`
+   shows no referral prompt (unknown code) and no error in the browser console.
+2. **Schedule the affiliate job:** SQL Editor → run the `affiliate-jobs` line from `supabase/scheduled-jobs.sql`
+   (or the whole file again; it's safe). Without it, commissions stay *pending* forever and referral IP hashes are
+   not deleted after 30 days. Admin → Operations doesn't list this job yet; check it with
+   `select jobname, schedule, active from cron.job where jobname = 'affiliate-jobs';`
+3. **Make someone an affiliate** (super administrator with the authenticator code): Admin → **Affiliates** → enter
+   the email of an existing account → **Make this account an affiliate**. They get an activation email and see
+   **Affiliate portal** in their account menu. Regular admins can review, suspend, record payouts and reverse
+   commissions, but only super administrators assign/revoke the role or change rates.
+4. **Payouts** are made outside the platform (bank transfer etc.), then recorded in Admin → Affiliates → Manage →
+   **Record a payout** (whole available balance, unique reference). Nothing is sent through Stripe.
+5. **Event finances**: Admin → Events → an event → **Event finances**. Enter venue, catering and other costs there;
+   commissions and Stripe fees are taken from the records. Partner profit shares are not calculated.
+
+Weekly (section 2): look at Admin → Affiliates → **Suspicious activity** and mark each flag as reviewed.
+
 ---
 
 ## 2. Weekly check (5 minutes)

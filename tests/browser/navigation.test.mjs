@@ -187,7 +187,7 @@ for (const path of ["index.html", "partners.html"]) {   // ticket sales open: re
   await ctx.close();
 }
 { const { page, ctx, calls } = await open("index.html", { session: SESSION, tables: { public_events: EV("waitlist"), public_settings: [] },
-    rpc: { my_vip: null, is_admin: false, has_role: true } }, { width: 375, height: 800 });
+    rpc: { my_vip: null, is_admin: false, has_role: ["__seq", false, true] } }, { width: 375, height: 800 });
   await page.waitForTimeout(200); await page.click(".nav-toggle");
   const t = await items(page);
   ok(JSON.stringify(t) === JSON.stringify(["Events", "VIP Club", "Media", "Partners", "2027 Vision", "My account", "Check-in", "Sign out", "Join the waitlist"]), "staff", JSON.stringify(t));

@@ -43,6 +43,12 @@ select cron.schedule('complete-events', '20 8 * * *', $$ select public.complete_
 -- contents (ticket links, names) of sent emails after 30 days and failed ones after 90, trims job history to 14 days.
 select cron.schedule('retention', '35 8 * * *', $$ select public.purge_operational_data(); $$);
 
+-- ---------- Affiliate program (migration 37) ----------
+-- Daily 08:50 UTC (after complete-events): pending commissions become available once the event is completed and the
+-- hold period (30 days) has passed; one optional digest email per affiliate. Also deletes referral-visit IP hashes
+-- after 30 days and referral tokens a day after they expire. Safe to run more than once a day.
+select cron.schedule('affiliate-jobs', '50 8 * * *', $$ select public.affiliate_jobs(); $$);
+
 -- Check: select jobname, schedule, active from cron.job order by jobname;
 -- Recent runs: select jobname, status, return_message, start_time from cron.job_run_details d
 --              join cron.job j using (jobid) order by start_time desc limit 20;

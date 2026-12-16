@@ -35,6 +35,10 @@ async function confirmSession(db: Db, stripe: StripeApi, s: Record<string, any>,
     r = await rpc(db, "confirm_checkout", args);
   }
   if (r.result === "unknown") throw new Error(`No payment record for session ${s.id}`);
+  // Sales tax Stripe collected, for the event finance report (prices are tax-inclusive).
+  if (["confirmed", "already"].includes(r.result) && typeof s.total_details?.amount_tax === "number") {
+    await rpc(db, "record_payment_tax", { p_session: s.id, p_tax: s.total_details.amount_tax });
+  }
   if (r.result === "refund_required") {
     if ((s.amount_total ?? 0) > 0 && pi) {
       const refund = await stripe.refund(pi, `autorefund:${s.id}`, { app: "aipb", reason: r.reason ?? "late_payment" });
