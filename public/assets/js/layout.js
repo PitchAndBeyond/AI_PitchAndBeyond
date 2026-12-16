@@ -4,6 +4,7 @@ import { getSession, getClient } from "./supabase.js";
 import { getSettings, nextEvent } from "./data.js";
 import { esc, isRealEmail } from "./util.js";
 import { initReferral } from "./referral.js";
+import { initIdleSignOut } from "./idle.js";
 
 const ROOT = document.documentElement.dataset.root || "";   // "../" for /admin pages
 // The wordmark links home, so there is no "Home" item; the About content lives on the homepage (#about).
@@ -167,5 +168,6 @@ export async function mountLayout(){
   document.querySelectorAll("[data-social-icon]").forEach(el => { el.innerHTML = ICONS[el.dataset.socialIcon] || ""; });
   accountMenu();
   initReferral(ROOT);
+  initIdleSignOut(ROOT).catch(() => {});
 }
 mountLayout();
