@@ -307,6 +307,7 @@ $$;
 
 -- ---------- 3. clicks and attribution (service role: Edge Functions only) ----------
 -- Records one visit through a link. With consent, returns the token for the 15-day cookie.
+-- The 15 days run from the consent (expires_at), measured on the server.
 create or replace function public.affiliate_record_click(p_code text, p_consent boolean, p_ip text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare l record; tok text; exp timestamptz; h text; n int;
@@ -318,8 +319,17 @@ begin
   h := case when coalesce(p_ip, '') not in ('', 'unknown') then encode(hmac(p_ip,
          (select value #>> '{}' from public.platform_settings where key = 'affiliate_ip_salt'), 'sha256'), 'hex') end;
   if p_consent then tok := public.new_ticket_token(); end if;
-  insert into public.affiliate_clicks (link_id, affiliate_id, consented, token, ip_hash, expires_at)
-  values (l.id, l.affiliate_id, coalesce(p_consent, false), tok, h, exp);
+  -- The page counts the visit when the link opens, then asks for consent. Consent within 30 minutes upgrades that
+  -- same visit (same link and connection) instead of counting it twice.
+  if p_consent and h is not null then
+    update public.affiliate_clicks set consented = true, token = tok, expires_at = exp
+     where id = (select id from public.affiliate_clicks where link_id = l.id and ip_hash = h and not consented
+                  and created_at > now() - interval '30 minutes' order by created_at desc limit 1);
+  end if;
+  if not p_consent or h is null or not found then
+    insert into public.affiliate_clicks (link_id, affiliate_id, consented, token, ip_hash, expires_at)
+    values (l.id, l.affiliate_id, coalesce(p_consent, false), tok, h, exp);
+  end if;
   -- Many visits from one connection in a day: flag for review (counted, never blocked).
   if h is not null then
     select count(*) into n from public.affiliate_clicks where affiliate_id = l.affiliate_id and ip_hash = h and created_at > now() - interval '1 day';

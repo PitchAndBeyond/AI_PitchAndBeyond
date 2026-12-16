@@ -5,6 +5,7 @@
 //   single checkboxes (no data-list) → true/false
 // The server re-validates everything; nothing here is trusted.
 import { callFunction, isConfigured } from "./supabase.js";
+import { refToken } from "./referral.js";
 import { listEvents } from "./data.js";
 import { esc, monthLabel } from "./util.js";
 import { SITE } from "../../config/site.config.js";
@@ -75,7 +76,10 @@ export async function mountForm(form, { preselect } = {}){
     btn.disabled = true; btn.textContent = "Sending…";
     let leaving = false;
     try {
-      const result = await callFunction(form.dataset.fn, collect(form));
+      const body = collect(form);
+      // Checkout and the pitch application carry the visitor's referral cookie, if they allowed one (data-ref).
+      if (form.hasAttribute("data-ref") && refToken()) body.ref_token = refToken();
+      const result = await callFunction(form.dataset.fn, body);
       msg.dataset.kind = "ok";
       msg.textContent = form.dataset.success || "Thanks. We received your submission.";
       // Payment forms get a Stripe-hosted Checkout URL back. Only ever follow Stripe's own domain.

@@ -611,3 +611,24 @@ table.data tr.is-current td{background:rgba(212,175,55,.08)}
 .ops-error{max-width:22rem;overflow-wrap:anywhere;font-size:.85rem;color:var(--text-2)}
 table.data input[type="checkbox"]{width:1.15rem;height:1.15rem;min-height:0}
 @media (max-width:600px){.ops-pager{margin-left:0}}
+
+/* ---------- Affiliate Program ---------- */
+/* Referral cookie prompt: shown only to visitors arriving through an affiliate link; never covers the page. */
+.ref-consent{position:fixed;left:var(--s2);right:var(--s2);bottom:var(--s2);z-index:60;max-width:40rem;margin:0 auto;
+  background:var(--card);border:1px solid var(--gold-2);border-radius:var(--r-sm);padding:var(--s2) var(--s3);box-shadow:0 8px 30px rgba(0,0,0,.45)}
+.ref-consent p{margin:0;max-width:none;font-size:.92rem}
+.ref-consent__actions{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s2)}
+.ref-consent__msg{margin-top:var(--s1)!important;color:var(--gold)}
+.aff-links li{display:grid;gap:.35rem;padding:var(--s2) 0;border-bottom:1px solid var(--border)}
+.aff-links li:last-child{border-bottom:0}
+.aff-links{list-style:none;margin:0;padding:0}
+.aff-url{display:flex;flex-wrap:wrap;gap:var(--s1);align-items:center}
+.aff-url code{overflow-wrap:anywhere;flex:1;min-width:12rem;background:var(--bg-2);padding:.45rem .6rem;border-radius:var(--r-sm)}
+.aff-tag{display:inline-block;font-size:.8rem;font-weight:600;border:1px solid var(--border);border-radius:99px;padding:.05rem .55rem;margin-right:.3rem;color:var(--text-2)}
+.aff-tag[data-status="active"],.aff-tag[data-status="available"],.aff-tag[data-status="paid"]{color:var(--ok);border-color:var(--ok)}
+.aff-tag[data-status="pending"]{color:var(--gold);border-color:var(--gold-2)}
+.aff-tag[data-status="suspended"],.aff-tag[data-status="reversed"],.aff-tag[data-status="deactivated"]{color:var(--danger);border-color:var(--danger)}
+.aff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:var(--s3)}
+.aff-row-actions{display:flex;flex-wrap:wrap;gap:.3rem}
+.aff-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);padding:var(--s3);margin:var(--s2) 0}
+.aff-panel h3{margin-top:0}

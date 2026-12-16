@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Affiliate portal — AI Pitch &amp; Beyond</title>
+<meta name="description" content="Your AI Pitch &amp; Beyond affiliate links, earnings and payouts.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/affiliate.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Affiliate portal</h1>
+    <p class="form-msg" id="aff-status" role="status" aria-live="polite">Loading your affiliate account…</p>
+    <div id="aff" hidden>
+      <div id="aff-banner"></div>
+
+      <form class="form form--wide" id="aff-period" novalidate>
+        <div class="admin-bar">
+          <div class="field"><label for="af-from">From</label><input id="af-from" name="from" type="date"></div>
+          <div class="field"><label for="af-to">To</label><input id="af-to" name="to" type="date"></div>
+          <button class="btn btn--ghost" type="submit">Show this period</button>
+          <button class="btn btn--ghost" type="button" id="af-all">Show all time</button>
+        </div>
+      </form>
+
+      <h2 class="dash-h">Earnings</h2>
+      <dl class="stats" id="aff-balances"></dl>
+      <p class="form-note" id="aff-rules"></p>
+
+      <h2 class="dash-h">Performance <span class="hint" id="aff-period-label"></span></h2>
+      <dl class="stats" id="aff-stats"></dl>
+      <div class="aff-grid">
+        <section aria-labelledby="by-ev-h"><h3 id="by-ev-h">By event</h3><div class="table-wrap" id="by-event"></div></section>
+        <section aria-labelledby="by-city-h"><h3 id="by-city-h">By city</h3><div class="table-wrap" id="by-city"></div></section>
+        <section aria-labelledby="by-camp-h"><h3 id="by-camp-h">By campaign</h3><div class="table-wrap" id="by-campaign"></div></section>
+      </div>
+
+      <h2 class="dash-h">Your links</h2>
+      <p class="muted">Share these links. Visitors who arrive through one are asked whether they allow a 15-day referral cookie;
+        you earn a commission only for tickets bought with that cookie, and only once the payment is confirmed. Disclose that you
+        earn a commission whenever you share a link (see the <a href="affiliate-terms.html">Affiliate Program Terms</a>).</p>
+      <form class="form form--wide aff-panel" id="link-form" novalidate hidden>
+        <h3>Create a link</h3>
+        <div class="admin-bar">
+          <div class="field"><label for="lk-kind">Link to</label>
+            <select id="lk-kind" name="kind">
+              <option value="site">The website (home page)</option>
+              <option value="event">An event</option>
+              <option value="city">A city's events</option>
+            </select></div>
+          <div class="field" id="lk-event-f" hidden><label for="lk-event">Event</label><select id="lk-event" name="event"></select></div>
+          <div class="field" id="lk-city-f" hidden><label for="lk-city">City</label><select id="lk-city" name="city"></select></div>
+          <div class="field"><label for="lk-camp">Campaign <span class="hint">(optional: lowercase letters, numbers, - and _)</span></label>
+            <input id="lk-camp" name="campaign" maxlength="40" pattern="[a-z0-9][a-z0-9_\-]{0,39}" autocapitalize="none" spellcheck="false"></div>
+          <button class="btn btn--primary" type="submit">Create link</button>
+        </div>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+      <ul class="aff-links" id="aff-links"></ul>
+
+      <h2 class="dash-h">Transactions</h2>
+      <p class="muted">One row per ticket. Buyers' names, contact and payment details are never shared with affiliates.</p>
+      <div class="table-wrap" id="aff-tx"></div>
+      <div class="actions">
+        <button class="btn btn--ghost btn--small" type="button" id="tx-more" hidden>Show more</button>
+        <button class="btn btn--ghost btn--small" type="button" id="tx-csv">Download CSV</button>
+      </div>
+
+      <h2 class="dash-h">Payouts</h2>
+      <div class="table-wrap" id="aff-payouts"></div>
+
+      <h2 class="dash-h">Email preferences</h2>
+      <label class="check"><input type="checkbox" id="aff-notify"> Email me when I earn a commission and when commissions become available</label>
+      <p class="form-note">Account emails (activation, payouts and status changes) are always sent.</p>
+      <p class="form-msg" id="notify-msg" role="status" aria-live="polite" hidden></p>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

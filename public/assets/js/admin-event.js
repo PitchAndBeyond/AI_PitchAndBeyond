@@ -81,6 +81,30 @@ async function renderOverview(){
 }
 
 // Stripe Tax performance location for the venue (created by the admin-tax-location Edge Function).
+const CATEGORY = { venue: "Venue", catering: "Catering", av_equipment: "AV equipment", marketing: "Marketing", staff: "Staff",
+  travel: "Travel", insurance: "Insurance", other: "Other" };
+async function renderFinance(){
+  const { data: f, error } = await c.rpc("admin_event_finance", { p_event: ev.id });
+  if (error) { $("finance").innerHTML = ""; $("finance-notes").textContent = error.message; return; }
+  $("finance").innerHTML = [
+    ["Ticket revenue", usd(f.ticket_revenue_cents), `${f.paid_tickets} paid tickets · after refunds and sales tax`],
+    ["Affiliate-generated revenue", usd(f.affiliate_revenue_cents), "Already included in ticket revenue"],
+    ["Affiliate commissions", usd(f.affiliate_commission_cents), "Not reversed"],
+    ["Payment processing fees", usd(f.stripe_fees_cents), "Stripe"],
+    ["Other event expenses", usd(f.other_expenses_cents), `${f.expenses.length} entries`],
+    ["Net event profit", usd(f.net_before_partner_shares_cents), "Before partner shares"],
+  ].map(([k, v, s]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}<small>${esc(s)}</small></dd></div>`).join("");
+  const notes = [`Collected ${usd(f.gross_collected_cents)}, refunded ${usd(f.refunded_cents)}, sales tax ${usd(f.sales_tax_cents)}.`];
+  if (f.payments_without_tax_record) notes.push(`${f.payments_without_tax_record} payment(s) have no sales tax record (paid before tax was recorded); their tax is still inside ticket revenue.`);
+  if (f.payments_without_fee_record) notes.push(`${f.payments_without_fee_record} payment(s) have no Stripe fee reported yet.`);
+  $("finance-notes").textContent = notes.join(" ");
+  $("expenses").innerHTML = f.expenses.length ? `<table class="data"><thead><tr><th scope="col">Date</th><th scope="col">Category</th>
+    <th scope="col">Description</th><th scope="col">Amount</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${
+    f.expenses.map(x => `<tr><td>${esc(x.incurred_on || "")}</td><td>${esc(CATEGORY[x.category] || x.category)}</td><td>${esc(x.description)}</td>
+      <td>${esc(usd(x.amount_cents))}</td><td><button class="btn btn--ghost btn--small" type="button" data-expense="${esc(x.id)}">Delete expense</button></td></tr>`).join("")
+    }</tbody></table>` : `<p class="muted">No expenses entered.</p>`;
+}
+
 function renderTaxLocation(){
   const el = $("taxloc-state"); if (!el) return;
   const a = ev.stripe_tax_location_address;
@@ -234,6 +258,24 @@ if (c && await loadEvent()) {
     if (error) e.target.checked = !e.target.checked;
   });
   await Promise.all([renderOverview(), renderAttendees(), renderStaff()]);
+  renderFinance();
+  $("expense-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    busy(f.querySelector("button"), async () => {
+      const { error } = await c.rpc("admin_add_event_expense", { p_event: ev.id, p_category: f.category.value,
+        p_description: f.description.value.trim(), p_amount_cents: Math.round(Number(f.amount.value) * 100), p_incurred_on: f.incurred_on.value || null });
+      if (error) return formMsg(f, "error", error.message);
+      formMsg(f, "ok", "Expense added."); f.reset(); await renderFinance();
+    });
+  });
+  $("expenses").addEventListener("click", e => { const b = e.target.closest("button[data-expense]"); if (!b) return;
+    if (!confirm("Delete this expense? This is recorded in the audit log.")) return;
+    busy(b, async () => {
+      const { error } = await c.rpc("admin_delete_event_expense", { p_expense: b.dataset.expense });
+      say(error ? "error" : "ok", error ? error.message : "Expense deleted.");
+      await renderFinance();
+    });
+  });
 
   $("details-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
     busy(f.querySelector("button"), async () => {

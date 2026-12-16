@@ -3,6 +3,7 @@ import { SITE } from "../../config/site.config.js";
 import { getSession, getClient } from "./supabase.js";
 import { getSettings, nextEvent } from "./data.js";
 import { esc, isRealEmail } from "./util.js";
+import { initReferral } from "./referral.js";
 
 const ROOT = document.documentElement.dataset.root || "";   // "../" for /admin pages
 // The wordmark links home, so there is no "Home" item; the About content lives on the homepage (#about).
@@ -76,7 +77,7 @@ function footer(settings){
       <a href="${ROOT}privacy.html">Privacy Policy</a><a href="${ROOT}terms.html">Terms of Service</a>
       <a href="${ROOT}refunds.html">Refund Policy</a><a href="${ROOT}membership-terms.html">VIP Membership Terms</a>
       <a href="${ROOT}community-guidelines.html">Community Guidelines</a><a href="${ROOT}presenter-terms.html">Presenter Terms</a>
-      <a href="${ROOT}accessibility.html">Accessibility</a>
+      <a href="${ROOT}accessibility.html">Accessibility</a><a href="${ROOT}affiliate-terms.html">Affiliate Program Terms</a>
       <span class="copyright">© ${year} ${esc(SITE.brand)}. All rights reserved.</span>
     </div></div></footer>`;
 }
@@ -102,6 +103,9 @@ async function accountMenu(){
     await c.auth.signOut(); location.href = `${ROOT}index.html`;
   });
   const { data } = await c.rpc("is_admin");   // server-side check (requires MFA); RLS still enforces access
+  // Affiliates only (the database decides): a link to their portal. Never shown to anyone else.
+  const { data: aff } = await c.rpc("has_role", { r: "affiliate" });
+  if (aff === true) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}affiliate.html"${current("affiliate.html") ? ' aria-current="page"' : ""}>Affiliate portal</a></li>`);
   if (data === true) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}admin/index.html">Admin</a></li>`);
   else {
     const { data: staff } = await c.rpc("has_role", { r: "event_staff" });
@@ -162,5 +166,6 @@ export async function mountLayout(){
   // Platform icons in page content (e.g. media.html "Follow Us"), from the same icon set as the footer.
   document.querySelectorAll("[data-social-icon]").forEach(el => { el.innerHTML = ICONS[el.dataset.socialIcon] || ""; });
   accountMenu();
+  initReferral(ROOT);
 }
 mountLayout();

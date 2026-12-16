@@ -54,7 +54,7 @@ export function ticketCard(ev, { h = 2, buy = false, viewer = "signed_out" } = {
        <a class="btn btn--ghost" href="investors.html">${state === "on_sale" ? "Investor registration" : "Investor interest"}</a>` : "";
   let primary;
   if (state === "on_sale" && ga && buy) {
-    primary = `<form class="buy" data-fn="create-checkout" data-success="Taking you to secure checkout…" novalidate>
+    primary = `<form class="buy" data-fn="create-checkout" data-ref data-success="Taking you to secure checkout…" novalidate>
         <input type="hidden" name="event_slug" value="${esc(ev.slug)}"><input type="hidden" name="ticket_type_id" value="${esc(ga.id)}">
         <div class="hp" aria-hidden="true"><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <button class="btn btn--primary" type="submit">Get your ticket</button>

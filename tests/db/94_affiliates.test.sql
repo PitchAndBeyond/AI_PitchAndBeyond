@@ -139,12 +139,16 @@ do $$ declare r jsonb; begin
   r := affiliate_record_click((select v from t where k='link_ev'), false, '203.0.113.7');
   assert (r->>'ok')::bool and r->>'token' is null, 'F5c no consent: counted, no token';
   assert not (affiliate_record_click('ZZZZZZZZZZ', true, '1.1.1.1')->>'ok')::bool, 'F5d unknown code';
+  -- counted on arrival, then consent: the same visit is upgraded, not counted twice
+  perform affiliate_record_click((select v from t where k='link_ev'), false, '192.0.2.50');
+  r := affiliate_record_click((select v from t where k='link_ev'), true, '192.0.2.50');
+  assert (r->>'token') is not null, 'F5h upgraded visit gets a token';
   insert into t values ('tok2', affiliate_record_click((select v from t where k='link2'), true, '198.51.100.1')->>'token');
   insert into t values ('tok_self', affiliate_record_click((select v from t where k='link1'), true, '198.51.100.2')->>'token');
 end $$;
 reset role;
 do $$ begin
-  assert (select count(*) from affiliate_clicks where link_id = (select id from affiliate_links where code = (select v from t where k='link_ev'))) = 2, 'F5e clicks counted';
+  assert (select count(*) from affiliate_clicks where link_id = (select id from affiliate_links where code = (select v from t where k='link_ev'))) = 3, 'F5e clicks counted (one upgraded, not doubled)';
   assert not exists (select 1 from affiliate_clicks where ip_hash like '%203.0.113%'), 'F5f IP not stored';
   assert (select count(distinct ip_hash) from affiliate_clicks where ip_hash is not null) >= 2, 'F5g hashed';
 end $$;

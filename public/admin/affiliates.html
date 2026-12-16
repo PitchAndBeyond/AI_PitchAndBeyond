@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Affiliates — Admin — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/admin-affiliates.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Affiliates</h1>
+    <nav class="admin-nav" aria-label="Admin sections"><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="vip.html">VIP Club</a><a href="partners.html">Partners</a><a href="affiliates.html" aria-current="page">Affiliates</a><a href="media.html">Media</a><a href="check-in.html">Check-in</a><a href="operations.html">Operations</a></nav>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <h2 class="admin-h">Overview</h2>
+      <dl class="stats" id="ov"></dl>
+
+      <h2 class="admin-h">Program settings</h2>
+      <p class="muted" id="set-note"></p>
+      <form class="form form--wide" id="set-form" novalidate>
+        <div class="admin-bar">
+          <div class="field"><label for="s-ga">General Admission commission (USD per ticket)</label><input id="s-ga" name="ga" type="number" min="0" max="1000" step="0.01" required inputmode="decimal"></div>
+          <div class="field"><label for="s-pr">Presenter commission (USD per ticket)</label><input id="s-pr" name="presenter" type="number" min="0" max="1000" step="0.01" required inputmode="decimal"></div>
+          <div class="field"><label for="s-hold">Hold after the event (days)</label><input id="s-hold" name="hold" type="number" min="0" max="365" step="1" required></div>
+          <button class="btn btn--ghost" type="submit">Save rates</button>
+        </div>
+        <p class="form-note">New rates apply only to tickets bought after you save. Commissions already earned keep their amount. The referral cookie lasts 15 days.</p>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Affiliates</h2>
+      <form class="form form--wide" id="assign-form" novalidate hidden>
+        <div class="admin-bar">
+          <div class="field"><label for="as-email">Account email</label><input id="as-email" name="email" type="email" required autocomplete="off"></div>
+          <button class="btn btn--primary" type="submit">Make this account an affiliate</button>
+        </div>
+        <p class="form-note">The person must already have an account. They keep their membership and other access, and get an activation email.</p>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+      <div class="table-wrap" id="aff-list"></div>
+      <div class="actions"><button class="btn btn--ghost btn--small" type="button" id="aff-csv">Download affiliates CSV</button></div>
+      <div id="aff-detail"></div>
+
+      <h2 class="admin-h">Commissions</h2>
+      <div class="admin-bar">
+        <div class="field"><label for="cm-aff">Affiliate</label><select id="cm-aff"><option value="">All affiliates</option></select></div>
+        <div class="field"><label for="cm-status">Status</label>
+          <select id="cm-status"><option value="">Any status</option><option value="pending">Pending</option><option value="available">Available</option><option value="paid">Paid</option><option value="reversed">Reversed</option></select></div>
+        <div class="field"><label for="cm-from">From</label><input id="cm-from" type="date"></div>
+        <div class="field"><label for="cm-to">To</label><input id="cm-to" type="date"></div>
+        <button class="btn btn--ghost" type="button" id="cm-load">Show commissions</button>
+        <button class="btn btn--ghost" type="button" id="cm-csv">Download CSV</button>
+      </div>
+      <p class="muted" id="cm-count"></p>
+      <div class="table-wrap" id="cm-list"></div>
+      <div class="actions"><button class="btn btn--ghost btn--small" type="button" id="cm-more" hidden>Show more</button></div>
+
+      <h2 class="admin-h">Suspicious activity</h2>
+      <label class="check"><input type="checkbox" id="fl-all"> Include resolved flags</label>
+      <div class="table-wrap" id="fl-list"></div>
+
+      <h2 class="admin-h">Payouts</h2>
+      <p class="muted">Payouts are made outside the website (bank transfer, check, PayPal…) and recorded here. Recording one marks all of the affiliate's available commissions as paid. Nothing is sent through Stripe.</p>
+      <div class="table-wrap" id="po-list"></div>
+      <div class="actions"><button class="btn btn--ghost btn--small" type="button" id="po-csv">Download payouts CSV</button></div>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>
