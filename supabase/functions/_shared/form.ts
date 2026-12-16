@@ -12,6 +12,7 @@ export type Db = any; // supabase-js client (or a test double with the same call
 export interface FormSpec<T> {
   name: string;                                   // also the rate-limit bucket prefix
   rate: { max: number; windowSeconds: number };
+  skipTurnstile?: boolean;                        // only for requests sent without a visible form (affiliate-click)
   validate(body: Body): T;
   // response: extra fields for the browser (e.g. a Stripe Checkout url). Never personal data of others.
   // req: the incoming request (e.g. to identify a signed-in caller from their own token). Never trusted for prices.
@@ -54,7 +55,7 @@ export function formHandler<T>(spec: FormSpec<T>, deps: Deps = defaultDeps) {
 
     const ip = clientIp(req);
     const token = typeof body.turnstile_token === "string" ? body.turnstile_token.slice(0, 2048) : "";
-    if (!(await deps.verifyTurnstile(token, ip)))
+    if (!spec.skipTurnstile && !(await deps.verifyTurnstile(token, ip)))
       return json(req, { error: "We couldn't verify you're human. Refresh the page and try again." }, 400);
 
     const db = deps.db();
@@ -129,4 +130,18 @@ export function eventLabel(ev: EventRef | null): string {
   const m = new Date(ev.planned_month.slice(0, 7) + "-15T12:00:00Z")
     .toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   return `${ev.event_type}: ${ev.theme} (${m})`;
+}
+
+// Affiliate referral token from the visitor's first-party cookie (sent by the page; validated in the database).
+export const REF_TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
+export const refToken = (b: Record<string, unknown>): string | null =>
+  typeof b.ref_token === "string" && REF_TOKEN.test(b.ref_token) ? b.ref_token : null;
+
+// Link a referral to a checkout reservation or a pitch application. Never blocks the purchase or the application.
+export async function attachReferral(db: Db, token: string | null, target: { reservation?: string; application?: string }, user: string | null = null) {
+  if (!token) return null;
+  const { data, error } = await db.rpc("affiliate_attach", { p_token: token, p_user: user,
+    p_reservation: target.reservation ?? null, p_application: target.application ?? null });
+  if (error) { console.error("affiliate_attach failed", error); return null; }
+  return data as string;
 }

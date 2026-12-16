@@ -463,7 +463,8 @@ Deno.test("Templates: every template renders, payload is escaped, text has no HT
     Object.assign(payload, { ticket_path: "/ticket.html?t=abc", pay_path: "/presenter-pay.html?p=abc", event_path: "/event.html?e=x",
       amount_cents: 2900, price_cents: 5900, currency: "usd", reason: t === "ticket_cancelled" ? "event_cancelled" : undefined, paid: true,
       days_left: 7, access: "complimentary", ends: "period_end", dashboard_path: "/dashboard.html", issues: [{ level: "error", text: X }],
-      kind: t === "team_new_submission" ? "partner_inquiry" : undefined, topic: "general", interest: X });
+      kind: t === "team_new_submission" ? "partner_inquiry" : undefined, topic: "general", interest: X,
+      count: 2, paid_on: X, reference: X, status: "suspended", ga_rate_cents: 500, presenter_rate_cents: 1000 });
     const r = renderEmail(t, payload, "https://aipitch.test/");
     assert(r.subject.length > 0 && !r.subject.includes("\n"), t);
     assertFalse(r.html.includes("<script>x"), t);
@@ -629,4 +630,60 @@ Deno.test("Allowed values match the migration CHECKs and the HTML forms", async 
     const expected = [...allowed.filter(x => !(NOT_ON_FORM[field] || []).includes(x)), ...(HIDDEN[field] || [])];
     assertEquals([...v].sort(), [...expected].sort(), `${file} ${field}`);
   }
+});
+
+// ---------- Affiliate Program ----------
+const { spec: affiliateClick } = await import("../../supabase/functions/affiliate-click/handler.ts");
+Deno.test("affiliate-click: counts the visit; a token only with consent; bad codes refused; no Turnstile needed", async () => {
+  let db = new FakeDb(); db.rpcResults.affiliate_record_click = { ok: true, token: "t".repeat(32), expires_at: "2027-01-16T00:00:00Z" };
+  let r = await run(affiliateClick, { ref: "AbCdEfGh23", consent: true }, { db });
+  assertEquals(r.status, 200);
+  assertEquals(r.body, { ok: true, valid: true, token: "t".repeat(32), expires_at: "2027-01-16T00:00:00Z" });
+  assertEquals(db.rpcs.find(([n]) => n === "affiliate_record_click")![1], { p_code: "AbCdEfGh23", p_consent: true, p_ip: "1.2.3.4" });
+  db = new FakeDb(); db.rpcResults.affiliate_record_click = { ok: true, token: null };
+  r = await run(affiliateClick, { ref: "AbCdEfGh23", consent: "yes" }, { db });   // only a real true counts as consent
+  assertEquals(db.rpcs.find(([n]) => n === "affiliate_record_click")![1].p_consent, false);
+  assertEquals(r.body, { ok: true, valid: true });
+  db = new FakeDb(); db.rpcResults.affiliate_record_click = { ok: false };
+  r = await run(affiliateClick, { ref: "Unknown123", consent: true }, { db });
+  assertEquals(r.body, { ok: true, valid: false });
+  for (const ref of ["short", "AbCdEfGh23!", "../../etc12", 1234567890, null]) {
+    const x = await run(affiliateClick, { ref, consent: true });
+    assertEquals(x.status, 400, String(ref));
+    assertEquals(x.db.rpcs.filter(([n]) => n === "affiliate_record_click").length, 0);
+  }
+  // Turnstile isn't asked for (no visible form); the rate limit still applies
+  r = await run(affiliateClick, { ref: "AbCdEfGh23", consent: true }, { human: false });
+  assertEquals(r.status, 200);
+  db = new FakeDb(); db.rateAllowed = false;
+  assertEquals((await run(affiliateClick, { ref: "AbCdEfGh23", consent: true }, { db })).status, 429);
+});
+
+Deno.test("Pitch application: a referral token is attached to the application (commission only if approved and paid)", async () => {
+  const tok = "Abc_DEF-1234567890abcdefghijklmnopqrstu";
+  let r = await run(startup, { ...goodStartup, ref_token: tok });
+  assertEquals(r.status, 200);
+  assertEquals(r.db.rpcs.find(([n]) => n === "affiliate_attach")![1],
+    { p_token: tok, p_user: null, p_reservation: null, p_application: "startup_applications-id" });
+  assertFalse("ref" in (r.db.inserted("startup_applications")[0] as Row), "token not stored on the row");
+  r = await run(startup, { ...goodStartup, ref_token: "bad token" });
+  assertEquals(r.db.rpcs.filter(([n]) => n === "affiliate_attach").length, 0);
+  r = await run(startup, goodStartup);
+  assertEquals(r.db.rpcs.filter(([n]) => n === "affiliate_attach").length, 0);
+});
+
+Deno.test("Affiliate emails: amounts, no buyer details, opt-out note on optional ones", () => {
+  const e = renderEmail("affiliate_commission_earned", { name: "Ava", ticket_kind: "General Admission", event_label: "AI Pitch Night: X",
+    city: "Boston", amount_cents: 500, currency: "usd" }, "https://a.test");
+  assertEquals(e.subject, "You earned $5.00 in commission");
+  assertStringIncludes(e.text, "turn off these emails");
+  const a = renderEmail("affiliate_activated", { name: "Ava", ga_rate_cents: 500, presenter_rate_cents: 1000 }, "https://a.test");
+  assertStringIncludes(a.text, "$5.00 for each General Admission ticket and $10.00 for each presenter ticket");
+  assertStringIncludes(a.text, "https://a.test/affiliate.html");
+  assertStringIncludes(a.text, "affiliate account");
+  assertStringIncludes(renderEmail("affiliate_commissions_available", { count: 1, amount_cents: 1000 }, "https://a.test").text, "One commission totalling $10.00 is now available");
+  assertStringIncludes(renderEmail("affiliate_payout_recorded", { amount_cents: 2500, paid_on: "January 5, 2027", reference: "TRX-1" }, "https://a.test").text,
+    "payout of $25.00 on January 5, 2027 (reference TRX-1)");
+  assertEquals(renderEmail("affiliate_status_changed", { status: "suspended" }, "https://a.test").subject, "Your affiliate account has been suspended");
+  assertEquals(renderEmail("affiliate_status_changed", { status: "deactivated" }, "https://a.test").subject, "Your affiliate account has been closed");
 });

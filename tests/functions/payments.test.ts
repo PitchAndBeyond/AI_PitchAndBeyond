@@ -630,3 +630,48 @@ Deno.test("admin-tax-location: signed out, forged, non-admin, bad input, unknown
   assertEquals(venueAddress({ line1: " 5  Main St ", line2: "", city: "Paris", state: "", postal_code: "75001", country: "fr" }),
     { line1: "5 Main St", city: "Paris", state: "", postal_code: "75001", country: "FR" });
 });
+
+// ---------- Affiliate Program: referral attribution at checkout, sales tax for the finance report ----------
+const REF = "Abc_DEF-1234567890abcdefghijklmnopqrstu";   // shape of a click token (validated again in the database)
+Deno.test("create-checkout: a referral token is attached server-side with the verified caller; bad or missing tokens are not sent", async () => {
+  let db = new FakeDb(); db.results.reserve_ticket = RES; db.results.affiliate_attach = "attached";
+  let r = await post(checkout, { event_slug: "2027-01-ai", ticket_type_id: TT, ref_token: REF }, db);
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(db.named("affiliate_attach"), [{ p_token: REF, p_user: null, p_reservation: "res-1", p_application: null }]);
+  // signed in: the user id comes from their own token (self-referrals are refused in the database)
+  db = new FakeDb(); db.results.reserve_ticket = BC_RES;
+  const res = await postAs("good-token", { event_slug: "2027-01-ai", ticket_type_id: TT, ref_token: REF, user_id: "someone-else" }, db, new FakeStripe());
+  assertEquals(res.status, 200);
+  assertEquals(db.named("affiliate_attach")[0].p_user, UID);
+  for (const bad of ["short", "x".repeat(65), "has spaces in it but is long enough to pass ok", 12345, null]) {
+    db = new FakeDb(); db.results.reserve_ticket = RES;
+    r = await post(checkout, { event_slug: "2027-01-ai", ticket_type_id: TT, ref_token: bad }, db);
+    assertEquals(r.status, 200);
+    assertEquals(db.named("affiliate_attach").length, 0, String(bad));
+  }
+  // a failing attribution never blocks the purchase
+  db = new FakeDb(); db.results.reserve_ticket = RES; db.errors.affiliate_attach = { message: "db down" };
+  const quiet = console.error; console.error = () => {};
+  try { r = await post(checkout, { event_slug: "2027-01-ai", ticket_type_id: TT, ref_token: REF }, db); } finally { console.error = quiet; }
+  assertEquals(r.status, 200);
+  assertEquals(db.named("attach_checkout_session").length, 1);
+  // the price never depends on the referral
+  assertEquals(db.named("reserve_ticket")[0], { p_event: "ev-1", p_type: TT });
+});
+
+Deno.test("webhook: Stripe's sales tax is recorded for the finance report; a failure makes Stripe retry", async () => {
+  let db = new FakeDb(); db.results.confirm_checkout = { result: "confirmed" };
+  let { h } = hook(db);
+  let r = await h(await signed(completed({ total_details: { amount_discount: 0, amount_tax: 213 } })));
+  assertEquals(r.status, 200);
+  assertEquals(db.named("record_payment_tax"), [{ p_session: "cs_test_A", p_tax: 213 }]);
+  db = new FakeDb(); db.results.confirm_checkout = { result: "confirmed" };
+  ({ h } = hook(db));
+  await h(await signed(completed()));   // no tax reported → nothing recorded
+  assertEquals(db.named("record_payment_tax").length, 0);
+  db = new FakeDb(); db.results.confirm_checkout = { result: "confirmed" }; db.errors.record_payment_tax = { message: "db down" };
+  ({ h } = hook(db));
+  const quiet = console.error; console.error = () => {};
+  try { r = await h(await signed(completed({ total_details: { amount_discount: 0, amount_tax: 213 } }))); } finally { console.error = quiet; }
+  assertEquals(r.status, 500);
+});

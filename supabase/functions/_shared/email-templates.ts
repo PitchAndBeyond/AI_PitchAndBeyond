@@ -307,6 +307,62 @@ Object.assign(TEMPLATES, {
   },
 } satisfies Record<string, (p: P) => Body>);
 
+// ---------- Affiliate Program (migration 37) ----------
+// Affiliates never receive buyers' names, emails or payment details.
+const AFF_PORTAL = "/affiliate.html";
+Object.assign(TEMPLATES, {
+  affiliate_activated: (p: P) => ({
+    subject: "Your AI Pitch & Beyond affiliate account is active",
+    heading: `Welcome to the Affiliate Program, ${s(p.name, 80)}.`,
+    paragraphs: [
+      "Your affiliate account is active. Open your Affiliate Portal to copy your referral links, create links for events, cities and campaigns, and follow your results.",
+      `You earn ${money(p.ga_rate_cents)} for each General Admission ticket and ${money(p.presenter_rate_cents)} for each presenter ticket paid through your links. Complimentary tickets, VIP memberships and refunded tickets don't earn commission.`,
+      "When you share a link, say that you earn a commission, as the Affiliate Program Terms require.",
+    ],
+    cta: { label: "Open the Affiliate Portal", path: AFF_PORTAL },
+  }),
+  affiliate_commission_earned: (p: P) => ({
+    subject: `You earned ${money(p.amount_cents, p.currency)} in commission`,
+    heading: "A ticket was bought through your link.",
+    paragraphs: [
+      `${s(p.ticket_kind, 60)} for ${s(p.event_label)}${p.city ? ` (${s(p.city, 80)})` : ""}: ${money(p.amount_cents, p.currency)} commission.`,
+      "The commission is pending until the event has taken place and the refund period has passed. If the ticket is refunded or cancelled, the commission is reversed.",
+      "You can turn off these emails in your Affiliate Portal.",
+    ],
+    cta: { label: "Open the Affiliate Portal", path: AFF_PORTAL },
+  }),
+  affiliate_commissions_available: (p: P) => ({
+    subject: `${money(p.amount_cents, p.currency)} in commission is now available`,
+    heading: `Good news, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `${Number(p.count) === 1 ? "One commission" : `${Number(p.count)} commissions`} totalling ${money(p.amount_cents, p.currency)} ${Number(p.count) === 1 ? "is" : "are"} now available for payout.`,
+      "Payouts are made by our team outside the platform. You'll get an email when a payout is recorded.",
+      "You can turn off these emails in your Affiliate Portal.",
+    ],
+    cta: { label: "See your earnings", path: AFF_PORTAL },
+  }),
+  affiliate_payout_recorded: (p: P) => ({
+    subject: `Payout of ${money(p.amount_cents, p.currency)} recorded`,
+    heading: `Your payout is on its way, ${s(p.name, 80)}.`,
+    paragraphs: [
+      `We recorded a payout of ${money(p.amount_cents, p.currency)} on ${s(p.paid_on, 40)} (reference ${s(p.reference, 120)}).`,
+      "Depending on the payment method, it can take a few business days to arrive. If it doesn't, reply to this email with the reference.",
+    ],
+    cta: { label: "See your payout history", path: AFF_PORTAL },
+  }),
+  affiliate_status_changed: (p: P) => ({
+    subject: p.status === "suspended" ? "Your affiliate account has been suspended" : "Your affiliate account has been closed",
+    heading: `Hi ${s(p.name, 80)},`,
+    paragraphs: [
+      p.status === "suspended"
+        ? "Your affiliate account has been suspended. While it's suspended, your links don't earn commission and you can't create new ones."
+        : "Your affiliate account has been closed. Your links no longer earn commission.",
+      "Commissions you already earned stay in your history and are handled under the Affiliate Program Terms. If you think this is a mistake, reply to this email.",
+    ],
+    cta: { label: "Read the Affiliate Program Terms", path: "/affiliate-terms.html" },
+  }),
+} satisfies Record<string, (p: P) => Body>);
+
 // ---------- Operations (Phase A) ----------
 // Sent only to the address an administrator set in Admin → Operations. Issue texts are written by ops_health()
 // and contain counts and job names only, never customer details.
@@ -334,6 +390,7 @@ export function footerReason(template: string): string {
     return "You're receiving this because of a ticket or presenter booking made with this email address.";
   }
   if (template === "city_partner_application_admin") return "You're receiving this because this address receives City Partner notifications.";
+  if (template.startsWith("affiliate_")) return "You're receiving this because you have an AI Pitch & Beyond affiliate account.";
   if (template === "team_new_submission") return "You're receiving this because this address is set for team notifications in the admin dashboard.";
   return "You're receiving this because you submitted a form on our website.";
 }

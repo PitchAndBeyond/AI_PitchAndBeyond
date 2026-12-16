@@ -30,6 +30,9 @@ verify_jwt = false
 verify_jwt = false
 [functions.join-vip-list]
 verify_jwt = false
+# Affiliate referral visits (migration 37): public; rate limit; records a click and, with consent, issues the cookie token
+[functions.affiliate-click]
+verify_jwt = false
 
 # Email worker: called by the scheduled job with the x-cron-secret header (checked in code), never by browsers.
 [functions.send-emails]
