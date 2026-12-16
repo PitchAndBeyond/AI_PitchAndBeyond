@@ -45,6 +45,8 @@ if (!c) {
   pageStatus("error", "Sign-in isn't connected yet. The site is in preview mode until the database is set up.");
 } else {
   let factorId = null;
+  if (new URLSearchParams(location.search).get("expired") === "1")
+    pageStatus("info", "You were signed out after 30 minutes without activity. Sign in again to continue.");
 
   async function afterSignIn(){
     const roles = await Promise.all(["admin", "super_admin", "city_manager", "event_staff"].map(r => c.rpc("has_role", { r })));

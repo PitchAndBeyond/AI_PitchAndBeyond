@@ -367,6 +367,12 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | Affiliate Program Terms page; Privacy Policy (referral cookie, visits, affiliate data, retention) and Terms of Service updated | Written — **needs the owner's approval and professional review before publishing** (merging publishes them) |
 | Eventbrite purchases | No integration exists; no commissions (see the PR report) |
 
+### Sign out after 30 minutes without activity — built and tested locally; not yet in production
+| Item | Status |
+|---|---|
+| Every signed-in account (members, VIP, affiliates, admins, city managers, door staff) is signed out after 30 minutes with no click, tap, key, scroll or mouse movement in any tab of the site; a door check-in scan counts as activity. Checked every 30 s, when a tab becomes visible again and on page load (so a session left open overnight is ended before it's used). Sign-out ends only this browser's session (`scope: "local"`, refresh token revoked), then the sign-in page explains why and returns the person to the page they were on | Completed, tested (browser, stand-in client and fake clock: 15 checks) |
+| Browser-side only: Supabase's own server-side inactivity timeout is a paid-plan setting and is **not** turned on. An access token already issued stays valid until it expires (at most 1 hour by default), but the browser no longer has it | Documented |
+
 ### Later stages (not built)
 - **Accounts, later:** applications and investor status in the dashboard.
 - **Payments, later:** live mode switch (documented), automatic bulk refunds on cancellation, multiple tickets per checkout, ticket-type editor in admin.
@@ -378,7 +384,7 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 |---|---|
 | `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (30 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
 | `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (84 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (499) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin, Upcoming Events grouping (249) + header navigation (102) + Admin → Operations (55) + affiliate program: referral consent, portal, admin, event finances (81) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (499) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin, Upcoming Events grouping (249) + header navigation (102) + Admin → Operations (55) + affiliate program: referral consent, portal, admin, event finances (81) + idle sign-out (15) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 

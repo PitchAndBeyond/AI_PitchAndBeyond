@@ -185,7 +185,7 @@
     <h2 id="cookies">9. Cookies, local storage and embedded content</h2>
     <ul>
       <li><strong>Referral cookie, only if you allow it:</strong> if you open an affiliate's referral link, we ask whether you allow a referral cookie. If you choose "Allow referral cookie", we set one first-party cookie, <code>aipb_ref</code>, for 15 days. It holds a random token, not your name or email, and is used only to credit a ticket you buy on this site to the affiliate who referred you. It isn't used for advertising or to follow you on other sites. If you choose "No thanks", no cookie is set, and we don't ask again during that visit (we remember the choice in session storage). You can delete the cookie at any time in your browser settings. This is the only cookie our own code sets.</li>
-      <li><strong>Sign-in:</strong> if you sign in, your session is kept in your browser's local storage so you stay signed in, and it's removed when you sign out. During sign-in, the page you came from is kept in session storage so we can return you there.</li>
+      <li><strong>Sign-in:</strong> if you sign in, your session is kept in your browser's local storage so you stay signed in, and it's removed when you sign out. We also keep the time you last used the site there, so that you're signed out automatically after 30 minutes without activity. During sign-in, the page you came from is kept in session storage so we can return you there.</li>
       <li><strong>Cloudflare</strong> hosts the site. It doesn't set cookies on our pages in normal use, but it may set a strictly necessary security cookie if it needs to check for automated traffic. If we turn on Cloudflare Turnstile spam protection, it runs only on pages with forms.</li>
       <li><strong>YouTube:</strong> our Media page embeds videos through YouTube's privacy-enhanced mode (youtube-nocookie.com). The player is provided by Google. When the Media page loads, your browser connects to Google's servers, and the player may store or read information on your device.</li>
       <li><strong>No analytics or advertising tracking:</strong> we don't use analytics, advertising cookies or tracking pixels. If that changes, we'll update this policy first and ask for your consent where the law requires it.</li>
@@ -208,6 +208,7 @@
     <p>We protect information with:</p>
     <ul>
       <li>encrypted connections (HTTPS);</li>
+      <li>automatic sign-out after 30 minutes without activity;</li>
       <li>database access rules that limit each role to the records it needs;</li>
       <li>multi-factor authentication for every team role (administrators, city managers and door staff);</li>
       <li>optional passkeys, which can't be reused on other websites or given away to a fake site;</li>

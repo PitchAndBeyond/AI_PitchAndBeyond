@@ -2,6 +2,7 @@
 // event; the database decides (staffs_event) on every call. Door staff only ever receive name + ticket type.
 import QrScanner from "../vendor/qr-scanner-1.4.2/qr-scanner.min.js";
 import { $, esc, guard } from "./admin-common.js";
+import { markActive } from "./idle.js";
 
 const c = await guard("staff", `admin/check-in.html${location.search}`);
 let events = [], eventId = null, scanner = null, busy = false, lastToken = "", lastAt = 0;
@@ -53,6 +54,7 @@ function show(r){
 
 async function checkIn(args){
   if (busy) return;
+  markActive();   // a scan with no touch on the screen still counts as using the site
   busy = true;
   try {
     const { data, error } = await call("check_in_ticket", { p_event: eventId, ...args });
