@@ -76,9 +76,20 @@ async function open(path, { session = SESSION, lastActive = 5 } = {}){
   return { page, ctx, errors, signOuts: () => recorded.filter(c => c[0] === "signOut") };
 }
 
+// Waits for where the page finally lands. On a guarded page the idle sign-out and the page's own sign-in redirect can
+// race; waitForURL then reports the first, superseded navigation as aborted although the page still reaches login.
+async function landsOn(page, re, ms = 15000){
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (re.test(page.url())) { await page.waitForLoadState("load").catch(() => {}); if (re.test(page.url())) return; }
+    await new Promise(r => setTimeout(r, 50));
+  }
+  throw new Error(`page did not reach ${re} (at ${page.url()})`);
+}
+
 { // came back after 31 minutes: signed out before anything else, sent to sign in with a message and the page to return to
   const { page, ctx, signOuts } = await open("about.html", { lastActive: 31 });
-  await page.waitForURL(/login\.html/); await page.clock.runFor(500);
+  await landsOn(page, /login\.html/); await page.clock.runFor(500);
   ok(signOuts().length === 1 && signOuts()[0][1]?.scope === "local", "expired-load", `signOut: ${JSON.stringify(signOuts())}`);
   const u = new URL(page.url());
   ok(u.searchParams.get("expired") === "1" && u.searchParams.get("next") === "about.html", "expired-load", page.url());
@@ -91,7 +102,7 @@ async function open(path, { session = SESSION, lastActive = 5 } = {}){
   await page.clock.runFor(29 * MIN);
   ok(signOuts().length === 0, "idle", "signed out before 30 minutes");
   await page.clock.runFor(2 * MIN);
-  await page.waitForURL(/login\.html\?expired=1/);
+  await landsOn(page, /login\.html\?expired=1/);
   ok(signOuts().length === 1, "idle", "not signed out after 31 idle minutes");
   ok(new URL(page.url()).searchParams.get("next") === "index.html", "idle", page.url());
   await ctx.close();
@@ -116,7 +127,7 @@ async function open(path, { session = SESSION, lastActive = 5 } = {}){
 }
 { // admin page path: next keeps the admin page
   const { page, ctx } = await open("admin/operations.html", { lastActive: 45 });
-  await page.waitForURL(/login\.html/);
+  await landsOn(page, /login\.html/);
   ok(new URL(page.url()).searchParams.get("next") === "admin/operations.html", "admin", page.url());
   await ctx.close();
 }

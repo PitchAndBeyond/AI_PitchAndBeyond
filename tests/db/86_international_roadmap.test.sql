@@ -15,19 +15,22 @@ create temp table ir0 as select (select count(*) from events) events, (select co
   (select id from cities where slug = 'boston') bos, (select id from cities where slug = 'new-york') nyc;
 grant select on ir0 to anon, authenticated;
 
--- I1 the 2027 roadmap: 15 target markets in 6 countries; Europe by country only; Boston the only founding/operating market
+-- I1 the 2027 roadmap: 16 target markets in 6 countries; Europe by country only; Boston the only founding/operating market
 do $$ begin
-  assert (select count(*) from cities where show_on_roadmap) = 15, 'I1a 15 target markets';
+  assert (select count(*) from cities where show_on_roadmap) = 16, 'I1a 16 target markets';
   assert (select count(distinct country_code) from cities where show_on_roadmap) = 6, 'I1b 6 countries';
   assert (select string_agg(name || ':Q' || roadmap_quarter || coalesce(':M' || target_month, ''), ', ' order by roadmap_position)
           from cities where show_on_roadmap and region = 'europe') =
     'Germany:Q1:M2, North Macedonia:Q1:M3, United Kingdom:Q2, Netherlands:Q3, Slovenia:Q4', 'I1c Europe timeline';
   assert (select string_agg(name || coalesce(':M' || target_month, ''), ', ' order by roadmap_position) from cities
-          where show_on_roadmap and roadmap_quarter = 1 and region = 'united_states') = 'Boston:M1, New York City:M3', 'I1d US Q1 months';
+          where show_on_roadmap and roadmap_quarter = 1 and region = 'united_states') = 'Boston:M1, Houston:M2, New York City:M3', 'I1d US Q1 months';
+  assert (select format('%s|%s|%s|%s|%s|%s|%s', state, timezone, is_active, public_status, latitude, longitude, market_level) from cities where slug = 'houston')
+    = 'Texas|America/Chicago|f|planned|29.76040|-95.36980|city', 'I1d2 Houston: Texas, planned only, not operating';
+  assert not exists (select 1 from events e join cities c on c.id = e.city_id where c.slug = 'houston'), 'I1d3 no Houston events';
   assert (select count(*) from cities where region = 'europe' and market_level = 'country' and latitude is null and state is null) = 5, 'I1e Europe: countries, no cities';
   assert (select string_agg(country_code, ',' order by country_code) from cities where region = 'europe') = 'DE,GB,MK,NL,SI', 'I1f country codes';
   assert (select timezone from cities where slug = 'north-macedonia') = 'Europe/Skopje', 'I1g time zones';
-  assert (select count(*) from cities where show_on_roadmap and public_status = 'planned') = 14
+  assert (select count(*) from cities where show_on_roadmap and public_status = 'planned') = 15
      and (select public_status from cities where slug = 'boston') = 'founding', 'I1h everything planned except founding Boston';
   assert not exists (select 1 from cities where region = 'europe' and is_active), 'I1i no European market is operating';
   assert not exists (select 1 from events e join cities c on c.id = e.city_id where c.region = 'europe'), 'I1j no events in Europe';

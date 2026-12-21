@@ -11,19 +11,19 @@ insert into user_roles(user_id, role, city_id) select '00000000-0000-0000-0000-0
 
 -- R1 roadmap data (United States part; Europe is tested in 89_international_roadmap): 10 target cities, Boston founding, nothing operating except Boston, nothing on sale because of it
 do $$ begin
-  assert (select count(*) from cities where show_on_roadmap and region = 'united_states') = 10, 'R1a ten roadmap cities';
+  assert (select count(*) from cities where show_on_roadmap and region = 'united_states') = 11, 'R1a eleven roadmap cities (Houston added in migration 38)';
   assert (select string_agg(name || ':Q' || roadmap_quarter, ', ' order by roadmap_position) from cities where show_on_roadmap and region = 'united_states') =
-    'Boston:Q1, New York City:Q1, Washington DC:Q2, Chicago:Q2, Miami:Q3, Austin:Q3, Dallas:Q3, Seattle:Q4, Los Angeles:Q4, San Francisco:Q4', 'R1b quarters and order (revised timeline, migration 30)';
-  assert (select array_agg(n order by q) from (select roadmap_quarter q, count(*) n from cities where show_on_roadmap and region = 'united_states' group by 1) x) = array[2,2,3,3]::bigint[], 'R1b cities per quarter 2/2/3/3 (cumulative 2, 4, 7, 10)';
+    'Boston:Q1, Houston:Q1, New York City:Q1, Washington DC:Q2, Chicago:Q2, Miami:Q3, Austin:Q3, Dallas:Q3, Seattle:Q4, Los Angeles:Q4, San Francisco:Q4', 'R1b quarters and order (revised timeline, migration 30)';
+  assert (select array_agg(n order by q) from (select roadmap_quarter q, count(*) n from cities where show_on_roadmap and region = 'united_states' group by 1) x) = array[3,2,3,3]::bigint[], 'R1b cities per quarter 3/2/3/3 (cumulative 3, 5, 8, 11)';
   assert (select public_status from cities where slug = 'boston') = 'founding', 'R1c Boston founding';
-  assert (select count(*) from cities where show_on_roadmap and region = 'united_states' and slug <> 'boston' and public_status = 'planned' and not is_active) = 9, 'R1d others planned, not operating';
+  assert (select count(*) from cities where show_on_roadmap and region = 'united_states' and slug <> 'boston' and public_status = 'planned' and not is_active) = 10, 'R1d others planned, not operating';
   assert not exists (select 1 from events e join cities c on c.id = e.city_id where c.slug <> 'boston'), 'R1e no events outside Boston';
   assert (select value->>'visible' from public_settings where key = 'roadmap') = 'true', 'R1f roadmap visible (public setting)';
   assert not exists (select 1 from public_settings where key = 'partner_notify_email'), 'R1g notification address is private';
 end $$;
 select pg_temp.as_user(''); set role anon;
 do $$ begin
-  assert (select count(*) from cities where show_on_roadmap) = 15, 'R1h visitors read the roadmap';
+  assert (select count(*) from cities where show_on_roadmap) = 16, 'R1h visitors read the roadmap';
   assert not exists (select 1 from public_settings where key = 'partner_notify_email'), 'R1i anon cannot see the notification address';
   begin update cities set public_status = 'active'; exception when insufficient_privilege then null; end;
   begin perform admin_save_roadmap_city(null, 'Denver', 'Colorado', 39.7, -105, 4, 'planned', 110, null, true); raise exception 'R1j anon added a city';

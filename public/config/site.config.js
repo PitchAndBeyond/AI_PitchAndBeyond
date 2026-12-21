@@ -47,6 +47,7 @@ export const SITE = {
     quarters: { 1: "Foundation", 2: "Expansion", 3: "Growth", 4: "Global Reach" },
     markets: [
       { slug: "boston", name: "Boston", country: "US", level: "city", quarter: 1, month: 1, status: "founding", lat: 42.3601, lon: -71.0589 },
+      { slug: "houston", name: "Houston", country: "US", level: "city", quarter: 1, month: 2, status: "planned", lat: 29.7604, lon: -95.3698 },
       { slug: "new-york", name: "New York City", country: "US", level: "city", quarter: 1, month: 3, status: "planned", lat: 40.7128, lon: -74.006 },
       { slug: "washington-dc", name: "Washington DC", country: "US", level: "city", quarter: 2, status: "planned", lat: 38.9072, lon: -77.0369 },
       { slug: "chicago", name: "Chicago", country: "US", level: "city", quarter: 2, status: "planned", lat: 41.8781, lon: -87.6298 },
