@@ -253,12 +253,26 @@ function wireTooltip(map, markets, eventCities){
   const hide = () => { cancel(); tip.hidden = true; pinned = null; pins.forEach(p => p.classList.remove("is-active")); };
   const later = () => { cancel(); timer = setTimeout(() => { if (!pinned) hide(); }, 120); };
   const open = pin => { if (pinned === pin) return hide(); pinned = pin; show(pin, true); };
+  // Close markers' tap areas overlap (Houston and Austin on a phone): a pointer goes to the marker whose dot is nearest,
+  // not to whichever marker happens to be drawn on top. Keyboard events carry no position and keep their own marker.
+  const nearest = (pin, e) => {
+    if (!e.clientX && !e.clientY) return pin;
+    let best = pin, bestD = Infinity;
+    for (const p of pins) {
+      const r = p.querySelector(".rm-pin__dot").getBoundingClientRect();
+      if (!r.width) continue;
+      const d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+  };
   pins.forEach(pin => {
-    pin.addEventListener("mouseenter", () => { if (!pinned) show(pin); });
+    pin.addEventListener("mouseenter", e => { if (!pinned) show(nearest(pin, e)); });
+    pin.addEventListener("mousemove", e => { if (!pinned) { const n = nearest(pin, e); if (!n.classList.contains("is-active")) show(n); } });
     pin.addEventListener("mouseleave", later);
     pin.addEventListener("focus", () => { if (!quiet && pinned !== pin) { pinned = null; show(pin); } });
     pin.addEventListener("blur", () => { if (!pinned && !tip.contains(document.activeElement)) later(); });
-    pin.addEventListener("click", e => { e.stopPropagation(); open(pin); });
+    pin.addEventListener("click", e => { e.stopPropagation(); open(nearest(pin, e)); });
     pin.addEventListener("keydown", e => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault(); pinned = pin; show(pin, true); tip.querySelector("a")?.focus();
