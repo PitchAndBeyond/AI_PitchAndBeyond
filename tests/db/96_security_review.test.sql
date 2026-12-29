@@ -178,7 +178,11 @@ do $$ declare bad text; begin
                            'vip_set_event_matching',
                            -- Affiliate Program (migration 37): each checks the caller's own affiliate record (tests/db/94_affiliates.test.sql)
                            'is_super_admin','my_affiliate','affiliate_create_link','affiliate_set_link_active','affiliate_set_notifications',
-                           'affiliate_portal_stats','affiliate_portal_transactions','affiliate_portal_payouts')
+                           'affiliate_portal_stats','affiliate_portal_transactions','affiliate_portal_payouts',
+                           -- European partner (migration 39): each checks the caller's own active assignment + MFA and the
+                           -- data permissions (tests/db/95_european_partner.test.sql); the receipt helpers answer for one object name
+                           'my_partner_access','partner_me','partner_dashboard','partner_costs_list','partner_decide_cost',
+                           'can_read_partner_receipt','can_upload_partner_receipt')
      and p.proname not like 'admin\_%';
   assert bad is null, 'SR9d authenticated can call: ' || bad;
   -- every admin_* function really checks is_admin() in its body
@@ -191,7 +195,8 @@ do $$ declare bad text; begin
     'webhook_begin(text,text,boolean)','extend_hold_to_session(uuid,timestamptz)','queue_ticket_resend(text)','auth_user_exists(text)',
     'set_event_tax_location(uuid,text,jsonb,boolean,uuid)','checkout_tax_location(uuid)',
     'queue_team_notification(text,jsonb)',
-    'affiliate_record_click(text,boolean,text)','affiliate_attach(text,uuid,uuid,uuid)','record_payment_tax(text,int)','affiliate_jobs()']) f
+    'affiliate_record_click(text,boolean,text)','affiliate_attach(text,uuid,uuid,uuid)','record_payment_tax(text,int)','affiliate_jobs()',
+    'record_payment_fee_details(text,text,numeric)','record_dispute_fee(text,int,text,numeric)']) f
    where not has_function_privilege('service_role', ('public.' || f)::regprocedure, 'execute');
   assert bad is null, 'SR9f service role missing: ' || bad;
 end $$;
