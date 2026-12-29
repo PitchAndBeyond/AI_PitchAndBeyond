@@ -108,6 +108,16 @@ Deno.test("emails: partner cost approval emails carry the amount, cost and event
   assert(!approved.text.includes("Reason:"));
 });
 
+Deno.test("emails: partner welcome names the dashboard and MFA, shows a later start date, never an end date", () => {
+  const now = renderEmail("partner_assigned", { name: "Petra <Partner>", starts_on: "2020-01-01", ends_on: "2030-12-31" }, "https://aipitchandbeyond.com");
+  assertEquals(now.subject, "You're now an AI Pitch & Beyond European Managing Partner");
+  assert(now.html.includes("Petra &lt;Partner&gt;") && now.html.includes("https://aipitchandbeyond.com/partner.html"));
+  assert(now.text.includes("authenticator app") && !now.text.includes("Your access starts"));
+  const later = renderEmail("partner_assigned", { name: "Petra", starts_on: "2099-03-01", ends_on: "2099-12-31" }, "https://aipitchandbeyond.com");
+  assert(later.text.includes("Your access starts on March 1, 2099."));
+  for (const r of [now, later]) assert(!/2030|2099-12|December 31|until|ends? on|expire/i.test(r.text + r.html), "no end date or expiry");
+});
+
 Deno.test("CORS: allowed origin echoed, others get the first allowed origin", async () => {
   const a = await run(contact, null, { method: "OPTIONS" });
   assertEquals(a.headers.get("access-control-allow-origin"), "https://aipitch.test");

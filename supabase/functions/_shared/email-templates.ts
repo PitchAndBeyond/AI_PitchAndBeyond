@@ -391,6 +391,22 @@ Object.assign(TEMPLATES, {
     ],
     cta: { label: "Open partner costs", path: "/admin/partner-finance.html" },
   }),
+  // Welcome on assignment. Deliberately never mentions an end date (owner decision); the start date only if it's later.
+  partner_assigned: (p: P) => {
+    const start = /^\d{4}-\d{2}-\d{2}$/.test(String(p.starts_on)) ? String(p.starts_on) : "";
+    const later = start && start > new Date().toISOString().slice(0, 10);
+    const when = later ? ` Your access starts on ${new Date(start + "T12:00:00Z").toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}.` : "";
+    return {
+      subject: "You're now an AI Pitch & Beyond European Managing Partner",
+      heading: `Hi ${s(p.name, 80)},`,
+      paragraphs: [
+        `AI Pitch & Beyond has given you access to the partner dashboard as a European Managing Partner.${when}`,
+        "To open it, sign in with your usual account. The first time, you'll be asked to set up an authenticator app (such as Google Authenticator or 1Password); you'll need its 6-digit code every time you sign in.",
+        "Your dashboard shows the events at the locations assigned to you and the figures the team has shared with you. If you can approve costs, they'll appear there too.",
+      ],
+      cta: { label: "Open your partner dashboard", path: "/partner.html" },
+    };
+  },
 } satisfies Record<string, (p: P) => Body>);
 
 // ---------- Operations (Phase A) ----------
@@ -422,6 +438,7 @@ export function footerReason(template: string): string {
   if (template === "city_partner_application_admin") return "You're receiving this because this address receives City Partner notifications.";
   if (template.startsWith("affiliate_")) return "You're receiving this because you have an AI Pitch & Beyond affiliate account.";
   if (template === "partner_cost_pending") return "You're receiving this because you're an AI Pitch & Beyond managing partner with cost approval access.";
+  if (template === "partner_assigned") return "You're receiving this because AI Pitch & Beyond assigned you as a managing partner.";
   if (template === "partner_cost_decided") return "You're receiving this because you submitted this cost for partner approval.";
   if (template === "team_new_submission") return "You're receiving this because this address is set for team notifications in the admin dashboard.";
   return "You're receiving this because you submitted a form on our website.";

@@ -115,6 +115,15 @@ do $$ declare r jsonb; a1 uuid; begin
             from jsonb_array_elements(r) x where x->>'id' = a1::text), 'EP1k every data group starts off';
 end $$;
 reset role;
+do $$ begin
+  -- migration 40: one welcome email per assignment, name + start date only (never the end date)
+  assert (select count(*) from email_outbox where template = 'partner_assigned' and to_email = 'petra@partner.test') = 1, 'EP1l one welcome email';
+  assert (select count(*) from email_outbox where template = 'partner_assigned') = 2, 'EP1m refused assignments queue nothing';
+  assert (select dedupe_key from email_outbox where template = 'partner_assigned' and to_email = 'petra@partner.test') = 'partner_assigned:' || current_setting('ep.a1'), 'EP1n dedupe per assignment';
+  assert not exists (select 1 from email_outbox where template = 'partner_assigned' and (payload ? 'ends_on' or payload::text like '%' || (current_date + 365)::text || '%')),
+    'EP1o welcome email carries no end date';
+  assert (select payload->>'starts_on' from email_outbox where template = 'partner_assigned' and to_email = 'petra@partner.test') = (current_date - 60)::text, 'EP1p start date';
+end $$;
 
 -- ===== EP2: locations (manual only) and data permissions =====
 -- Non-admins can't change locations or permissions.

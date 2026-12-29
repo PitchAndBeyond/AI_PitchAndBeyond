@@ -28,7 +28,8 @@ Every one of these needs the authenticator-app code in the current session.
 2. Search for the person by name or email. Only current VIP members appear.
 3. Click **Choose**, set the start date (and an end date if the agreement has one: it's the last day of access), then
    **Assign as European Managing Partner**.
-4. Tell the partner to sign in. They'll be asked to set up an authenticator app the first time, then land on the
+4. They receive a welcome email (queued for Resend) with a link to the dashboard and how to sign in. It never states an
+   end date. They'll be asked to set up an authenticator app the first time, then land on the
    **Partner dashboard**. Until you switch data groups on they see only their event list.
 
 ### 2. Choose locations
