@@ -670,5 +670,67 @@ do $$ begin
   perform record_dispute_fee('dp_ep_lost', 1500, 'usd', 1.08);
 end $$;
 
+
+-- ===== EP17: deleting a revoked partner (migration 41) =====
+reset role;
+insert into cities(id, slug, name, country_code, region, timezone) values
+ ('cc000000-0000-0000-0000-000000000009','ep-lyon','Lyon','FR','europe','Europe/Paris');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d5'); set role authenticated;
+do $$ declare a uuid; begin
+  a := admin_assign_partner('00000000-0000-0000-0000-0000000000d3', current_date, null);   -- Vera (VIP)
+  perform admin_set_partner_location(a, 'cc000000-0000-0000-0000-000000000009', true);
+  perform admin_apply_partner_preset(a, 'european_partnership_model');
+  perform set_config('ep.a3', a::text, false);
+  begin perform admin_delete_managing_partner(a); raise exception 'EP17a deleted an active partner';
+  exception when invalid_parameter_value then null; end;
+  perform admin_revoke_partner(a, 'test');
+end $$;
+reset role;
+-- Nobody but an admin (with the authenticator code) can delete.
+do $$ declare who text; begin
+  foreach who in array array['00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d3',
+                             '00000000-0000-0000-0000-0000000000d7', '00000000-0000-0000-0000-0000000000d5:aal1'] loop
+    if who like '%:aal1' then
+      perform set_config('request.jwt.claims', json_build_object('sub', split_part(who, ':', 1), 'role', 'authenticated', 'aal', 'aal1')::text, true);
+    else perform pg_temp.as_user(who); end if;
+    set local role authenticated;
+    begin perform admin_delete_managing_partner(current_setting('ep.a3')::uuid); raise exception 'EP17b % deleted a partner', who;
+    exception when insufficient_privilege then null; end;
+    reset role;
+  end loop;
+  begin set local role anon; perform admin_delete_managing_partner(current_setting('ep.a3')::uuid); raise exception 'EP17c anon deleted';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  assert exists (select 1 from partner_assignments where id = current_setting('ep.a3')::uuid), 'EP17d still there';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d5'); set role authenticated;
+do $$ begin
+  perform admin_delete_managing_partner(current_setting('ep.a3')::uuid);
+  -- a revoked partner with money records can't be deleted
+  perform admin_revoke_partner(current_setting('ep.a1')::uuid, 'test');
+  begin perform admin_delete_managing_partner(current_setting('ep.a1')::uuid); raise exception 'EP17e deleted a partner with costs and payouts';
+  exception when foreign_key_violation then null; end;
+  begin perform admin_delete_managing_partner(gen_random_uuid()); raise exception 'EP17f unknown id';
+  exception when invalid_parameter_value then null; end;
+end $$;
+reset role;
+do $$ declare a3 uuid := current_setting('ep.a3')::uuid; l jsonb; begin
+  assert not exists (select 1 from partner_assignments where id = a3), 'EP17g deleted';
+  assert not exists (select 1 from partner_locations where assignment_id = a3)
+     and not exists (select 1 from partner_permissions where assignment_id = a3), 'EP17h locations and permissions removed';
+  select details into l from audit_logs where action = 'partner_deleted' and entity_id = a3::text;
+  assert l->'before'->'person'->>'email' = 'vera@vip.test' or l->'before'->'person'->>'user_id' = '00000000-0000-0000-0000-0000000000d3', 'EP17i snapshot names the member';
+  assert l->'before'->'locations' = '["Lyon"]'::jsonb and (l->'before'->'permissions'->>'payouts')::boolean, 'EP17j snapshot has locations and permissions';
+  assert exists (select 1 from audit_logs where action = 'partner_revoked' and entity_id = a3::text), 'EP17k earlier history kept';
+  assert exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000d3')
+     and public.vip_has_access('00000000-0000-0000-0000-0000000000d3'), 'EP17l account and VIP untouched';
+  assert exists (select 1 from partner_assignments where id = current_setting('ep.a1')::uuid), 'EP17m partner with records kept';
+end $$;
+-- the same member can be assigned again afterwards
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d5'); set role authenticated;
+do $$ begin
+  assert admin_assign_partner('00000000-0000-0000-0000-0000000000d3', current_date, null) is not null, 'EP17n can be assigned again';
+end $$;
+reset role;
 rollback;
 select 'ALL EUROPEAN PARTNER TESTS PASSED' as result;

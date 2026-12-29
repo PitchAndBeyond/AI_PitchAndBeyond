@@ -260,6 +260,34 @@ const OTHER = { id: "pa2", role: "european_partner", starts_on: "2026-09-01", en
   ok(errors.length === 0, "mp", errors.join(" | "));
   await ctx.close();
 }
+{ // revoked partners can be deleted (confirmed); active ones have no Delete button; a refusal is shown
+  const REV = { ...OTHER, id: "pa9", state: "revoked", revoked_at: "2026-12-29T10:00:00Z", revoke_reason: "Re-assigning", person: { user_id: "u5", email: "old@test.dev", name: "Old Partner" } };
+  const { page, ctx, errors, calls } = await open("admin/managing-partners.html", { ...MFA, tables: { cities: CITIES, events: EVENTS },
+    rpc: { is_admin: true, admin_partners: [PARTNER, REV], admin_partner_audit: [] },
+    rpcError: {} });
+  ok(await page.locator('[data-delete="pa1"]').count() === 0, "delete", "active partner has a Delete button");
+  ok(await page.locator('#pa-list [data-delete="pa9"]').count() === 1, "delete", "revoked partner has a Delete button");
+  await page.click('[data-manage="pa9"]'); await page.waitForTimeout(150);
+  ok(await page.locator('#pa-detail [data-delete="pa9"]').isVisible(), "delete", "delete offered in the revoked partner's panel");
+  page.once("dialog", d => d.dismiss());
+  await page.click('#pa-list [data-delete="pa9"]'); await page.waitForTimeout(100);
+  ok(rpcCalls(calls, "admin_delete_managing_partner").length === 0, "delete", "deleted without confirmation");
+  page.once("dialog", d => d.accept());
+  await page.click('#pa-detail [data-delete="pa9"]'); await page.waitForTimeout(200);
+  const del = rpcCalls(calls, "admin_delete_managing_partner");
+  ok(del.length === 1 && del[0][2].p_assignment === "pa9", "delete", `delete call: ${JSON.stringify(del[0]?.[2])}`);
+  ok(/Old Partner was deleted/.test(await page.locator("#pa-msg").innerText()), "delete", "confirmation shown");
+  ok(rpcCalls(calls, "admin_delete_partner").length === 0, "delete", "sponsor-partner delete function called");
+  ok(errors.length === 0, "delete", errors.join(" | "));
+  await ctx.close();
+  const r = await open("admin/managing-partners.html", { ...MFA, tables: { cities: CITIES, events: EVENTS },
+    rpc: { is_admin: true, admin_partners: [REV], admin_partner_audit: [] },
+    rpcError: { admin_delete_managing_partner: { message: "This partner has costs, sponsorships or payouts on record, so they can't be deleted." } } });
+  r.page.once("dialog", d => d.accept());
+  await r.page.click('#pa-list [data-delete="pa9"]'); await r.page.waitForTimeout(200);
+  ok(/can't be deleted/.test(await r.page.locator("#pa-msg").innerText()), "delete", "server refusal shown");
+  await r.ctx.close();
+}
 { // narrow screen: no horizontal page scroll
   const { page, ctx, errors } = await open("admin/managing-partners.html", { ...MFA, tables: { cities: CITIES, events: EVENTS }, rpc: { is_admin: true, admin_partners: [PARTNER], admin_partner_audit: [] } }, { width: 375, height: 800 });
   await page.click('[data-manage="pa1"]'); await page.waitForTimeout(150);
