@@ -105,9 +105,9 @@ None of these exist today. All but G8 use only the existing stack (Supabase, Edg
 
 Nothing below has been invented in the draft. Each item is a `[OWNER: …]` placeholder there.
 
-- [x] Legal name and form: **ACI Ventures, LLC** (supplied).
-- [x] Postal address: **30 Lake Shore Ct, Boston, MA 02135** (supplied; also required in every newsletter under CAN-SPAM).
-- [x] State of formation: Massachusetts (supplied).
+- [x] Legal name and form: **EraOrbit LLC** (supplied December 29, 2026; previously ACI Ventures, LLC).
+- [x] Postal address: **2800 E Enterprise Ave, Ste 333, Appleton, WI 54913** (supplied December 29, 2026; previously 30 Lake Shore Ct, Boston, MA 02135; also required in every newsletter under CAN-SPAM).
+- [ ] State of formation: to be confirmed for EraOrbit LLC (Massachusetts was supplied for ACI Ventures, LLC; the policy and terms no longer state one).
 - [ ] Registration number, if you want it shown (not required in the policy).
 - [ ] Optional: a privacy contact email. The draft uses the contact form (Privacy topic) and the postal address.
 - [ ] Name or role of the person responsible for privacy (a Data Protection Officer is likely not required; confirm with the lawyer).
