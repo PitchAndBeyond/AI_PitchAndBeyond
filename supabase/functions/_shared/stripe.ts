@@ -1,6 +1,6 @@
 // Thin, testable wrapper around the Stripe SDK. Test mode only unless ALLOW_LIVE_PAYMENTS=true is set
 // deliberately (see SETUP.md "Switching to live mode").
-import Stripe from "npm:stripe@23.2.0";
+import Stripe from "npm:stripe@23.4.0";
 
 export interface StripeApi {
   createCheckoutSession(params: Record<string, unknown>, idempotencyKey: string): Promise<{ id: string; url: string | null }>;
@@ -35,7 +35,7 @@ export function assertTestModeKey(key: string | undefined, allowLive: string | u
 export function realStripe(env: (k: string) => string | undefined = k => Deno.env.get(k)): StripeApi {
   const key = env("STRIPE_SECRET_KEY");
   assertTestModeKey(key, env("ALLOW_LIVE_PAYMENTS"));
-  const stripe = new Stripe(key!, { apiVersion: "2026-11-18.endive", httpClient: Stripe.createFetchHttpClient() });
+  const stripe = new Stripe(key!, { apiVersion: "2026-12-16.endive", httpClient: Stripe.createFetchHttpClient() });
   const crypto = Stripe.createSubtleCryptoProvider();
   return {
     async createCheckoutSession(params, idempotencyKey) {

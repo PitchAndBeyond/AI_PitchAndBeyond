@@ -6,12 +6,12 @@
 //   STRIPE_SECRET_KEY=sk_test_... deno run --allow-net --allow-env --allow-read scripts/stripe-sandbox-tax-check.ts
 //
 // The address below is a sandbox test location (Boston City Hall), not an event venue.
-import Stripe from "npm:stripe@23.2.0";
+import Stripe from "npm:stripe@23.4.0";
 import { checkoutParams, INTEGRATION_ID, realStripe, TAX, vipCheckoutParams } from "../supabase/functions/_shared/stripe.ts";
 
 const key = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 const app = realStripe();                                     // throws unless the key is a test key
-const sdk = new Stripe(key, { apiVersion: "2026-11-18.endive", httpClient: Stripe.createFetchHttpClient() });
+const sdk = new Stripe(key, { apiVersion: "2026-12-16.endive", httpClient: Stripe.createFetchHttpClient() });
 const run = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;   // unique per run (idempotency keys)
 let failed = false;
 const fail = (m: string): never => { failed = true; throw new Error(`FAIL ${m}`); };
