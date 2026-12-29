@@ -10,4 +10,5 @@ Disallow: /network.html
 Disallow: /profile.html
 Disallow: /settings.html
 Disallow: /directory.html
+Disallow: /partner.html
 Sitemap: https://aipitchandbeyond.com/sitemap.xml

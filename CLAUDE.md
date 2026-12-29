@@ -72,6 +72,15 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   Photos come only from `auth.identities` via `vip_linkedin_picture()` (`media.licdn.com`, never from user metadata
   or the browser). LinkedIn buttons stay hidden unless `/auth/v1/settings` reports the provider on; return pages are
   the fixed list in `vip-common.js` (`LINKEDIN_RETURN`), which must match Supabase's Redirect URLs.
+- Managing partners (migration 39): `partner_assignments` (role_key `european_partner`, later `city_partner`), never
+  `user_roles` (`guard_role_change()` refuses it). Access is COMPUTED (`partner_state()`, `partner_current_assignment()`
+  requires `has_mfa()`); locations are manual only (`partner_locations` + `partner_event_overrides`; no country/region
+  access). Data groups are `partner_permissions` (all off by default); partner functions return only switched-on groups via
+  `partner_mask()` — add new figure keys to its map or they are dropped. Partners never read tables directly and never get
+  attendee data, VIP revenue or other partners' rows. Costs, sponsorships, event VAT/currency and payouts are super-admin
+  only (`is_admin()` + `has_role('super_admin')`); the partner's only write is `partner_decide_cost()` (never their own
+  cost). Figures come from `partner_event_figures()` in the event's currency (integer cents, half-up conversion, partner
+  half rounded toward zero); payout lines are frozen and later changes become adjustment lines on the next payout.
 
 ## Edge Functions (`supabase/functions/`)
 - Writes from public forms go through Edge Functions using `_shared/http.ts`: CORS allow-list, honeypot,

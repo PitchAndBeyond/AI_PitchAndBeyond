@@ -15,4 +15,5 @@ node tests/browser/roadmap.test.mjs
 node tests/browser/navigation.test.mjs
 node tests/browser/operations.test.mjs
 node tests/browser/affiliates.test.mjs
+node tests/browser/managing-partners.test.mjs
 node tests/browser/idle.test.mjs

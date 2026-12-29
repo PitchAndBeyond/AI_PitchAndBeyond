@@ -375,6 +375,20 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | Affiliate Program Terms page; Privacy Policy (referral cookie, visits, affiliate data, retention) and Terms of Service updated | Written — **needs the owner's approval and professional review before publishing** (merging publishes them) |
 | Eventbrite purchases | No integration exists; no commissions (see the PR report) |
 
+### European Managing Partner (migration 39) — built and tested locally; not yet in production
+| Item | Status |
+|---|---|
+| Role `european_partner` in `partner_assignments` (start/end dates, revoke), computed state, MFA required; can't be granted through `user_roles`; reusable for a future `city_partner` | Completed, tested (DB) |
+| Admin → Managing partners (`admin/managing-partners.html`): VIP search, assign, dates, revoke, cities, single-event grant/exclude, 10 data groups (off by default) + "European partnership model" preset, audit log with before/after | Completed, tested (DB + browser, stand-in client) |
+| Server-side masking: switched-off groups are absent from `partner_dashboard()`; partners never get attendee data, VIP revenue, HQ individual costs, drafts or other partners' rows | Completed, tested (DB) |
+| Figures per event in its own currency: revenue (tickets − refunds − chargebacks), Stripe fees converted with Stripe's exchange rate, VAT from the event rate, approved shared costs, partner sponsorships, 50/50 split incl. losses | Completed, tested (DB, hand-worked cases) |
+| Webhook records the Stripe fee currency and exchange rate per payment and the dispute fee | Completed, tested (functions) — **requires deployed Supabase + Stripe test events** |
+| Admin → Partner finance (`admin/partner-finance.html`, super admins only): costs (submit, edit, delete, filter, history), receipts in the private `partner-receipts` bucket, warnings, event VAT and currency, sponsorships, payouts (create, preview adjustments, record payment) | Completed, tested (DB + browser, stand-in client) |
+| Partner dashboard (`partner.html`): per event, by month, to date, regional, sponsorships, costs, payouts; approve/reject costs (reason required, never their own) | Completed, tested (DB + browser, stand-in client) |
+| Emails: cost waiting for approval (partner), cost approved/rejected (submitter) | Completed, tested (functions + DB) — **requires Resend**; none sent |
+| Receipt upload/download through Supabase Storage | Policies tested (DB); the real upload **requires deployed Supabase** |
+| Not built: cancelling a payout (corrections flow in as adjustments), EUR ticket types and EU tax registrations for selling in Europe, automatic VAT from Stripe Tax | — |
+
 ### Sign out after 30 minutes without activity — built and tested locally; not yet in production
 | Item | Status |
 |---|---|
@@ -390,9 +404,9 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 
 | Command | What it runs |
 |---|---|
-| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (30 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
-| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (84 tests) |
-| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (499) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin, Upcoming Events grouping (254) + header navigation (102) + Admin → Operations (55) + affiliate program: referral consent, portal, admin, event finances (81) + idle sign-out (15) |
+| `PGHOST=… PGUSER=… scripts/test-db.sh` | Migrations + seed + `tests/db/*.test.sql` (31 files) on a throwaway Postgres database, then a production-style apply (each migration in its own transaction, no seed). Needs the `dblink` contrib extension for the concurrency tests |
+| `scripts/test-functions.sh` | `deno check` on every Edge Function + `tests/functions/` (87 tests) |
+| `scripts/test-browser.sh` | Playwright: preview-mode checks on every page incl. the ecosystem diagram at 320–1280 px (499) + connected-mode checks (47) + payments & check-in incl. VIP prices and the admin price editor (101, incl. a fake-webcam QR scan) + VIP Club incl. LinkedIn, moderation and Smart Connections (165) + partners & sponsors (31) + mobile menu, pricing and event-logistics fixes (111) + Media page incl. LinkedIn link, footer and phone layout (141) + 2027 international roadmap map, region and quarter filters, market links, City Partner form and admin, Upcoming Events grouping (254) + header navigation (102) + Admin → Operations (55) + affiliate program: referral consent, portal, admin, event finances (81) + European Managing Partner: partner dashboard, sign-in, Admin → Managing partners and Partner finance (85) + idle sign-out (15) |
 
 | `scripts/test-production.sh` | **Real production, read-only:** `scripts/check-production.mjs` (database security as a visitor, functions deployed, CORS, secret presence, Auth, headers) + `tests/browser/production.test.mjs` (real browser on the live origin with real Cloudflare headers and the live database). Uses only the public key; the one form request is a bot-trap that stores nothing |
 
