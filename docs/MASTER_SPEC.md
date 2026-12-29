@@ -754,7 +754,7 @@ absent from every answer, not zeroed. Every change is in the audit log with who,
 - Editing a pending or approved cost sends it back to pending; every version is kept (`partner_cost_versions`).
 - Nobody approves a cost they submitted, created or last edited. Super admins see a warning when a partner has pending costs
   but Cost approvals is off or their access isn't active.
-- Emails (queued for Resend): "cost waiting for approval" to the partner, "cost approved/rejected" to the submitter.
+- Emails (queued for Resend): a welcome email when a partner is assigned (dashboard link and authenticator setup; the start date only if it is later, never an end date), "cost waiting for approval" to the partner, "cost approved/rejected" to the submitter.
 
 **Sponsorships**: entered by super admins only, and only financial sponsorships the partner secured. HQ's own sponsorships
 and refreshment sponsorships are not recorded.
