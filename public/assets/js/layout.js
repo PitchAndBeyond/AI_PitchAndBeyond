@@ -72,7 +72,7 @@ function footer(settings){
         <li><a href="${ROOT}index.html#about">About</a></li><li><a href="${ROOT}contact.html">Contact</a></li></ul></nav>
       <div><h2>Contact</h2><ul>${isRealEmail(settings.contactEmail)
         ? `<li><a href="mailto:${esc(settings.contactEmail)}">${esc(settings.contactEmail)}</a></li>`
-        : `<li><a href="${ROOT}contact.html">Contact form</a></li>`}<li class="muted">Boston, Massachusetts</li></ul></div>
+        : `<li><a href="${ROOT}contact.html">Contact form</a></li>`}<li class="muted">Appleton, Wisconsin</li></ul></div>
     </div>
     <div class="legal">
       <a href="${ROOT}privacy.html">Privacy Policy</a><a href="${ROOT}terms.html">Terms of Service</a>

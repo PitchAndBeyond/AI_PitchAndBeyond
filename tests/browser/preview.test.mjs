@@ -332,6 +332,11 @@ for (const p of ["index.html", "contact.html", "privacy.html", "refunds.html"]) 
   ok(!/example\.com|@example/.test(text), p, "placeholder email visible");
   ok(await pg.locator('a[href^="mailto:"]').count() === 0, p, "mailto link shown without a configured address");
   ok(/Contact form/.test(await pg.locator(".site-footer").innerText()), p, "footer should link to the contact form");
+  // the company is based in Appleton, Wisconsin; events still take place in Boston
+  ok(/Appleton, Wisconsin/.test(await pg.locator(".site-footer").innerText()) && !/Boston, Massachusetts/.test(await pg.locator(".site-footer").innerText()), p, "footer location");
+  if (p === "contact.html") ok(/Location\s*Appleton, Wisconsin/.test(await pg.locator("main").innerText()), p, "contact page location");
+  if (p === "privacy.html") ok(/based in Appleton, Wisconsin, United States\. Our first events take place in Boston in 2027/.test(text), p, "privacy location");
+  if (p === "index.html") ok(/We launch in Boston, Massachusetts, in January 2027/.test(text), p, "launch city unchanged");
   if (p === "contact.html") ok(await pg.locator("[data-contact-email-row]").isHidden(), p, "Email row should be hidden");
   if (p === "privacy.html") ok(await pg.locator("[data-contact-email]").first().getAttribute("href") === "contact.html", p, "privacy contact link");
   await pg.close();

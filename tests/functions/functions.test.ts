@@ -490,6 +490,10 @@ Deno.test("ops_alert lists the issues and links to Admin → Operations; footers
   assertStringIncludes(renderEmail("ticket_confirmation", {}, "https://a.test").text, "ticket or presenter booking");
   assertStringIncludes(renderEmail("vip_welcome", {}, "https://a.test").html, "member of the Beyond Network");
   assertStringIncludes(renderEmail("waitlist_confirmation", {}, "https://a.test").text, "submitted a form");
+  // footer location: the company is in Appleton, Wisconsin (events still take place in Boston)
+  const w = renderEmail("waitlist_confirmation", {}, "https://a.test").html;
+  assertStringIncludes(w, "Appleton, Wisconsin");
+  assert(!w.includes("Boston, Massachusetts"));
 });
 
 Deno.test("Templates match the database CHECK list", async () => {
