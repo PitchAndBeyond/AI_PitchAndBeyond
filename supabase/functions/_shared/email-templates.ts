@@ -425,7 +425,7 @@ ${b.cta ? `<p style="margin:24px 0 8px;"><a href="${esc(ctaUrl)}" style="display
 </td></tr>
 <tr><td style="padding:20px 32px;border-top:1px solid #292929;font:13px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#B3B3B3;">
 More than an event. A network of opportunities.<br>
-<a href="${esc(base)}" style="color:#D4AF37;">${esc(base.replace(/^https?:\/\//, ""))}</a> · Boston, Massachusetts<br>
+<a href="${esc(base)}" style="color:#D4AF37;">${esc(base.replace(/^https?:\/\//, ""))}</a> · Appleton, Wisconsin<br>
 ${esc(footerReason(template))}</td></tr>
 </table></td></tr></table></body></html>`;
 
