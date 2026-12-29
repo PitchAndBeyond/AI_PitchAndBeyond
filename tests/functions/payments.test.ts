@@ -50,7 +50,11 @@ class FakeStripe implements StripeApi {
     this.sessions.push({ params, key });
     return Promise.resolve({ id: `cs_test_${this.sessions.length}`, url: `https://checkout.stripe.com/c/pay/cs_test_${this.sessions.length}` });
   }
-  getPaymentDetails(_pi: string) { return Promise.resolve({ chargeId: "ch_1", feeCents: 117 }); }
+  // Set feeFx to simulate a charge in another currency (fee in USD with Stripe's exchange rate).
+  feeFx: { currency: string; rate: number | null } | null = null;
+  getPaymentDetails(_pi: string) {
+    return Promise.resolve({ chargeId: "ch_1", feeCents: 117, ...(this.feeFx ? { feeCurrency: this.feeFx.currency, exchangeRate: this.feeFx.rate } : {}) });
+  }
   refund(pi: string, key: string, metadata: Row) { this.refunds.push({ pi, key, metadata }); return Promise.resolve({ id: "re_1" }); }
   verifyWebhook(raw: string, sig: string) { return this.verify(raw, sig); }
   customers: Row[] = []; portals: string[] = []; cancelled: string[] = [];
@@ -429,6 +433,21 @@ Deno.test("webhook: disputes recorded (created/updated/closed), idempotent; fail
   assertEquals((await h(await signed(dispute("charge.dispute.updated", "under_review")))).status, 500);
 });
 
+Deno.test("webhook: dispute fees from the balance transactions are recorded (European partner figures)", async () => {
+  const db = new FakeDb(); db.results.record_dispute = { result: "recorded", linked: "payment" };
+  const { h } = hook(db);
+  const ev = { id: "evt_dfee", type: "charge.dispute.created", livemode: false, data: { object: {
+    id: "dp_2", charge: "ch_1", payment_intent: "pi_A", amount: 5000, currency: "eur", reason: "fraudulent", status: "needs_response",
+    balance_transactions: [{ id: "txn_1", fee: 1500, currency: "usd", exchange_rate: 1.08 }, { id: "txn_2", fee: -1500, currency: "usd", exchange_rate: 1.08 }] } } };
+  assertEquals((await (await h(await signed(ev))).json()).result, "dispute_recorded");
+  assertEquals(db.named("record_dispute_fee"), [{ p_dispute: "dp_2", p_fee: 0, p_fee_currency: "usd", p_exchange_rate: 1.08 }]);
+  // no balance transactions yet: nothing recorded
+  const db2 = new FakeDb(); db2.results.record_dispute = { result: "recorded", linked: "payment" };
+  const { h: h2 } = hook(db2);
+  await h2(await signed({ ...ev, id: "evt_dfee2", data: { object: { ...ev.data.object, balance_transactions: [] } } }));
+  assertEquals(db2.named("record_dispute_fee").length, 0);
+});
+
 Deno.test("webhook: refunds of VIP invoice charges made in the Stripe dashboard are recorded", async () => {
   const ev = (o: Row) => ({ id: "evt_vr", type: "charge.refunded", livemode: false, data: { object: { id: "ch_9", amount_refunded: 499, ...o } } });
   let db = new FakeDb(); db.results.vip_record_invoice_refund = { result: "recorded" };
@@ -657,6 +676,24 @@ Deno.test("create-checkout: a referral token is attached server-side with the ve
   assertEquals(db.named("attach_checkout_session").length, 1);
   // the price never depends on the referral
   assertEquals(db.named("reserve_ticket")[0], { p_event: "ev-1", p_type: TT });
+});
+
+Deno.test("webhook: the Stripe fee's currency and exchange rate are recorded; a failure makes Stripe retry", async () => {
+  let db = new FakeDb(); db.results.confirm_checkout = { result: "confirmed" };
+  let { h, fake } = hook(db);
+  fake.feeFx = { currency: "usd", rate: 1.0812 };
+  assertEquals((await h(await signed(completed()))).status, 200);
+  assertEquals(db.named("record_payment_fee_details"), [{ p_session: "cs_test_A", p_fee_currency: "usd", p_exchange_rate: 1.0812 }]);
+  db = new FakeDb(); db.results.confirm_checkout = { result: "confirmed" };
+  ({ h } = hook(db));
+  await h(await signed(completed()));   // fee currency unknown → nothing recorded
+  assertEquals(db.named("record_payment_fee_details").length, 0);
+  db = new FakeDb(); db.results.confirm_checkout = { result: "confirmed" }; db.errors.record_payment_fee_details = { message: "db down" };
+  ({ h, fake } = hook(db)); fake.feeFx = { currency: "usd", rate: null };
+  const quiet = console.error; console.error = () => {};
+  let r: Response;
+  try { r = await h(await signed(completed())); } finally { console.error = quiet; }
+  assertEquals(r.status, 500);
 });
 
 Deno.test("webhook: Stripe's sales tax is recorded for the finance report; a failure makes Stripe retry", async () => {

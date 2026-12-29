@@ -2,7 +2,7 @@
 // and is the ONLY place a ticket gets confirmed. Answers non-2xx when it can't finish so Stripe retries
 // (that also covers events arriving before the data they refer to).
 import { admin } from "../_shared/http.ts";
-import { realStripe, type StripeApi, type StripeEvent } from "../_shared/stripe.ts";
+import { type PaymentDetails, realStripe, type StripeApi, type StripeEvent } from "../_shared/stripe.ts";
 import type { Db } from "../_shared/form.ts";
 
 export interface WebhookDeps { db: () => Db; stripe: () => StripeApi }
@@ -21,7 +21,7 @@ const ours = (o: Record<string, any>) => o?.metadata?.app === "aipb";
 
 async function confirmSession(db: Db, stripe: StripeApi, s: Record<string, any>, livemode: boolean) {
   const pi: string | null = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id ?? null;
-  const details = pi ? await stripe.getPaymentDetails(pi) : { chargeId: null, feeCents: null };
+  const details: PaymentDetails = pi ? await stripe.getPaymentDetails(pi) : { chargeId: null, feeCents: null };
   const name = (s.custom_fields ?? []).find((f: any) => f.key === "attendee_name")?.text?.value ?? s.customer_details?.name ?? null;
   const args = {
     p_session: s.id, p_payment_intent: pi, p_charge: details.chargeId, p_amount_total: s.amount_total ?? 0,
@@ -38,6 +38,11 @@ async function confirmSession(db: Db, stripe: StripeApi, s: Record<string, any>,
   // Sales tax Stripe collected, for the event finance report (prices are tax-inclusive).
   if (["confirmed", "already"].includes(r.result) && typeof s.total_details?.amount_tax === "number") {
     await rpc(db, "record_payment_tax", { p_session: s.id, p_tax: s.total_details.amount_tax });
+  }
+  // The fee's currency and Stripe's exchange rate, so partner figures can convert the fee into the event's currency.
+  if (["confirmed", "already"].includes(r.result) && details.feeCurrency) {
+    await rpc(db, "record_payment_fee_details", { p_session: s.id, p_fee_currency: details.feeCurrency,
+      p_exchange_rate: details.exchangeRate ?? null });
   }
   if (r.result === "refund_required") {
     if ((s.amount_total ?? 0) > 0 && pi) {
@@ -140,6 +145,13 @@ export async function handleEvent(event: StripeEvent, db: Db, stripe: StripeApi)
         p_payment_intent: typeof o.payment_intent === "string" ? o.payment_intent : o.payment_intent?.id ?? null,
         p_amount: o.amount ?? 0, p_currency: o.currency ?? "usd", p_reason: o.reason ?? null, p_status: o.status ?? "unknown",
         p_livemode: event.livemode });
+      // Dispute fees (and their reversal when won) are in the dispute's balance transactions: kept for partner figures.
+      const bts = Array.isArray(o.balance_transactions) ? o.balance_transactions.filter((b: any) => b && typeof b === "object") : [];
+      if (bts.length) {
+        await rpc(db, "record_dispute_fee", { p_dispute: o.id,
+          p_fee: bts.reduce((n: number, b: any) => n + (Number.isInteger(b.fee) ? b.fee : 0), 0),
+          p_fee_currency: bts[0].currency ?? null, p_exchange_rate: bts[0].exchange_rate ?? null });
+      }
       return `dispute_${r.result}`;
     }
     case "charge.refunded": {
