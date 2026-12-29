@@ -1,7 +1,7 @@
 // Sign-in with Supabase Auth (email + password, or "Continue with LinkedIn" when that provider is on), then MFA (TOTP)
-// for admins. LinkedIn sign-in only proves who the person is (aal1): admins still need their authenticator code.
+// for admins and managing partners. LinkedIn sign-in only proves who the person is (aal1): they still need their authenticator code.
 // The database requires the authenticator code in this session (aal2 + "totp", migration 35) for every privileged
-// permission (admins, city managers, door staff), so this page only
+// permission (admins, city managers, door staff, managing partners), so this page only
 // makes that step convenient; skipping it in the browser gains nothing.
 import { getClient, totpVerified } from "./supabase.js";
 import { continueWithLinkedIn, linkedinButtonState, linkedinErrorText, linkedinReturnError } from "./vip-common.js";
@@ -51,8 +51,12 @@ if (!c) {
   async function afterSignIn(){
     const roles = await Promise.all(["admin", "super_admin", "city_manager", "event_staff"].map(r => c.rpc("has_role", { r })));
     const [a, s, mgr, staff] = roles.map(r => r.data === true);
+    // Managing partners (active assignment, decided by the database) need the authenticator code too (migration 39).
+    const { data: pa } = await c.rpc("my_partner_access");
+    const partner = Boolean(pa?.role);
     if (!(a || s) && (mgr || staff)) NEXT = SAFE_NEXT.startsWith("admin/check-in.html") ? SAFE_NEXT : "admin/check-in.html";
-    if (!(a || s || mgr || staff)) {
+    else if (!(a || s) && partner) NEXT = SAFE_NEXT && !SAFE_NEXT.startsWith("admin/") ? SAFE_NEXT : "partner.html";
+    if (!(a || s || mgr || staff || partner)) {
       // Members and ordinary accounts: back to where they came from (e.g. vip.html), or their dashboard. No MFA step.
       location.href = SAFE_NEXT && !SAFE_NEXT.startsWith("admin/") ? SAFE_NEXT : "dashboard.html";
       return;

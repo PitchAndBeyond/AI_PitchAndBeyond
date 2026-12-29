@@ -714,6 +714,60 @@ Do not allow users to assign themselves privileged roles.
 
 VIP access must be calculated from verified membership records, not user-editable profile fields.
 
+### European Managing Partner (migration 39)
+
+A European Managing Partner is an existing VIP member whom an administrator assigns to run events in specific European
+locations. Built so a later `city_partner` role can reuse the same tables (`partner_assignments.role_key`).
+
+**Assignment and access**
+- Admin → Managing partners: search VIP members, assign with a start date and an optional end date (inclusive), change
+  the dates, or revoke. Revoking or removing a location takes effect on the partner's next request, including for past events.
+- Access is computed on every request (`partner_state()`: revoked / scheduled / active / ended), never stored as a status.
+- The partner must sign in with the authenticator code (the same `has_mfa()` rule as admins). Super admins already need it.
+- Partner roles can't be granted through `user_roles`: only the Managing partners page assigns them.
+
+**Locations**
+- Manual only: cities ticked by an admin. There is no access by country or region; a new city stays invisible until ticked.
+- Optional single-event overrides: give access to one event elsewhere, or hide one event of an assigned city.
+- A city or event belongs to at most one open assignment.
+- Visible events = events in assigned cities + granted events − excluded events (`partner_event_ids()`).
+
+**Data groups** (all off by default; one-click "European partnership model" preset turns all on)
+Tickets sold · Gross sales and refunds · Event revenue · Processing fees · VAT · Cost details · Distributable profit and the
+50/50 split · Sponsorships · Payouts · Cost approvals (needs Cost details). Enforced in the database: a group that is off is
+absent from every answer, not zeroed. Every change is in the audit log with who, when, before and after.
+
+**Figures** (each event in its own currency, integer cents)
+- Revenue = ticket sales − refunds − chargebacks. VIP membership payments never count.
+- Processing fees = the actual Stripe fee per payment and per dispute, converted to the event currency with Stripe's
+  exchange rate on that balance transaction (recorded by the webhook).
+- VAT = revenue × rate ÷ (1 + rate), using the rate a super admin sets for the event (prices include VAT). No rate, no payout.
+- Shared expenses = processing fees + VAT + approved shared costs. Sponsorships the partner secured add to the profit.
+- Distributable profit = revenue + partner sponsorships − shared expenses. Split 50/50; a loss is shared too.
+- Rounding: converted fees and VAT round half up; each payout line gives the partner its amount ÷ 2 rounded toward zero, and
+  HQ keeps the odd cent.
+
+**Costs** (super admins submit, edit and delete; the partner approves)
+- Fields: amount, currency (= the event's), category, description, event or regional, shared or individual, incurred by HQ or partner, receipt.
+- Receipts live in the private `partner-receipts` bucket under the cost id; read through 60-second signed URLs.
+- Shared: draft → pending → approved or rejected (reason required). Individual: recorded only, never in the split.
+- Editing a pending or approved cost sends it back to pending; every version is kept (`partner_cost_versions`).
+- Nobody approves a cost they submitted, created or last edited. Super admins see a warning when a partner has pending costs
+  but Cost approvals is off or their access isn't active.
+- Emails (queued for Resend): "cost waiting for approval" to the partner, "cost approved/rejected" to the submitter.
+
+**Sponsorships**: entered by super admins only, and only financial sponsorships the partner secured. HQ's own sponsorships
+and refreshment sponsorships are not recorded.
+
+**Payouts**: one per event, due 14 days after the event (in the event's time zone). Lines are frozen when created. Anything
+that changes later (late refunds, chargebacks, fee or VAT changes, costs approved or edited after the payout, sponsorships)
+becomes an adjustment line on the next payout in the same currency. A negative total is carried into the next payout.
+Payments happen outside the website and are recorded with a reference.
+
+**Partner dashboard** (`partner.html`): read-only apart from cost approvals. Per event, totals by month and to date,
+regional items, sponsorships, costs and payouts — only for the groups switched on. Partners never see attendee personal
+data, VIP revenue, HQ's individual costs, drafts or other partners' data.
+
 ---
 
 ## 13. User dashboard

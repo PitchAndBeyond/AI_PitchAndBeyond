@@ -2,10 +2,15 @@
 // deliberately (see SETUP.md "Switching to live mode").
 import Stripe from "npm:stripe@23.4.0";
 
+export interface PaymentDetails {
+  chargeId: string | null; feeCents: number | null; feeCurrency?: string | null; exchangeRate?: number | null;
+}
+
 export interface StripeApi {
   createCheckoutSession(params: Record<string, unknown>, idempotencyKey: string): Promise<{ id: string; url: string | null }>;
-  // Payment intent with latest_charge.balance_transaction expanded (for the Stripe fee).
-  getPaymentDetails(paymentIntentId: string): Promise<{ chargeId: string | null; feeCents: number | null }>;
+  // Payment intent with latest_charge.balance_transaction expanded: the Stripe fee, in the balance transaction's
+  // (settlement) currency, and Stripe's exchange rate from the charge currency when a conversion happened.
+  getPaymentDetails(paymentIntentId: string): Promise<PaymentDetails>;
   refund(paymentIntentId: string, idempotencyKey: string, metadata: Record<string, string>): Promise<{ id: string }>;
   verifyWebhook(rawBody: string, signature: string): Promise<StripeEvent>;
   // VIP membership
@@ -46,7 +51,9 @@ export function realStripe(env: (k: string) => string | undefined = k => Deno.en
       const p = await stripe.paymentIntents.retrieve(pi, { expand: ["latest_charge.balance_transaction"] });
       const charge = p.latest_charge as Stripe.Charge | null;
       const bt = charge?.balance_transaction as Stripe.BalanceTransaction | null | undefined;
-      return { chargeId: charge?.id ?? null, feeCents: bt && typeof bt === "object" ? bt.fee : null };
+      const known = bt && typeof bt === "object";
+      return { chargeId: charge?.id ?? null, feeCents: known ? bt.fee : null, feeCurrency: known ? bt.currency : null,
+        exchangeRate: known ? bt.exchange_rate ?? null : null };
     },
     async refund(pi, idempotencyKey, metadata) {
       const r = await stripe.refunds.create({ payment_intent: pi, reason: "requested_by_customer", metadata }, { idempotencyKey });

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partner dashboard — AI Pitch &amp; Beyond</title>
+<meta name="description" content="Event figures, costs to approve and payouts for AI Pitch &amp; Beyond managing partners.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/main.css">
+<script type="module" src="assets/js/layout.js"></script>
+<script type="module" src="assets/js/partner.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Partner dashboard</h1>
+    <p class="form-msg" id="pt-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="pt" hidden>
+      <p class="lede" id="pt-who"></p>
+      <p class="muted" id="pt-scope"></p>
+      <div id="pt-none" hidden class="notice"><p>AI Pitch &amp; Beyond hasn't shared any figures with you yet. The team decides which data you can see for each location.</p></div>
+
+      <section id="pt-approve-sec" hidden aria-labelledby="pt-approve-h">
+        <h2 class="admin-h" id="pt-approve-h">Costs to approve</h2>
+        <p class="muted">Shared costs count toward the 50/50 split only after you approve them. Rejecting needs a reason.</p>
+        <p class="form-msg" id="pt-approve-msg" role="status" aria-live="polite" hidden></p>
+        <div class="ep-panel" id="pt-approve"></div>
+      </section>
+
+      <section id="pt-totals-sec" hidden aria-labelledby="pt-totals-h">
+        <h2 class="admin-h" id="pt-totals-h">Totals to date</h2>
+        <div id="pt-totals"></div>
+      </section>
+
+      <section id="pt-events-sec" aria-labelledby="pt-events-h">
+        <h2 class="admin-h" id="pt-events-h">Events</h2>
+        <p class="muted">Only events at the locations assigned to you. Amounts are in each event's currency.</p>
+        <div class="table-wrap" id="pt-events"></div>
+      </section>
+
+      <section id="pt-months-sec" hidden aria-labelledby="pt-months-h">
+        <h2 class="admin-h" id="pt-months-h">By month</h2>
+        <div class="table-wrap" id="pt-months"></div>
+      </section>
+
+      <section id="pt-regional-sec" hidden aria-labelledby="pt-regional-h">
+        <h2 class="admin-h" id="pt-regional-h">Regional (not tied to one event)</h2>
+        <div class="table-wrap" id="pt-regional"></div>
+      </section>
+
+      <section id="pt-spons-sec" hidden aria-labelledby="pt-spons-h">
+        <h2 class="admin-h" id="pt-spons-h">Sponsorships you secured</h2>
+        <div class="table-wrap" id="pt-spons"></div>
+      </section>
+
+      <section id="pt-costs-sec" hidden aria-labelledby="pt-costs-h">
+        <h2 class="admin-h" id="pt-costs-h">Costs</h2>
+        <p class="muted">Pending, rejected and individual costs never change the split.</p>
+        <div class="table-wrap" id="pt-costs"></div>
+      </section>
+
+      <section id="pt-payouts-sec" hidden aria-labelledby="pt-payouts-h">
+        <h2 class="admin-h" id="pt-payouts-h">Payouts</h2>
+        <p class="muted">Each payout is due 14 days after its event. Changes after a payout appear as separate lines on the next one.</p>
+        <div class="table-wrap" id="pt-payouts"></div>
+      </section>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Managing partners — Admin — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/admin-managing-partners.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Managing partners</h1>
+    <nav class="admin-nav" aria-label="Admin sections"><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="vip.html">VIP Club</a><a href="partners.html">Partners</a><a href="managing-partners.html" aria-current="page">Managing partners</a><a href="partner-finance.html">Partner finance</a><a href="affiliates.html">Affiliates</a><a href="media.html">Media</a><a href="check-in.html">Check-in</a><a href="operations.html">Operations</a></nav>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <p class="muted">A European Managing Partner sees only the locations you assign and only the data groups you switch on. Nothing is visible by default. Every change takes effect immediately and is written to the audit log.</p>
+
+      <h2 class="admin-h">Assign a partner</h2>
+      <form class="form form--wide" id="find-form" novalidate>
+        <div class="admin-bar">
+          <div class="field"><label for="find-q">Search VIP members by name or email</label><input id="find-q" name="q" type="search" minlength="2" required autocomplete="off"></div>
+          <button class="btn btn--ghost" type="submit">Search members</button>
+        </div>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+      <div class="table-wrap" id="find-list" hidden></div>
+      <form class="form form--wide" id="assign-form" novalidate hidden>
+        <p id="assign-who"></p>
+        <div class="admin-bar">
+          <div class="field"><label for="as-start">Start date</label><input id="as-start" name="start" type="date" required></div>
+          <div class="field"><label for="as-end">End date (optional)</label><input id="as-end" name="end" type="date"></div>
+          <button class="btn btn--primary" type="submit">Assign as European Managing Partner</button>
+        </div>
+        <p class="form-note">They need to sign in with their authenticator app code to open the partner dashboard. All data groups start switched off.</p>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Partners</h2>
+      <div class="table-wrap" id="pa-list"></div>
+      <div id="pa-detail"></div>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

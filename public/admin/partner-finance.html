@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partner finance — Admin — AI Pitch &amp; Beyond</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/css/main.css">
+<script type="module" src="../assets/js/layout.js"></script>
+<script type="module" src="../assets/js/admin-partner-finance.js"></script>
+</head>
+<body>
+<main id="main">
+  <section class="section--tight"><div class="wrap">
+    <h1>Partner finance</h1>
+    <nav class="admin-nav" aria-label="Admin sections"><a href="index.html">Records</a><a href="events.html">Events and tickets</a><a href="vip.html">VIP Club</a><a href="partners.html">Partners</a><a href="managing-partners.html">Managing partners</a><a href="partner-finance.html" aria-current="page">Partner finance</a><a href="affiliates.html">Affiliates</a><a href="media.html">Media</a><a href="check-in.html">Check-in</a><a href="operations.html">Operations</a></nav>
+    <p class="form-msg" id="admin-status" role="status" aria-live="polite">Checking your access…</p>
+    <div id="app" hidden>
+      <p class="muted">Super administrators only. Costs, sponsorships and payouts for European Managing Partners. Figures are calculated by the database in each event's currency (integer cents): revenue after refunds and chargebacks, minus Stripe fees, VAT and approved shared costs, plus partner sponsorships, split 50/50. Each payout line gives the partner half, rounded toward zero; HQ keeps the odd cent.</p>
+      <div id="warnings"></div>
+
+      <div class="admin-bar">
+        <div class="field"><label for="pf-partner">Partner</label><select id="pf-partner"></select></div>
+      </div>
+
+      <h2 class="admin-h">Costs</h2>
+      <div class="admin-bar">
+        <div class="field"><label for="cf-status">Status</label><select id="cf-status"><option value="">Any status</option><option value="draft">Draft</option><option value="pending">Pending approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="recorded">Individual (recorded)</option></select></div>
+        <div class="field"><label for="cf-scope">Partner</label><select id="cf-scope"><option value="">Every partner</option><option value="selected">The partner chosen above</option></select></div>
+        <div class="field"><label for="cf-event">Event</label><select id="cf-event"><option value="">Any event</option></select></div>
+        <button class="btn btn--ghost" type="button" id="cf-load">Show costs</button>
+      </div>
+      <div class="table-wrap" id="cost-list"></div>
+
+      <h3 id="cost-form-h">Add a cost</h3>
+      <form class="form form--wide" id="cost-form" novalidate>
+        <input type="hidden" name="id">
+        <div class="field"><label for="co-event">Event</label><select id="co-event" name="event"></select></div>
+        <div class="admin-bar">
+          <div class="field"><label for="co-amount">Amount</label><input id="co-amount" name="amount" type="number" min="0.01" step="0.01" required inputmode="decimal"></div>
+          <div class="field"><label for="co-currency">Currency</label><input id="co-currency" name="currency" maxlength="3" required autocomplete="off"></div>
+        </div>
+        <div class="field"><label for="co-category">Category</label><select id="co-category" name="category" required></select></div>
+        <div class="field"><label for="co-desc">Description</label><input id="co-desc" name="description" maxlength="300" required></div>
+        <fieldset class="field"><legend>Shared or individual</legend>
+          <label class="check"><input type="radio" name="type" value="shared" checked> <span>Shared: deducted before the 50/50 split once the partner approves it</span></label>
+          <label class="check"><input type="radio" name="type" value="individual"> <span>Individual: recorded for reference only, never affects the split</span></label>
+        </fieldset>
+        <div class="field"><label for="co-by">Incurred by</label><select id="co-by" name="incurred_by"><option value="hq">AI Pitch &amp; Beyond (HQ)</option><option value="partner">The partner</option></select></div>
+        <div class="field"><label for="co-receipt">Receipt (optional: PDF, JPEG, PNG or WebP, up to 10 MB)</label><input id="co-receipt" name="receipt" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></div>
+        <div class="ep-actions">
+          <button class="btn btn--primary" type="submit" data-submit="1">Submit for approval</button>
+          <button class="btn btn--ghost" type="submit" data-submit="0">Save as draft</button>
+          <button class="btn btn--ghost" type="button" id="co-cancel" hidden>Cancel editing</button>
+        </div>
+        <p class="form-note">Editing an approved cost sends it back to the partner for approval; the old version stays in the history. Individual costs are saved without approval.</p>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+      <div id="cost-versions"></div>
+
+      <h2 class="admin-h">Event VAT and currency</h2>
+      <p class="muted">Ticket prices include VAT: VAT = revenue × rate ÷ (1 + rate). No payout can be created until the rate is set. The currency can't change once a payment exists.</p>
+      <div class="table-wrap" id="vat-list"></div>
+
+      <h2 class="admin-h">Figures by event</h2>
+      <div class="table-wrap" id="fig-list"></div>
+
+      <h2 class="admin-h">Sponsorships secured by the partner</h2>
+      <p class="muted">Only financial sponsorships the partner secured. They add to distributable profit. HQ's own sponsorships and refreshment sponsorships are not recorded here.</p>
+      <div class="table-wrap" id="sp-list"></div>
+      <form class="form form--wide" id="sp-form" novalidate>
+        <input type="hidden" name="id">
+        <div class="field"><label for="sp-event">Event</label><select id="sp-event" name="event"></select></div>
+        <div class="field"><label for="sp-name">Sponsor</label><input id="sp-name" name="sponsor" maxlength="160" required></div>
+        <div class="admin-bar">
+          <div class="field"><label for="sp-amount">Amount</label><input id="sp-amount" name="amount" type="number" min="0.01" step="0.01" required inputmode="decimal"></div>
+          <div class="field"><label for="sp-currency">Currency</label><input id="sp-currency" name="currency" maxlength="3" required autocomplete="off"></div>
+          <div class="field"><label for="sp-date">Received on</label><input id="sp-date" name="received" type="date"></div>
+        </div>
+        <div class="field"><label for="sp-notes">Notes (optional)</label><input id="sp-notes" name="notes" maxlength="300"></div>
+        <div class="ep-actions"><button class="btn btn--ghost" type="submit">Save sponsorship</button><button class="btn btn--ghost" type="button" id="sp-cancel" hidden>Cancel editing</button></div>
+        <p class="form-msg" role="status" aria-live="polite" hidden></p>
+      </form>
+
+      <h2 class="admin-h">Payouts</h2>
+      <p class="muted">A payout is due 14 days after its event and freezes its lines. Late refunds, chargebacks, costs approved after the payout and the partner's half of a loss go on the next payout as separate lines. Pay outside the website, then record the payment here.</p>
+      <p class="form-msg" id="po-msg" role="status" aria-live="polite" hidden></p>
+      <div id="po-preview"></div>
+      <div class="table-wrap" id="po-list"></div>
+    </div>
+  </div></section>
+</main>
+</body>
+</html>

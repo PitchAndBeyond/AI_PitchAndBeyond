@@ -363,6 +363,36 @@ Object.assign(TEMPLATES, {
   }),
 } satisfies Record<string, (p: P) => Body>);
 
+// ---------- European Managing Partner (migration 39) ----------
+// Sent to the partner when a shared cost waits for their approval, and to the super administrator who submitted it
+// when it is approved or rejected. Amounts, the cost's own description and the event name only: no attendee details.
+const COST_CATEGORY: Record<string, string> = { venue: "Venue rental", av_production: "Audio, video and production",
+  catering: "Catering", marketing: "Marketing", printing: "Printing", travel: "Travel", staff: "Staff",
+  city_partner: "City partner pay", insurance: "Insurance", software: "Software", other: "Other" };
+Object.assign(TEMPLATES, {
+  partner_cost_pending: (p: P) => ({
+    subject: `A cost of ${money(p.amount_cents, p.currency)} is waiting for your approval`,
+    heading: `Hi ${s(p.name, 80)},`,
+    paragraphs: [
+      `AI Pitch & Beyond submitted a shared cost for your approval: ${money(p.amount_cents, p.currency)} for ${COST_CATEGORY[String(p.category)] ?? "Other"} (${s(p.description, 300)}).`,
+      `Event: ${s(p.event)}.`,
+      "Shared costs only count toward the 50/50 split after you approve them. Open your partner dashboard to see the receipt and approve or reject the cost.",
+    ],
+    cta: { label: "Review costs to approve", path: "/partner.html" },
+  }),
+  partner_cost_decided: (p: P) => ({
+    subject: p.decision === "approved" ? `Cost approved: ${money(p.amount_cents, p.currency)}` : `Cost rejected: ${money(p.amount_cents, p.currency)}`,
+    heading: p.decision === "approved" ? "The partner approved a cost." : "The partner rejected a cost.",
+    paragraphs: [
+      `${s(p.partner, 120)} ${p.decision === "approved" ? "approved" : "rejected"} the cost of ${money(p.amount_cents, p.currency)} (${s(p.description, 300)}) for ${s(p.event)}.`,
+      ...(p.decision === "approved"
+        ? ["It now counts toward the event's distributable profit. If its event was already paid out, it is added to the partner's next payout as an adjustment."]
+        : [`Reason: ${s(p.reason, 500)}`, "A rejected cost never counts toward the split. You can edit it and submit it again."]),
+    ],
+    cta: { label: "Open partner costs", path: "/admin/partner-finance.html" },
+  }),
+} satisfies Record<string, (p: P) => Body>);
+
 // ---------- Operations (Phase A) ----------
 // Sent only to the address an administrator set in Admin → Operations. Issue texts are written by ops_health()
 // and contain counts and job names only, never customer details.
@@ -391,6 +421,8 @@ export function footerReason(template: string): string {
   }
   if (template === "city_partner_application_admin") return "You're receiving this because this address receives City Partner notifications.";
   if (template.startsWith("affiliate_")) return "You're receiving this because you have an AI Pitch & Beyond affiliate account.";
+  if (template === "partner_cost_pending") return "You're receiving this because you're an AI Pitch & Beyond managing partner with cost approval access.";
+  if (template === "partner_cost_decided") return "You're receiving this because you submitted this cost for partner approval.";
   if (template === "team_new_submission") return "You're receiving this because this address is set for team notifications in the admin dashboard.";
   return "You're receiving this because you submitted a form on our website.";
 }

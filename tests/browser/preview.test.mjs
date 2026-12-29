@@ -91,7 +91,7 @@ for (const p of pages) {
   ok(info.overflow <= 0, p, `horizontal scroll at 375px (${info.overflow}px)`);
   ok(info.eyebrowCaps === 0, p, "uppercase text found");
   ok(info.styleAttrs === 0, p, "inline style attribute (blocked by CSP)");
-  const NOINDEX = ["login.html", "404.html", "ticket.html", "presenter-pay.html", "checkout-success.html", "checkout-cancel.html", "dashboard.html", "network.html", "affiliate.html"];
+  const NOINDEX = ["login.html", "404.html", "ticket.html", "presenter-pay.html", "checkout-success.html", "checkout-cancel.html", "dashboard.html", "network.html", "affiliate.html", "partner.html"];
   if (p.startsWith("admin/") || NOINDEX.includes(p)) ok(/noindex/.test(info.robots), p, "should be noindex");
   else {
     ok(info.desc.length > 30, p, "missing meta description");

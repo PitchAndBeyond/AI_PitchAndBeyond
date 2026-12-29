@@ -254,7 +254,7 @@ textarea{min-height:7rem;resize:vertical;line-height:1.5}
 .tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--text-2);font:inherit;padding:.75rem .9rem;min-height:44px;cursor:pointer}
 .tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--gold)}
 .tabs .count{color:var(--gold-2);font-size:.85rem;margin-left:.3rem}
-.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-sm)}
+.table-wrap{position:relative;overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-sm)}
 table.data{width:100%;border-collapse:collapse;font-size:.92rem}
 table.data th,table.data td{padding:.65rem .75rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
 table.data th{color:var(--text-2);font-weight:600;background:var(--bg-2);white-space:nowrap}
@@ -632,3 +632,29 @@ table.data input[type="checkbox"]{width:1.15rem;height:1.15rem;min-height:0}
 .aff-row-actions{display:flex;flex-wrap:wrap;gap:.3rem}
 .aff-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);padding:var(--s3);margin:var(--s2) 0}
 .aff-panel h3{margin-top:0}
+
+/* ---------- European Managing Partner (partner.html, admin/managing-partners.html, admin/partner-finance.html) ---------- */
+.ep-tag{display:inline-block;font-size:.8rem;font-weight:600;border:1px solid var(--border);border-radius:99px;padding:.05rem .55rem;color:var(--text-2);white-space:nowrap}
+.ep-tag[data-status="active"],.ep-tag[data-status="approved"],.ep-tag[data-status="paid"]{color:var(--ok);border-color:var(--ok)}
+.ep-tag[data-status="pending"],.ep-tag[data-status="scheduled"],.ep-tag[data-status="draft"]{color:var(--gold);border-color:var(--gold-2)}
+.ep-tag[data-status="rejected"],.ep-tag[data-status="revoked"],.ep-tag[data-status="ended"],.ep-tag[data-status="carried_forward"]{color:var(--danger);border-color:var(--danger)}
+.ep-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);padding:var(--s3);margin:var(--s2) 0}
+.ep-panel h3{margin-top:0}
+.ep-panel h4{margin:var(--s3) 0 var(--s1)}
+.ep-perms{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:var(--s2);margin:var(--s2) 0}
+.ep-perms .check{align-items:flex-start}
+.ep-perms small{display:block;color:var(--text-2);font-size:.82rem}
+.ep-locations{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--s1) var(--s3);margin:var(--s1) 0 var(--s2)}
+.ep-locations fieldset{border:0;padding:0;margin:0;display:grid;gap:.4rem}
+.ep-locations legend{color:var(--text-2);font-size:.85rem;margin-bottom:.2rem}
+.ep-actions{display:flex;flex-wrap:wrap;gap:var(--s1);align-items:center;margin:var(--s2) 0}
+.ep-row-actions{display:flex;flex-wrap:wrap;gap:.3rem}
+.ep-approve{display:grid;gap:var(--s1);padding:var(--s2) 0;border-bottom:1px solid var(--border)}
+.ep-approve:last-child{border-bottom:0}
+.ep-approve h3{margin:0;font-size:1.1rem}
+.ep-approve p{margin:0}
+.ep-approve textarea{min-height:5rem}
+.ep-num{text-align:right!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ep-neg{color:var(--danger)}
+.ep-audit td{font-size:.85rem}
+.ep-audit code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;color:var(--text-2)}

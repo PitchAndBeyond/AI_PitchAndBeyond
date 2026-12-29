@@ -107,6 +107,9 @@ async function accountMenu(){
   // Affiliates only (the database decides): a link to their portal. Never shown to anyone else.
   const { data: aff } = await c.rpc("has_role", { r: "affiliate" });
   if (aff === true) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}affiliate.html"${current("affiliate.html") ? ' aria-current="page"' : ""}>Affiliate portal</a></li>`);
+  // Managing partners only (active assignment, decided by the database): a link to their dashboard.
+  const { data: pa } = await c.rpc("my_partner_access");
+  if (pa?.role) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}partner.html"${current("partner.html") ? ' aria-current="page"' : ""}>Partner dashboard</a></li>`);
   if (data === true) li.insertAdjacentHTML("beforebegin", `<li><a href="${ROOT}admin/index.html">Admin</a></li>`);
   else {
     const { data: staff } = await c.rpc("has_role", { r: "event_staff" });

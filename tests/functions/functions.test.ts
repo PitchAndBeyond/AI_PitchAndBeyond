@@ -92,6 +92,22 @@ const goodStartup = {
 };
 
 // ---------- request pipeline ----------
+Deno.test("emails: partner cost approval emails carry the amount, cost and event, never attendee details", () => {
+  const pending = renderEmail("partner_cost_pending", { name: "Petra Partner", amount_cents: 8000, currency: "eur", category: "venue",
+    description: "Venue rental <b>", event: "AI Pitch Night: Profitable (Berlin, Nov 2026)" }, "https://aipitchandbeyond.com");
+  assertEquals(pending.subject, "A cost of €80.00 is waiting for your approval");
+  assert(pending.html.includes("Venue rental (Venue rental &lt;b&gt;)") && pending.html.includes("https://aipitchandbeyond.com/partner.html"));
+  assert(pending.text.includes("Event: AI Pitch Night: Profitable (Berlin, Nov 2026)."));
+  const rejected = renderEmail("partner_cost_decided", { name: "Owner", decision: "rejected", reason: "Not agreed in advance", amount_cents: 3000,
+    currency: "eur", description: "Ads", event: "Regional (not tied to one event)", partner: "Petra Partner" }, "https://aipitchandbeyond.com");
+  assertEquals(rejected.subject, "Cost rejected: €30.00");
+  assert(rejected.text.includes("Reason: Not agreed in advance") && rejected.html.includes("/admin/partner-finance.html"));
+  const approved = renderEmail("partner_cost_decided", { decision: "approved", amount_cents: 3000, currency: "eur", description: "Ads",
+    event: "E", partner: "Petra Partner" }, "https://aipitchandbeyond.com");
+  assertEquals(approved.subject, "Cost approved: €30.00");
+  assert(!approved.text.includes("Reason:"));
+});
+
 Deno.test("CORS: allowed origin echoed, others get the first allowed origin", async () => {
   const a = await run(contact, null, { method: "OPTIONS" });
   assertEquals(a.headers.get("access-control-allow-origin"), "https://aipitch.test");
@@ -458,7 +474,7 @@ Deno.test("Templates: every template renders, payload is escaped, text has no HT
   for (const t of TEMPLATE_NAMES) {
     const X = "<script>x</script>";
     const fields = ["name", "startup_name", "event_label", "organization", "company", "event_when", "venue", "venue_address",
-      "city", "ticket_kind", "deadline", "complimentary_until", "period_end"];
+      "city", "ticket_kind", "deadline", "complimentary_until", "period_end", "description", "event", "partner"];
     const payload: Record<string, unknown> = Object.fromEntries(fields.map(f => [f, X]));
     Object.assign(payload, { ticket_path: "/ticket.html?t=abc", pay_path: "/presenter-pay.html?p=abc", event_path: "/event.html?e=x",
       amount_cents: 2900, price_cents: 5900, currency: "usd", reason: t === "ticket_cancelled" ? "event_cancelled" : undefined, paid: true,
