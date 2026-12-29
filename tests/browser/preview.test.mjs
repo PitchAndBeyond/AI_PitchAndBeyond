@@ -103,8 +103,8 @@ for (const p of pages) {
     // completed legal documents: no template notice, no unfilled [placeholders], one shared date
     const text = await page.locator("main").innerText();
     ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "legal page still has a template notice or [placeholder]");
-    // privacy and terms were revised for the affiliate program (December 16, 2026); the others are unchanged
-    const updated = ["privacy.html", "terms.html"].includes(p) ? "December 16, 2026" : "December 15, 2026";
+    // pages naming the operating company were revised for the new name and address (December 29, 2026); the others are unchanged
+    const updated = ["privacy.html", "terms.html", "membership-terms.html", "presenter-terms.html", "accessibility.html"].includes(p) ? "December 29, 2026" : "December 15, 2026";
     ok(text.includes(`Effective December 15, 2026 · Last updated ${updated}`), p, "legal page date");
     ok(!/Legal business name|requires legal review/i.test(text), p, "template wording left");
   }
@@ -117,7 +117,7 @@ for (const p of pages) {
     const text = await page.locator("main").innerText();
     ok(!info.notice && !/\[[^\]]*\]/.test(text), p, "privacy policy still has a template notice or [placeholder]");
     ok(/until you disconnect LinkedIn or delete your account/.test(text) && /never refresh it in the background/.test(text), p, "LinkedIn retention and refresh");
-    ok(/ACI Ventures, LLC/.test(text) && /30 Lake Shore Ct, Boston, MA 02135/.test(text) && /Effective December 15, 2026/.test(text), p, "privacy policy business details");
+    ok(/EraOrbit LLC, 2800 E Enterprise Ave, Ste 333, Appleton, WI 54913/.test(text) && !/ACI Ventures|Lake Shore/.test(text) && /Effective December 15, 2026/.test(text), p, "privacy policy business details");
     // passkeys: what Supabase stores, no biometrics, deleted with the account, not admin MFA
     ok(/Passkeys \(optional\)/.test(text) && /fingerprint, face or PIN never leaves your device/.test(text)
        && /public key and ID/.test(text) && /your login \(including any passkeys\)/.test(text)
@@ -127,7 +127,7 @@ for (const p of pages) {
   }
   if (p === "affiliate-terms.html") {   // affiliate program: disclosure, 15-day consented cookie, rates, reversals, payouts
     const text = await page.locator("main").innerText();
-    ok(/ACI Ventures, LLC/.test(text) && /Effective December 16, 2026/.test(text) && /earn a commission/.test(text)
+    ok(/run by EraOrbit LLC/.test(text) && /Effective December 16, 2026 · Last updated December 29, 2026/.test(text) && /earn a commission/.test(text)
        && /Endorsement Guides/.test(text) && /\$5 per General Admission ticket and \$10 per presenter ticket/.test(text)
        && /only if they allow it/i.test(text) && /first referral wins/i.test(text) && /30 days have passed/.test(text)
        && /no commission on complimentary tickets/i.test(text) && /never receive the names, contact or payment details/.test(text), p, "affiliate terms essentials");
@@ -139,7 +139,7 @@ for (const p of pages) {
   }
   if (p === "terms.html") {
     const text = await page.locator("main").innerText();
-    ok(/ACI Ventures, LLC/.test(text) && /18 or older/.test(text) && /can't be transferred, resold/.test(text)
+    ok(/EraOrbit LLC, 2800 E Enterprise Ave, Ste 333, Appleton, WI 54913/.test(text) && !/ACI Ventures|Lake Shore/.test(text) && /18 or older/.test(text) && /can't be transferred, resold/.test(text)
        && /Suffolk County, Massachusetts/.test(text) && /greater of the amount you paid us in the 12 months/.test(text), p, "terms essentials");
   }
   if (p === "membership-terms.html") {
