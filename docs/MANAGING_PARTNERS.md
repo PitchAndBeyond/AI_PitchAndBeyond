@@ -12,7 +12,7 @@ recorded after you pay outside the website.
 
 | | Admin | Super admin | Partner | Anyone else |
 |---|---|---|---|---|
-| Assign / revoke a partner, dates, locations, single events | Yes | Yes | No | No |
+| Assign / revoke / delete a revoked partner, dates, locations, single events | Yes | Yes | No | No |
 | Switch data groups on/off, apply the preset, read the audit log | Yes | Yes | No | No |
 | Costs: submit, edit, delete, receipts | No | Yes | No | No |
 | Sponsorships, event VAT rate and currency, payouts | No | Yes | No | No |
@@ -80,6 +80,12 @@ financial sponsorships the partner secured belong here — not HQ's sponsorships
 ### 9. Revoke
 Under **Revoke access**, add an optional reason and click **Revoke partner access now**. Access ends immediately; their
 history stays. To give access again, assign them again.
+
+### 10. Delete a revoked partner
+A revoked partner stays in the list until you delete them: click **Delete** next to them (or **Delete this partner** in
+their panel) and confirm. Their locations, single-event settings and data access are removed; their account and VIP
+membership aren't touched, and the audit log keeps a record of what was deleted. Only revoked partners can be deleted, and
+not if they have costs, sponsorships or payouts on record (those records must keep their partner).
 
 ## How the numbers are calculated
 Per event, in the event's currency, in cents:

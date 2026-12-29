@@ -81,6 +81,9 @@ If the spec conflicts with these conventions, these conventions win; ask the own
   only (`is_admin()` + `has_role('super_admin')`); the partner's only write is `partner_decide_cost()` (never their own
   cost). Figures come from `partner_event_figures()` in the event's currency (integer cents, half-up conversion, partner
   half rounded toward zero); payout lines are frozen and later changes become adjustment lines on the next payout.
+  Only revoked partners with no costs/sponsorships/payouts can be deleted (`admin_delete_managing_partner()`, migration 41).
+  Name partner functions carefully: `admin_save_partner()`/`admin_delete_partner()` belong to the sponsor `partners`
+  table (migration 18), not to managing partners.
 
 ## Edge Functions (`supabase/functions/`)
 - Writes from public forms go through Edge Functions using `_shared/http.ts`: CORS allow-list, honeypot,

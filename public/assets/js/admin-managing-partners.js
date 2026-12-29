@@ -13,7 +13,8 @@ const ACTION = { partner_assigned: "Assigned", partner_dates_changed: "Dates cha
   partner_permissions_changed: "Data access changed", partner_cost_created: "Cost created", partner_cost_edited: "Cost edited",
   partner_cost_approved: "Cost approved", partner_cost_rejected: "Cost rejected", partner_cost_deleted: "Cost deleted",
   partner_cost_receipt: "Receipt changed", partner_sponsorship_added: "Sponsorship added", partner_sponsorship_edited: "Sponsorship edited",
-  partner_sponsorship_deleted: "Sponsorship deleted", partner_payout_created: "Payout created", partner_payout_paid: "Payout marked paid" };
+  partner_sponsorship_deleted: "Sponsorship deleted", partner_payout_created: "Payout created", partner_payout_paid: "Payout marked paid",
+  partner_deleted: "Deleted" };
 
 if (c) {
   $("admin-status").hidden = true;
@@ -40,7 +41,8 @@ async function loadPartners(){
         <td>${esc(day(p.starts_on))} – ${esc(p.ends_on ? day(p.ends_on) : "no end date")}</td>
         <td>${esc((p.locations || []).map(l => l.name).join(", ") || "None")}</td><td>${esc(String(p.events_visible))}</td>
         <td>${on} of ${GROUPS.length}${warn ? `<br><small class="ep-neg">${p.pending_shared_costs} cost(s) waiting, but Cost approvals is off</small>` : ""}</td>
-        <td><button type="button" class="btn btn--ghost btn--small" data-manage="${esc(p.id)}">Manage</button></td></tr>`;
+        <td class="ep-row-actions"><button type="button" class="btn btn--ghost btn--small" data-manage="${esc(p.id)}">Manage</button>${p.state === "revoked"
+          ? ` <button type="button" class="btn btn--ghost btn--small" data-delete="${esc(p.id)}">Delete</button>` : ""}</td></tr>`;
     }).join("")}</tbody></table>` : `<p class="admin-empty">No managing partners yet. Search for a VIP member above to assign one.</p>`;
   if (selected) renderDetail(partners.find(p => p.id === selected));
 }
@@ -60,7 +62,10 @@ function renderDetail(p){
   const cityName = id => cities.find(x => x.id === id)?.name || "";
   box.innerHTML = `<section class="ep-panel" aria-labelledby="pd-h">
     <h3 id="pd-h">${esc(p.person?.name || "Deleted account")} ${tag(p.state, PARTNER_STATE[p.state] || p.state)}</h3>
-    ${closed ? `<p class="muted">Access was revoked ${esc(when(p.revoked_at))}${p.revoke_reason ? ` (${esc(p.revoke_reason)})` : ""}. To give access again, assign the member again.</p>` : `
+    ${closed ? `<p class="muted">Access was revoked ${esc(when(p.revoked_at))}${p.revoke_reason ? ` (${esc(p.revoke_reason)})` : ""}. To give access again, assign the member again.</p>
+    <h4>Delete this partner</h4>
+    <p class="muted">Removes this revoked partner from the list, with their locations and data access settings. Their account and VIP membership aren't affected, and the audit log keeps a record. Partners with costs, sponsorships or payouts on record can't be deleted.</p>
+    <div class="ep-actions"><button type="button" class="btn btn--danger" data-delete="${esc(p.id)}">Delete this partner</button></div>` : `
     <h4>Access dates</h4>
     <form class="form form--wide" id="dates-form" novalidate><div class="admin-bar">
       <div class="field"><label for="pd-start">Start date</label><input id="pd-start" name="start" type="date" required value="${esc(p.starts_on)}"></div>
@@ -164,6 +169,19 @@ function wire(){
       $("assign-form").hidden = false; $("assign-who").textContent = `Assign ${candidate.name}:`;
       $("assign-form").querySelector(".form-msg").hidden = true;
       $("as-start").focus();
+      return;
+    }
+    const del = e.target.closest("[data-delete]");
+    if (del) {
+      const p = partners.find(x => x.id === del.dataset.delete), msg = $("pa-msg");
+      if (!p || !confirm(`Delete ${p.person?.name || "this partner"} from managing partners? Their locations and data access settings are removed. This can't be undone.`)) return;
+      del.disabled = true;
+      const { error } = await c.rpc("admin_delete_managing_partner", { p_assignment: p.id });
+      del.disabled = false;
+      if (error) { msg.dataset.kind = "error"; msg.textContent = errText(error); msg.hidden = false; msg.scrollIntoView({ block: "center" }); return; }
+      if (selected === p.id) selected = null;
+      msg.dataset.kind = "ok"; msg.textContent = `${p.person?.name || "The partner"} was deleted.`; msg.hidden = false;
+      await loadPartners();
       return;
     }
     const m = e.target.closest("[data-manage]");

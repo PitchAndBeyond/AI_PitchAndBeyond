@@ -722,6 +722,9 @@ locations. Built so a later `city_partner` role can reuse the same tables (`part
 **Assignment and access**
 - Admin → Managing partners: search VIP members, assign with a start date and an optional end date (inclusive), change
   the dates, or revoke. Revoking or removing a location takes effect on the partner's next request, including for past events.
+- A revoked partner can be deleted (`admin_delete_managing_partner()`, migration 41) unless costs, sponsorships or payouts
+  point at them. Locations, single-event settings and data-group switches go with it; the account, VIP membership and
+  audit history stay, and the audit log records a snapshot of what was deleted.
 - Access is computed on every request (`partner_state()`: revoked / scheduled / active / ended), never stored as a status.
 - The partner must sign in with the authenticator code (the same `has_mfa()` rule as admins). Super admins already need it.
 - Partner roles can't be granted through `user_roles`: only the Managing partners page assigns them.
