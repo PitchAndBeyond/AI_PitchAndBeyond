@@ -144,7 +144,7 @@ listed price and the admin dashboard shows the fee separately.
 Only the webhook confirms a ticket; the "payment successful" page never does.
 1. **Developers → Webhooks → Add endpoint** (in newer dashboards: **Workbench → Webhooks → Create an event destination**, type *Webhook endpoint*, *Your account*).
 2. **Endpoint URL:** `https://YOUR-PROJECT-REF.supabase.co/functions/v1/stripe-webhook`
-   **API version:** `2026-11-18.endive` (the version the app's Stripe library uses; the webhook also understands older versions).
+   **API version:** `2026-12-16.endive` (the version the app's Stripe library uses; the webhook also understands older versions).
 3. **Events to send** — select exactly these thirteen (tickets + VIP membership + disputes):
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
@@ -171,6 +171,18 @@ Only the webhook confirms a ticket; the "payment successful" page never does.
 If something fails, Stripe shows each delivery and our reply under the endpoint. Our function answers an error on
 purpose when it can't finish yet (for example a refund arriving before its payment), and Stripe retries
 automatically for up to three days. Duplicate deliveries are recognised and ignored.
+
+### 6.3b Moving to a different Stripe account
+Stripe IDs belong to one account: a new account starts empty, and IDs saved from the old one don't exist there.
+1. In the new account (test mode): Tax settings as in 6.3a (head office, **Inclusive**, default tax code
+   `txcd_20030000`: without it, VIP checkout fails with "You must specify a tax code"), registrations, the
+   webhook from 6.3 (13 events), the Customer Portal (7.x), promotion codes, branding and receipt settings.
+2. Replace `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in Supabase → Edge Functions → Secrets.
+3. Clear IDs saved from the old account (test data only): members' `stripe_customer_id` / subscription fields
+   (otherwise "Join VIP" fails with "No such customer") and each event's Stripe Tax location (recreate it in
+   **Admin → Event → Stripe Tax location**). Check first with the read-only query in
+   [docs/STRIPE_ACCOUNT_MOVE.md](docs/STRIPE_ACCOUNT_MOVE.md).
+4. Disable the old account's webhook endpoint, then run `scripts/stripe-sandbox-tax-check.ts` with the new test key.
 
 ### 6.3a Stripe Tax (admission tax by event location)
 Ticket and presenter payments calculate tax where the event takes place; VIP membership where the member lives.

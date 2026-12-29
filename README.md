@@ -323,6 +323,13 @@ Plan for all four phases: [docs/Q1_2027_PLAN.md](docs/Q1_2027_PLAN.md). Setup an
 | Team notices (`team_new_submission`) for new pitch applications, investor registrations, partner inquiries, contact messages and member reports: summary only, contact details stay in the dashboard; address set in Admin → Operations (`team_notify_email`, empty = no notices, admins with MFA only) | Completed, tested (DB + functions + browser) — **requires Resend** and the address set after deploy |
 | `vip_payment_failed` wording: 7-day retry window after the paid month, then access ends until payment | Completed, tested (functions) |
 
+### Stripe account: EraOrbit LLC sandbox (December 29, 2026)
+| Item | Status |
+|---|---|
+| New Stripe account (EraOrbit LLC sandbox, test mode) set up: Tax settings (head office Appleton WI, inclusive, default tax code `txcd_20030000` as on the old account), webhook endpoint (13 events, API `2026-12-16.endive`), Customer Portal (cancel at period end, payment method, invoices, address). No tax registrations yet (owner's choice: checkout collects no tax, `not_collecting`) | Done in the Stripe sandbox; verified with the API |
+| `npm:stripe@23.4.0`, API `2026-12-16.endive` (no breaking changes in the 23.3/23.4 changelog) | Completed, tested (functions; sandbox check: ticket, presenter and VIP Checkout accepted by the new account, sessions expired) |
+| Production switch: new key + webhook secret in Supabase secrets, old-account IDs cleared ([docs/STRIPE_ACCOUNT_MOVE.md](docs/STRIPE_ACCOUNT_MOVE.md)) | Owner action. **Requires deployed Supabase** |
+
 ### Stripe API 2026-11-18.endive + Stripe Tax for event admission ✅ (built and tested locally + Stripe sandbox; not yet in production)
 | Item | Status |
 |---|---|

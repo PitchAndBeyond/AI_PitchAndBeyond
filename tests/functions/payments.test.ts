@@ -1,7 +1,7 @@
 // Payment Edge Functions: create-checkout, presenter-checkout, stripe-webhook, resend-tickets, admin-invite-staff.
 // Stripe API calls are faked; webhook SIGNATURES are verified with the real Stripe SDK and a test secret.
 import { assert, assertEquals, assertFalse, assertMatch, assertStringIncludes, assertThrows } from "jsr:@std/assert@1";
-import Stripe from "npm:stripe@23.2.0";
+import Stripe from "npm:stripe@23.4.0";
 import type { StripeApi, StripeEvent } from "../../supabase/functions/_shared/stripe.ts";
 
 Deno.env.set("ALLOWED_ORIGINS", "https://aipitch.test");
@@ -548,7 +548,7 @@ Deno.test("create-checkout VIP: signed in but not eligible (expired/suspended/al
   assertEquals(r.body.vip, false);
 });
 
-// ---------- Stripe API 2026-11-18.endive shapes ----------
+// ---------- Stripe API 2026-12-16.endive shapes ----------
 Deno.test("webhook: VIP refund on an endive-shaped charge (no `invoice`) is found through the invoice's payments", async () => {
   const db = new FakeDb(); db.results.vip_record_invoice_refund = { result: "recorded" };
   const fake = new FakeStripe(); fake.invoiceByPi.pi_V = "in_7";
@@ -563,10 +563,10 @@ Deno.test("webhook: VIP refund on an endive-shaped charge (no `invoice`) is foun
   assertEquals(db2.named("vip_record_invoice_refund").length, 0);
 });
 
-Deno.test("SDK pinned to API 2026-11-18.endive; Checkout params carry tax and integration settings", () => {
+Deno.test("SDK pinned to API 2026-12-16.endive; Checkout params carry tax and integration settings", () => {
   const src = Deno.readTextFileSync(new URL("../../supabase/functions/_shared/stripe.ts", import.meta.url));
-  assertStringIncludes(src, 'npm:stripe@23.2.0');
-  assertStringIncludes(src, 'apiVersion: "2026-11-18.endive"');
+  assertStringIncludes(src, 'npm:stripe@23.4.0');
+  assertStringIncludes(src, 'apiVersion: "2026-12-16.endive"');
   const p = S.checkoutParams({ kind: "ticket", reservationId: "r", productName: "x", description: "y", priceCents: 100, currency: "usd",
     siteUrl: "https://a.test", expiresAt: new Date(Date.now() + 3600_000), cancelPath: "/", allowPromotionCodes: true,
     collectAttendeeName: false, taxLocationId: "taxloc_abc123" }) as Row;
