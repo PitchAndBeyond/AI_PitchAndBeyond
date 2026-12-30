@@ -646,20 +646,16 @@ Deno.test("Allowed values match the migration CHECKs and the HTML forms", async 
   };
   const cases: [string, string, readonly string[]][] = [
     ["pitch.html", "stage", O.STAGES], ["pitch.html", "looking_for", O.LOOKING_FOR],
-    ["partners.html", "partnership_interest", O.PARTNER_INTERESTS], ["partners.html", "contributions", O.CONTRIBUTIONS],
     ["contact.html", "topic", O.CONTACT_TOPICS],
     ["partners.html", "weekly_availability", O.WEEKLY_AVAILABILITY], ["index.html", "category", O.WAITLIST_CATEGORIES],
   ];
-  // Still accepted by the server and the database (older cached pages), deliberately no longer offered on the form:
-  // venue partnerships are arranged privately.
-  const NOT_ON_FORM: Record<string, string[]> = { partnership_interest: ["founding_venue"], contributions: ["venue"] };
-  // The City Partner form (partners.html#city-partner) sends its type as a hidden field.
-  const HIDDEN: Record<string, string[]> = { partnership_interest: ["city_partner"] };
-  for (const [file, field, allowed] of cases) {
-    const v = values(await html(file), field);
-    const expected = [...allowed.filter(x => !(NOT_ON_FORM[field] || []).includes(x)), ...(HIDDEN[field] || [])];
-    assertEquals([...v].sort(), [...expected].sort(), `${file} ${field}`);
-  }
+  for (const [file, field, allowed] of cases) assertEquals([...values(await html(file), field)].sort(), [...allowed].sort(), `${file} ${field}`);
+  // The sponsor inquiry form was replaced by the founding sponsorship section (inquiries go to the contact form).
+  // PARTNER_INTERESTS / CONTRIBUTIONS stay accepted by the server and the database for older inquiries and cached
+  // pages; partners.html now only posts City Partner applications, whose type is a hidden field.
+  const partners = await html("partners.html");
+  assertEquals(values(partners, "partnership_interest"), ["city_partner"]);
+  assertEquals(values(partners, "contributions"), []);
 });
 
 // ---------- Affiliate Program ----------
