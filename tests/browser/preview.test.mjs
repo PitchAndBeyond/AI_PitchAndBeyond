@@ -331,7 +331,7 @@ for (const p of ["index.html", "contact.html", "privacy.html", "refunds.html"]) 
   ok(/Contact form/.test(await pg.locator(".site-footer").innerText()), p, "footer should link to the contact form");
   // the company is based in Appleton, Wisconsin; events still take place in Boston
   ok(/Appleton, Wisconsin/.test(await pg.locator(".site-footer").innerText()) && !/Boston, Massachusetts/.test(await pg.locator(".site-footer").innerText()), p, "footer location");
-  if (p === "contact.html") ok(/Location\s*Appleton, Wisconsin/.test(await pg.locator("main").innerText()), p, "contact page location");
+  if (p === "contact.html") ok(!/Location|Appleton/.test(await pg.locator("main").innerText()), p, "contact page shows no location");
   if (p === "privacy.html") ok(/based in Appleton, Wisconsin, United States\. Our first events take place in Boston in 2027/.test(text), p, "privacy location");
   if (p === "index.html") ok(/We launch in Boston, Massachusetts, in January 2027/.test(text), p, "launch city unchanged");
   if (p === "contact.html") ok(/Email\s*contact@aipitchandbeyond\.com/.test(await pg.locator("main").innerText()), p, "contact page email");
