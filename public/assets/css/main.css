@@ -658,3 +658,24 @@ table.data input[type="checkbox"]{width:1.15rem;height:1.15rem;min-height:0}
 .ep-neg{color:var(--danger)}
 .ep-audit td{font-size:.85rem}
 .ep-audit code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;color:var(--text-2)}
+
+/* Founding sponsorship levels (partners.html). Level III gets a gold edge; all three keep the same size and type. */
+.sponsor__deadline{display:inline-block;margin:0 0 var(--s3);padding:.6rem 1rem;border:1px solid var(--gold-2);border-radius:var(--r-sm);color:var(--gold);font-weight:600}
+.tiers{display:grid;gap:var(--s3);margin-top:var(--s2)}
+@media (min-width:60rem){.tiers{grid-template-columns:repeat(3,1fr)}}
+.tier{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--s3)}
+.tier--featured{border-color:var(--gold-2);box-shadow:inset 0 3px 0 var(--gold)}
+.tier__level{margin:0;color:var(--gold-2);font-weight:600;font-size:.95rem}
+.tier--featured .tier__level{color:var(--gold)}
+.tier h3{margin:.25rem 0 var(--s2)}
+.tier__price{margin:0;color:var(--text-2)}
+.tier__amount{font:400 2.25rem/1.1 var(--serif);color:var(--text);margin-right:.35rem}
+.tier__extra{margin:.35rem 0 var(--s2);font-size:.9rem;color:var(--text-2)}
+.tier__intro{margin:0 0 var(--s2);color:var(--text)}
+.tier__list{list-style:none;margin:0;padding:var(--s2) 0 0;border-top:1px solid var(--border);display:grid;gap:.6rem}
+.tier__list li{position:relative;padding-left:1.25rem;color:var(--text-2)}
+.tier__list li::before{content:"";position:absolute;left:0;top:.6em;width:.45rem;height:.45rem;border-radius:50%;background:var(--gold-2)}
+.sponsor__cta{align-items:center;margin:var(--s4) 0}
+.sponsor__cta p{margin:0}
+.sponsor__notes{max-width:var(--measure);padding-left:1.1rem;color:var(--text-2);display:grid;gap:.5rem}
+.footer-owner{margin:var(--s2) 0 0;font-size:.85rem;color:var(--text-2)}

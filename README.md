@@ -130,7 +130,7 @@ Legend: **Completed, tested** = built, and automated tests ran and passed **loca
 | Pages: pitch, investors, vip, media, partners, contact, event (`?e=slug` + agenda) | Completed, tested (browser checks: no errors under CSP, one h1, metadata, no broken links, 375px layout) |
 | Startup application (spec §16 fields + statuses, no payment, starts `submitted`) | Completed, tested (DB + function + browser) — **requires deployed Supabase** for end-to-end |
 | Investor registration: quick check (name, email, required "I'm an investor" checkbox, optional event; migration 32 makes organization/category optional and stores `investor_confirmed`). Investors attend with a General Admission ticket; complimentary tickets stay a private admin option. No accreditation claims | Completed, tested (DB incl. negative tests + function + browser) — **requires deployed Supabase** |
-| Partnership inquiry (spec §24) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
+| Partnership inquiry (spec §24) | Database and function kept for older inquiries; the public form was replaced by the founding sponsorship section, whose button opens the contact form with "Partnerships and sponsorship" preselected (`contact.html?topic=partnerships`) |
 | Contact form | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
 | VIP founding member list (interest only, no trial) | Completed, tested (DB + function + browser) — **requires deployed Supabase** |
 | Waitlist gets a status; confirmation email queued | Completed, tested (DB + function) |
@@ -222,7 +222,7 @@ Guest checkout only, Stripe **test mode** only, hosted Checkout (no card data on
 ### Partners and sponsors ✅ (built and tested locally; not yet in production)
 | Item | Status |
 |---|---|
-| Geographically neutral partnership messaging on the homepage and Partners page; no public venue-partner search (venue partnerships are arranged privately) | Completed, tested (browser) |
+| 2027 Boston founding sponsorship on the Partners page: three one-time levels (Innovation Supporter $500, Growth Partner $1,500, Strategic Vision Partner $5,000 with step-and-repeat backdrop, all regularly scheduled events in the contracted city, max four per city; additional cities 30% off), founding rates until June 1, 2027, terms notes, "Become a Founding Partner" button, contact@ email link, plus a short venue partnership option. Homepage partner section points to it; every footer says the site is owned and operated by EraOrbit LLC. No online payment for sponsorships | Completed, tested (browser) |
 | Confirmed partners list on the Partners page, grouped by category, with logo and website; hidden when there are none (no placeholders) | Completed, tested (DB + browser) |
 | Admin → Partners: add, edit, remove, confirm/unconfirm, logo upload (PNG/JPG/WebP ≤ 1 MB) to the `partner-logos` Storage bucket (migration 18) | Completed, tested (DB + browser) — **logo upload requires the deployed Supabase project** |
 

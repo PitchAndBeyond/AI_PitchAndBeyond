@@ -183,10 +183,6 @@ const FORMS = {
     if (!(await pg.evaluate(() => document.getElementById("vj-li").validity.customError))) throw new Error("company LinkedIn URL accepted");
     await pg.fill("#vj-li", "linkedin.com/in/vic-member");
   },
-  "partners.html": async pg => {
-    await pg.fill("#pt-name", "Pat"); await pg.fill("#pt-company", "Co"); await pg.fill("#pt-email", "pat@example.org");
-    await pg.selectOption("#pt-int", "event_sponsor");
-  },
   "contact.html": async pg => {
     await pg.fill("#ct-name", "Cal"); await pg.fill("#ct-email", "cal@example.org"); await pg.fill("#ct-msg", "Hello");
   },
@@ -330,14 +326,15 @@ for (const p of ["index.html", "contact.html", "privacy.html", "refunds.html"]) 
   await pg.goto(BASE + p, { waitUntil: "networkidle" });
   const text = await pg.locator("body").innerText();
   ok(!/example\.com|@example/.test(text), p, "placeholder email visible");
-  ok(await pg.locator('a[href^="mailto:"]').count() === 0, p, "mailto link shown without a configured address");
+  // contact.html always shows the real contact@ address (owner-provided); nothing else may show a mailto link
+  ok(await pg.locator('a[href^="mailto:"]:not([href="mailto:contact@aipitchandbeyond.com"])').count() === 0, p, "mailto link shown without a configured address");
   ok(/Contact form/.test(await pg.locator(".site-footer").innerText()), p, "footer should link to the contact form");
   // the company is based in Appleton, Wisconsin; events still take place in Boston
   ok(/Appleton, Wisconsin/.test(await pg.locator(".site-footer").innerText()) && !/Boston, Massachusetts/.test(await pg.locator(".site-footer").innerText()), p, "footer location");
   if (p === "contact.html") ok(/Location\s*Appleton, Wisconsin/.test(await pg.locator("main").innerText()), p, "contact page location");
   if (p === "privacy.html") ok(/based in Appleton, Wisconsin, United States\. Our first events take place in Boston in 2027/.test(text), p, "privacy location");
   if (p === "index.html") ok(/We launch in Boston, Massachusetts, in January 2027/.test(text), p, "launch city unchanged");
-  if (p === "contact.html") ok(await pg.locator("[data-contact-email-row]").isHidden(), p, "Email row should be hidden");
+  if (p === "contact.html") ok(/Email\s*contact@aipitchandbeyond\.com/.test(await pg.locator("main").innerText()), p, "contact page email");
   if (p === "privacy.html") ok(await pg.locator("[data-contact-email]").first().getAttribute("href") === "contact.html", p, "privacy contact link");
   await pg.close();
 }

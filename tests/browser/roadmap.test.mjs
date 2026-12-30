@@ -429,8 +429,8 @@ const DB_CITIES = [CITY({ id: "c-bos", slug: "boston", name: "Boston", roadmap_q
   await page.click("#city-partner-form button[type=submit]"); await page.waitForTimeout(300);
   const de = calls().filter(c => c[0] === "fn")[1]?.[2] || {};
   ok(de.country === "DE" && !("preferred_city" in de) && !de.other_city, "cp-form", `Germany payload ${JSON.stringify(de)}`);
-  // the sponsor form is unchanged and separate
-  ok(await page.locator('form[data-fn="submit-partner-inquiry"]').count() === 2 && await page.locator("#pt-company").count() === 1, "cp-form", "sponsor form changed");
+  // the old sponsor form was replaced by the founding sponsorship section (inquiries go to the contact form); only the City Partner form remains
+  ok(await page.locator('form[data-fn="submit-partner-inquiry"]').count() === 1 && await page.locator("#pt-company").count() === 0, "cp-form", "only the City Partner form should post partner inquiries");
   ok(errors.length === 0, "cp-form", errors.join(" | "));
   await ctx.close();
 }

@@ -74,22 +74,80 @@ const LOGO = "https://fake.supabase.co/storage/v1/object/public/partner-logos/";
 const P = (o) => ({ name: "Acme Robotics", category: "event_sponsor", website_url: "https://acme.example/", logo_path: "acme-robotics-x1.png",
   description: "Supports founders", position: 10, is_confirmed: true, ...o });
 
-// ---------- partners.html: new messaging, no venue seeking, nothing shown without confirmed partners ----------
-{
-  const { page, ctx, errors } = await open("partners.html", { tables: { partners: [] } }, { width: 390, height: 844 });
+// ---------- partners.html: 2027 Boston founding sponsorship (three levels) + venue partnership ----------
+const LEVELS = [
+  ["Level I", "Innovation Supporter", "$500", "$350", 7, "Two complimentary event passes"],
+  ["Level II", "Growth Partner", "$1,500", "$1,050", 10, "Four complimentary passes per sponsored event"],
+  ["Level III", "Strategic Vision Partner", "$5,000", "$3,500", 15, "step-and-repeat backdrop for 12 months"]];
+for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+  const tag = `partners@${vp.width}`;
+  const { page, ctx, errors } = await open("partners.html", { tables: { partners: [] } }, vp);
   const main = await page.locator("main").innerText();
-  ok(main.includes("We're looking for sponsors and strategic partners who share our vision of supporting AI innovation, empowering founders, and building a thriving entrepreneurial community."), "partners", "new lede");
-  ok(!/venue partner|founding venue|venue space|host our .* events in your space/i.test(main), "partners", "venue seeking still mentioned");
-  // (Boston legitimately appears as a choice in the City Partner form's city list, so option text is ignored.)
+  ok(main.includes("We're looking for sponsors and strategic partners who share our vision of supporting AI innovation, empowering founders, and building a thriving entrepreneurial community."), tag, "lede");
+  ok(await page.locator("#sponsorship-h").innerText() === "Three Ways to Support Our Vision"
+     && main.includes("Choose your level of financial commitment and become part of our founding journey."), tag, "headline and subheadline");
+  ok(await page.locator(".sponsor__deadline").innerText() === "Exclusive founding rates available until June 1, 2027.", tag, "deadline");
+  const tiers = page.locator(".tier");
+  ok(await tiers.count() === 3, tag, "three levels");
+  for (const [i, [lvl, name, price, extra, n, sample]] of LEVELS.entries()) {
+    const t = tiers.nth(i), txt = await t.innerText();
+    ok(await t.locator(".tier__level").innerText() === lvl && await t.locator("h3").innerText() === name, tag, `${lvl} name`);
+    ok(await t.locator(".tier__amount").innerText() === price && /one-time/.test(txt) && txt.includes(`Additional cities: ${extra} each`), tag, `${lvl} price`);
+    ok(await t.locator(".tier__list li").count() === n && txt.includes(sample) && txt.includes("Preferential founding pricing for additional cities"), tag, `${lvl} benefits`);
+  }
+  { const t3 = await tiers.nth(2).innerText();
+    ok(!/up to ten/.test(t3) && t3.includes("all regularly scheduled AI Pitch & Beyond events within the contracted city") && t3.includes("Limited to four partners per city")
+       && (t3.match(/Six complimentary passes/g) || []).length === 1 && (t3.match(/Priority renewal/g) || []).length === 1, tag, "Level III enhanced benefits, no duplicates");
+    ok(!/step-and-repeat/i.test(await tiers.nth(0).innerText() + await tiers.nth(1).innerText()), tag, "backdrop only in Level III"); }
+  ok(await page.locator(".tier--featured").count() === 1 && await tiers.nth(2).evaluate(e => e.classList.contains("tier--featured")), tag, "only Level III featured");
+  const boxes = await tiers.evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) })));
+  if (vp.width < 600) ok(boxes[0].x === boxes[1].x && boxes[1].y > boxes[0].y && boxes[2].y > boxes[1].y, tag, `cards should stack: ${JSON.stringify(boxes)}`);
+  else ok(boxes[0].y === boxes[1].y && boxes[1].y === boxes[2].y && boxes.every(b => b.w === boxes[0].w), tag, `cards should sit side by side at equal width: ${JSON.stringify(boxes)}`);
+  const cta = page.locator("#sponsorship a.btn", { hasText: "Become a Founding Partner" });
+  ok(await cta.count() === 1 && await cta.getAttribute("href") === "contact.html?topic=partnerships", tag, "founding partner button");
+  ok(await page.locator('#sponsorship a[href="mailto:contact@aipitchandbeyond.com"]').count() === 1, tag, "email link");
+  for (const note of ["Single-City Sponsorship for Boston only", "30% off the Boston founding price", "applies to introductory pricing",
+    "not automatically duplicated for each additional city", "isn't an equity investment or a charitable donation", "no guaranteed financial return",
+    "entered into with EraOrbit LLC", "written sponsorship agreement", "maximum of four positions per city",
+    "exclusive to Strategic Vision Partners and apply only to their contracted markets", "begins on the mutually agreed activation date",
+    "No minimum number of media impressions or published photographs is guaranteed"]) ok(main.includes(note), tag, `note: ${note}`);
+  ok(await page.locator("#venue-h").innerText() === "Venue partnership" && await page.locator('#venue a[href="contact.html?topic=partnerships"]').count() === 1, tag, "venue partnership");
+  // old package names and the old inquiry form are gone; City Partner keeps its organizer meaning only
   const prose = await page.evaluate(() => { const m = document.querySelector("main").cloneNode(true); m.querySelectorAll("select").forEach(x => x.remove()); return m.textContent; });
-  ok(!/Boston/.test(prose), "partners", "partnership messaging tied to Boston");
-  ok(!/Boston|venue/i.test(await page.getAttribute('meta[name="description"]', "content")), "partners", "meta description");
-  ok(await page.locator('#pt-int option[value="founding_venue"]').count() === 0 && await page.locator('input[name="contributions"][value="venue"]').count() === 0, "partners", "venue options in the form");
-  ok(await page.inputValue("#pt-city") === "", "partners", "city prefilled with Boston");
-  ok(await page.locator("#our-partners").isHidden() && await page.locator(".partner, .partner__logo").count() === 0, "partners", "empty list or placeholder shown");
-  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "partners", "horizontal scroll on a phone");
-  ok(errors.length === 0, "partners", errors.join(" | "));
+  { const m = prose.match(/.{0,40}(Event sponsor\b|Monthly partner\b|Quarterly partner\b|Ways to partner|equipment, refreshments).{0,20}/i); ok(!m, tag, `old package wording: ${m?.[0]}`); }
+  ok(await page.locator("#pt-int").count() === 0 && await page.locator('form[data-fn="submit-partner-inquiry"]:not(#city-partner-form)').count() === 0, tag, "old inquiry form");
+  ok(!/City Partner/.test(await page.locator("#sponsorship").innerText()), tag, "City Partner used for sponsorship");
+  ok(/Before tickets go on sale/.test(main) && /No implied endorsements/.test(main) && /Attendee privacy/.test(main) && /We only list confirmed partners/.test(main), tag, "commitments kept");
+  ok(/Become a City Partner/.test(main), tag, "City Partner section kept");
+  ok(/June 1, 2027/.test(await page.getAttribute('meta[name="description"]', "content")), tag, "meta description");
+  ok(await page.locator("#our-partners").isHidden() && await page.locator(".partner, .partner__logo").count() === 0, tag, "empty list or placeholder shown");
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), tag, "horizontal scroll");
+  ok(errors.length === 0, tag, errors.join(" | "));
   await ctx.close();
+}
+{ // the button preselects "Partnerships and sponsorship" on the contact page; unknown topics are ignored
+  const { page, ctx, errors } = await open("contact.html?topic=partnerships", {});
+  ok(await page.inputValue("#ct-topic") === "partnerships", "contact-topic", "topic preselected");
+  ok(await page.locator('main a[href="mailto:contact@aipitchandbeyond.com"]').count() === 1, "contact-topic", "contact email link");
+  ok(errors.length === 0, "contact-topic", errors.join(" | "));
+  await ctx.close();
+  const bad = await open("contact.html?topic=%3Cscript%3E", {});
+  ok(await bad.page.inputValue("#ct-topic") === "general", "contact-topic", "unknown topic must fall back to the default");
+  await bad.ctx.close();
+}
+{ // keyboard: Tab reaches the button with a visible focus ring
+  const { page, ctx } = await open("partners.html", { tables: { partners: [] } });
+  const cta = page.locator("#sponsorship a.btn");
+  await cta.focus();
+  ok(await cta.evaluate(e => e === document.activeElement && getComputedStyle(e).outlineStyle !== "none"), "partners-keyboard", "focus ring on the button");
+  await ctx.close();
+}
+{ // every page's footer names the owner
+  for (const p of ["index.html", "partners.html", "contact.html", "admin/partners.html"]) {
+    const { page, ctx } = await open(p, {});
+    ok(/AI Pitch & Beyond is owned and operated by EraOrbit LLC\./.test(await page.locator(".site-footer").innerText()), "footer", `${p} owner line`);
+    await ctx.close();
+  }
 }
 { // confirmed partners (RLS returns confirmed rows only), grouped by category, escaped, safe logos and links only
   const rows = [P(), P({ name: "<b>Bold</b> Labs", category: "strategic_partner", website_url: "javascript:alert(1)", logo_path: null, description: null, position: 20 }),
@@ -110,8 +168,9 @@ const P = (o) => ({ name: "Acme Robotics", category: "event_sponsor", website_ur
 { // homepage
   const { page, ctx } = await open("index.html", {});
   const main = await page.locator("main").innerText();
-  ok(main.includes("We're looking for sponsors and strategic partners who share our vision of supporting AI innovation, empowering founders, and building a thriving entrepreneurial community."), "home", "new partner text");
-  ok(!/founding venue|venue partner/i.test(main), "home", "venue partner still mentioned");
+  ok(main.includes("Become one of our 2027 Boston founding sponsors.") && main.includes("June 1, 2027"), "home", "founding sponsorship text");
+  ok(await page.locator('a[href="partners.html#sponsorship"]').count() === 1, "home", "link to the sponsorship levels");
+  ok(main.includes("More than an event. A network of opportunities."), "home", "slogan kept");
   await ctx.close();
 }
 

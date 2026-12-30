@@ -80,7 +80,8 @@ function footer(settings){
       <a href="${ROOT}community-guidelines.html">Community Guidelines</a><a href="${ROOT}presenter-terms.html">Presenter Terms</a>
       <a href="${ROOT}accessibility.html">Accessibility</a><a href="${ROOT}affiliate-terms.html">Affiliate Program Terms</a>
       <span class="copyright">© ${year} ${esc(SITE.brand)}. All rights reserved.</span>
-    </div></div></footer>`;
+    </div>
+    <p class="footer-owner">AI Pitch &amp; Beyond is owned and operated by EraOrbit LLC.</p></div></footer>`;
 }
 
 // Signed-in people get "My account" (dashboard) and "Sign out", plus "Admin" when the database confirms an

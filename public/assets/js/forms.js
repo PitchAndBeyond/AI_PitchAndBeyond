@@ -62,6 +62,7 @@ function groupsValid(form){
 
 export async function mountForm(form, { preselect } = {}){
   if (!form) return;
+  preselectTopic(form);
   await fillEventSelect(form.querySelector("select[data-events]"), preselect);
   addTurnstile(form);
   const msg = form.querySelector(".form-msg");
@@ -100,4 +101,10 @@ export async function mountForm(form, { preselect } = {}){
   });
 }
 
+// A link can preselect a form's topic (e.g. contact.html?topic=partnerships). Only an existing option is accepted.
+function preselectTopic(form){
+  const want = new URLSearchParams(location.search).get("topic");
+  const sel = form.querySelector('select[name="topic"]');
+  if (want && sel && [...sel.options].some(o => o.value === want)) sel.value = want;
+}
 export const mountAll = () => Promise.all([...document.querySelectorAll("form[data-fn]")].map(f => mountForm(f)));
