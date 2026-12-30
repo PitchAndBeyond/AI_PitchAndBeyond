@@ -1395,6 +1395,8 @@ Keep multi-city management disabled until needed.
 
 Create a Partners page.
 
+> **Updated (2027 Boston Founding Sponsorship Prospectus):** the options below are replaced on the site by three one-time Single-City Sponsorship levels for Boston (Level I Innovation Supporter $500, Level II Growth Partner $1,500, Level III Strategic Vision Partner $5,000 — 12 months from an agreed activation date, step-and-repeat backdrop logo (exclusive to this level, contracted markets only), all regularly scheduled events in the contracted city, max four per city, no guaranteed media impressions; additional cities at 30% off, $350 / $1,050 / $3,500), founding rates until June 1, 2027, and a venue partnership option. Inquiries go to the contact form (topic "Partnerships and sponsorship") or contact@aipitchandbeyond.com; there is no online payment for sponsorships. "City Partner" keeps its meaning (a local event organizer) and is never used for sponsorship.
+
 Explain partnership opportunities for:
 
 - Founding Venue Partner.

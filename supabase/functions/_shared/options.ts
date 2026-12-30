@@ -3,8 +3,8 @@
 export const STAGES = ["idea", "prototype", "mvp", "early_revenue", "growth"] as const;
 export const LOOKING_FOR = ["feedback", "customers", "investors", "partners", "talent", "mentors", "media"] as const;
 export const INVESTOR_CATEGORIES = ["angel", "venture_capital", "corporate", "accelerator", "other"] as const;
-// "founding_venue" and contribution "venue" are no longer offered on the public form (venue partnerships are arranged
-// privately) but stay accepted, matching the database CHECK and older cached pages.
+// The public sponsor inquiry form was replaced by the founding sponsorship section on partners.html (inquiries go to
+// the contact form). These values stay accepted, matching the database CHECK, older inquiries and cached pages.
 export const PARTNER_INTERESTS = ["founding_venue", "event_sponsor", "monthly", "quarterly", "strategic"] as const;
 // City Partner applications (partnership_interest = "city_partner") have their own form on partners.html#city-partner.
 export const WEEKLY_AVAILABILITY = ["under_5", "5_10", "10_20", "20_plus"] as const;
